@@ -23,11 +23,7 @@
 @layer base {
     html {
         font-size: 16px;
-    }
-    @media (max-width: 1440px) {
-        html {
-            font-size: 15px;
-        }
+        scroll-behavior: smooth;
     }
 }
 
@@ -42,5 +38,173 @@
 
     .badge-marian {
         @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-wide border;
+    }
+}
+
+/* ── Editorial Auth Page Transitions ── */
+@keyframes rcalFadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes rcalDiagonalSweep {
+    from {
+        opacity: 0.75;
+        transform: translateX(40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes rcalHeroReveal {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes rcalImageSettle {
+    from {
+        transform: scale(1.12);
+    }
+    to {
+        transform: scale(1.05);
+    }
+}
+
+@keyframes rcalBarGrow {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes rcalStepFade {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-auth-form {
+    animation: rcalFadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-panel {
+    animation: rcalDiagonalSweep 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-hero {
+    animation: rcalHeroReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-bg {
+    animation: rcalImageSettle 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-bar {
+    transform-origin: left center;
+    animation: rcalBarGrow 0.55s cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+
+.animate-auth-step {
+    animation: rcalStepFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auth-delay-1 {
+    animation-delay: 90ms;
+}
+
+.auth-delay-2 {
+    animation-delay: 180ms;
+}
+
+.auth-delay-3 {
+    animation-delay: 260ms;
+}
+
+@keyframes rcalScanLine {
+    0%, 100% {
+        transform: translateY(-70px);
+        opacity: 0.25;
+    }
+    50% {
+        transform: translateY(70px);
+        opacity: 0.95;
+    }
+}
+
+@keyframes rcalFloatSlow {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+.animate-biometric-scan {
+    animation: rcalScanLine 2.1s ease-in-out infinite;
+}
+
+.animate-float-slow {
+    animation: rcalFloatSlow 5.5s ease-in-out infinite;
+}
+
+/* ── Scroll-Triggered Editorial Reveals ── */
+.reveal-on-scroll {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+        opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+
+.reveal-on-scroll.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.reveal-delay-1 { transition-delay: 80ms; }
+.reveal-delay-2 { transition-delay: 160ms; }
+.reveal-delay-3 { transition-delay: 240ms; }
+.reveal-delay-4 { transition-delay: 320ms; }
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    .animate-auth-form,
+    .animate-auth-panel,
+    .animate-auth-hero,
+    .animate-auth-bg,
+    .animate-auth-bar,
+    .animate-auth-step,
+    .animate-float-slow {
+        animation: none !important;
+    }
+    .reveal-on-scroll {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
     }
 }

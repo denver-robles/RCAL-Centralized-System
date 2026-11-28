@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Camera,
     Shield,
@@ -7,9 +8,12 @@ import {
     AlertCircle,
     Loader2,
     RefreshCw,
-    ScanFace,
     Eye,
-    Sparkles,
+    ArrowLeftRight,
+    ArrowUpDown,
+    ScanFace,
+    VideoOff,
+    X,
 } from 'lucide-react';
 
 export interface BiometricLivenessScannerProps {
@@ -26,15 +30,13 @@ export interface BiometricLivenessScannerProps {
 const ACTION_CHALLENGES = [
     {
         id: 'turn_head',
-        title: 'Turn Head Gently to Either Side',
-        instruction: 'Turn your head slightly to the left or right',
-        emoji: '🔄',
+        title: 'Turn head gently left or right',
+        instruction: 'Turn slightly to either side',
     },
     {
         id: 'nod_head',
-        title: 'Nod Your Head Gently Down',
-        instruction: 'Gently tilt or nod your head up and down',
-        emoji: '↕️',
+        title: 'Nod head gently up or down',
+        instruction: 'Tilt slightly up and down',
     },
 ];
 
@@ -51,6 +53,7 @@ export default function BiometricLivenessScanner({
     const [cameraActive, setCameraActive] = useState(false);
     const [cameraLoading, setCameraLoading] = useState(false);
     const [cameraError, setCameraError] = useState<string | null>(null);
+    const [modalOpen, setModalOpen] = useState<boolean>(autoStart);
 
     // Main State Machine
     // 'idle' | 'aligning' | 'blink' | 'action' | 'verified_hold' | 'captured'
@@ -202,7 +205,7 @@ export default function BiometricLivenessScanner({
                 videoRef.current.play().catch((e) => console.warn('Video attach play:', e));
             }
         }
-    }, [cameraActive]);
+    }, [cameraActive, modalOpen]);
 
     // Auto-start camera on mount (runs once without destructive cleanup during state changes)
     useEffect(() => {
@@ -542,196 +545,408 @@ export default function BiometricLivenessScanner({
         startWebcam();
     };
 
+        const openScannerModal = () => {
+        setModalOpen(true);
+        handleRestart();
+    };
+
+    const closeScannerModal = useCallback(() => {
+        stopWebcam();
+        setModalOpen(false);
+    }, [stopWebcam]);
+
+    useEffect(() => {
+        if (!modalOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !processing) {
+                closeScannerModal();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [modalOpen, processing, closeScannerModal]);
+
+    const step1Done = stage === 'blink' || stage === 'action' || stage === 'verified_hold' || stage === 'captured';
+    const step2Done = blinkCompleted || stage === 'action' || stage === 'verified_hold' || stage === 'captured';
+    const step3Done = stage === 'verified_hold' || stage === 'captured';
+
+    // SVG ellipse perimeter for smooth progress stroke (~478px for rx=68, ry=88)
+    const ovalCircumference = 490;
+    const ringProgress =
+        stage === 'verified_hold' || stage === 'captured'
+            ? 100
+            : stage === 'action'
+            ? actionProgress
+            : stage === 'blink'
+            ? blinkPhase === 'detecting_reopen'
+                ? 70
+                : blinkPhase === 'detecting_closure'
+                ? 40
+                : 15
+            : 0;
+    const strokeOffset = ovalCircumference - (ovalCircumference * ringProgress) / 100;
+
+    const scannerModal =
+        modalOpen && typeof document !== 'undefined'
+            ? createPortal(
+                  <div
+                      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#0b1727]/80 backdrop-blur-md animate-auth-step"
+                      onClick={() => !processing && closeScannerModal()}
+                  >
+                      <div
+                          className="w-full max-w-2xl rounded-3xl bg-[#fcfaf5] border border-amber-500/30 shadow-2xl overflow-hidden flex flex-col"
+                          onClick={(e) => e.stopPropagation()}
+                      >
+                          {/* Modal Header */}
+                          <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500">
+                              <div className="flex items-center gap-3">
+                                  <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+                                      <ScanFace className="w-4 h-4 text-amber-400" />
+                                  </div>
+                                  <div>
+                                      <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-400">
+                                          RCAL PIMS Biometrics
+                                      </span>
+                                      <h3 className="font-serif text-base text-white leading-tight">
+                                          {title}
+                                      </h3>
+                                  </div>
+                              </div>
+
+                              {!processing && (
+                                  <button
+                                      type="button"
+                                      onClick={closeScannerModal}
+                                      className="p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                                      aria-label="Close camera scanner"
+                                  >
+                                      <X className="w-5 h-5" />
+                                  </button>
+                              )}
+                          </div>
+
+                          {/* Modal Body */}
+                          <div className="p-5 sm:p-6 space-y-4">
+                              <p className="text-xs text-slate-600 leading-relaxed">
+                                  {description}
+                              </p>
+
+                              {/* Large Centered Viewfinder Stage */}
+                              <div className="relative w-full h-[360px] sm:h-[440px] bg-[#0b1727] rounded-2xl overflow-hidden border border-amber-500/25 shadow-xl flex flex-col items-center justify-center">
+                                  <video
+                                      ref={videoRef}
+                                      autoPlay
+                                      playsInline
+                                      muted
+                                      className={`w-full h-full object-cover transition-opacity duration-300 ${
+                                          cameraActive && stage !== 'captured'
+                                              ? 'opacity-100 scale-x-[-1]'
+                                              : 'opacity-0 absolute'
+                                      }`}
+                                  />
+
+                                  {/* Active HUD Overlay */}
+                                  {cameraActive && stage !== 'captured' && (
+                                      <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-between py-4 px-4">
+                                          {/* Top Instruction Pill */}
+                                          <div className="z-20">
+                                              {stage === 'aligning' && (
+                                                  <div className="bg-[#0b1727]/85 backdrop-blur-md px-4 py-1.5 rounded-full border border-amber-400/50 flex items-center gap-2 shadow-lg">
+                                                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                                                      <span className="text-amber-100 text-xs font-semibold tracking-wide">
+                                                          Center your face inside the oval
+                                                      </span>
+                                                  </div>
+                                              )}
+
+                                              {stage === 'blink' && (
+                                                  <div className="bg-[#0b1727]/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-amber-400/70 flex items-center gap-2 shadow-xl">
+                                                      <Eye className="w-4 h-4 text-amber-400 animate-pulse" />
+                                                      <span className="text-white text-xs font-semibold tracking-wide">
+                                                          {blinkPhase === 'seeking_baseline' && 'Hold steady inside guide...'}
+                                                          {blinkPhase === 'detecting_closure' && 'Blink both eyes naturally'}
+                                                          {blinkPhase === 'detecting_reopen' && 'Blink detected — open eyes...'}
+                                                          {blinkPhase === 'blink_verified' && 'Blink verified'}
+                                                      </span>
+                                                  </div>
+                                              )}
+
+                                              {stage === 'action' && (
+                                                  <div className="bg-[#0b1727]/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-sky-400/70 flex items-center gap-2 shadow-xl">
+                                                      {ACTION_CHALLENGES[actionIndex].id === 'turn_head' ? (
+                                                          <ArrowLeftRight className="w-4 h-4 text-sky-400 animate-pulse" />
+                                                      ) : (
+                                                          <ArrowUpDown className="w-4 h-4 text-sky-400 animate-pulse" />
+                                                      )}
+                                                      <span className="text-white text-xs font-semibold tracking-wide">
+                                                          {ACTION_CHALLENGES[actionIndex].title}
+                                                      </span>
+                                                  </div>
+                                              )}
+
+                                              {stage === 'verified_hold' && (
+                                                  <div className="bg-emerald-950/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-emerald-400 flex items-center gap-2 shadow-xl">
+                                                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                                      <span className="text-emerald-100 text-xs font-semibold tracking-wide">
+                                                          Liveness confirmed — hold still
+                                                      </span>
+                                                  </div>
+                                              )}
+                                          </div>
+
+                                          {/* Large Spotlight Oval + Animated SVG Ring */}
+                                          <div className="relative z-10 flex items-center justify-center my-auto w-[205px] h-[262px] sm:w-[225px] sm:h-[286px]">
+                                              <div
+                                                  className="absolute inset-0 rounded-full"
+                                                  style={{
+                                                      boxShadow: '0 0 0 9999px rgba(11, 23, 39, 0.58)',
+                                                  }}
+                                              />
+
+                                              <svg
+                                                  viewBox="0 0 144 184"
+                                                  className="absolute inset-0 w-full h-full overflow-visible"
+                                              >
+                                                  <ellipse
+                                                      cx="72"
+                                                      cy="92"
+                                                      rx="68"
+                                                      ry="88"
+                                                      fill="none"
+                                                      stroke={
+                                                          stage === 'verified_hold'
+                                                              ? 'rgba(52, 211, 153, 0.35)'
+                                                              : 'rgba(255, 255, 255, 0.24)'
+                                                      }
+                                                      strokeWidth="2.5"
+                                                      strokeDasharray={stage === 'aligning' ? '6 6' : undefined}
+                                                  />
+
+                                                  {stage !== 'aligning' && (
+                                                      <ellipse
+                                                          cx="72"
+                                                          cy="92"
+                                                          rx="68"
+                                                          ry="88"
+                                                          fill="none"
+                                                          stroke={
+                                                              stage === 'verified_hold'
+                                                                  ? '#34d399'
+                                                                  : stage === 'action'
+                                                                  ? '#38bdf8'
+                                                                  : '#f59e0b'
+                                                          }
+                                                          strokeWidth="3.5"
+                                                          strokeLinecap="round"
+                                                          strokeDasharray={ovalCircumference}
+                                                          strokeDashoffset={strokeOffset}
+                                                          className="transition-all duration-300"
+                                                          style={{
+                                                              filter:
+                                                                  stage === 'verified_hold'
+                                                                      ? 'drop-shadow(0 0 10px rgba(52, 211, 153, 0.7))'
+                                                                      : 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+                                                          }}
+                                                      />
+                                                  )}
+                                              </svg>
+
+                                              <div className="absolute inset-[4px] rounded-full overflow-hidden flex items-center justify-center">
+                                                  {stage === 'aligning' && (
+                                                      <div className="w-full h-[2.5px] bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-biometric-scan" />
+                                                  )}
+
+                                                  {stage === 'verified_hold' && (
+                                                      <div className="flex flex-col items-center justify-center bg-emerald-950/45 backdrop-blur-2xs inset-0 absolute">
+                                                          <span className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-3xl font-bold text-white shadow-lg">
+                                                              {countdownSecs}
+                                                          </span>
+                                                          <span className="text-[11px] text-emerald-200 font-semibold uppercase tracking-widest mt-2">
+                                                              Capturing
+                                                          </span>
+                                                      </div>
+                                                  )}
+                                              </div>
+                                          </div>
+
+                                          {/* Bottom Security Telemetry Strip */}
+                                          <div className="z-20 w-full flex items-center justify-between text-[11px]">
+                                              <span className="inline-flex items-center gap-1.5 font-medium text-slate-200 bg-[#0b1727]/80 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">
+                                                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                                                  <span>Anti-Spoofing Active</span>
+                                              </span>
+                                              <span className="text-slate-300 bg-[#0b1727]/75 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">
+                                                  No screens / photos
+                                              </span>
+                                          </div>
+                                      </div>
+                                  )}
+
+                                  {/* Face++ Server Comparison Overlay */}
+                                  {processing && (
+                                      <div className="absolute inset-0 bg-[#0b1727]/85 backdrop-blur-sm flex flex-col items-center justify-center text-white space-y-3 p-6 text-center z-30">
+                                          <div className="relative flex items-center justify-center">
+                                              <div className="w-14 h-14 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
+                                              <ScanFace className="w-6 h-6 text-amber-400 absolute" />
+                                          </div>
+                                          <div className="space-y-1">
+                                              <p className="text-sm font-semibold tracking-wide text-white">
+                                                  {processingMessage}
+                                              </p>
+                                              <span className="text-xs text-amber-300/80 block">
+                                                  Verifying against encrypted canonical template
+                                              </span>
+                                          </div>
+                                      </div>
+                                  )}
+
+                                  {/* Camera Idle / Permission Error State */}
+                                  {!cameraActive && !cameraLoading && !processing && (
+                                      <div className="text-center p-6 flex flex-col items-center space-y-3 z-20 max-w-sm">
+                                          <div className="w-12 h-12 rounded-full bg-white/10 border border-amber-400/40 flex items-center justify-center">
+                                              {cameraError ? (
+                                                  <VideoOff className="w-6 h-6 text-rose-400" />
+                                              ) : (
+                                                  <Camera className="w-6 h-6 text-amber-400" />
+                                              )}
+                                          </div>
+                                          <p className="text-slate-200 text-xs sm:text-sm leading-relaxed">
+                                              {cameraError || 'Camera required for live biometric liveness check'}
+                                          </p>
+                                          <button
+                                              type="button"
+                                              onClick={startWebcam}
+                                              className="px-5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition shadow-md flex items-center gap-1.5 cursor-pointer"
+                                          >
+                                              <Camera className="w-4 h-4" />
+                                              <span>{cameraError ? 'Retry Camera Access' : 'Enable Camera'}</span>
+                                          </button>
+                                      </div>
+                                  )}
+
+                                  {/* Camera Initializing State */}
+                                  {cameraLoading && (
+                                      <div className="text-center p-6 flex flex-col items-center space-y-3 z-20">
+                                          <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+                                          <p className="text-slate-300 text-xs sm:text-sm font-medium tracking-wide">
+                                              Initializing secure camera feed...
+                                          </p>
+                                      </div>
+                                  )}
+                              </div>
+
+                              {/* 3-Step Liveness Stepper Bar */}
+                              <div className="grid grid-cols-3 gap-2 text-[11px] font-semibold">
+                                  <div
+                                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-full border transition-colors ${
+                                          step1Done
+                                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                              : stage === 'aligning'
+                                              ? 'bg-amber-50 border-amber-300 text-[#0b1727]'
+                                              : 'bg-white border-slate-200 text-slate-400'
+                                      }`}
+                                  >
+                                      {step1Done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <span>1.</span>}
+                                      <span>Center Face</span>
+                                  </div>
+
+                                  <div
+                                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-full border transition-colors ${
+                                          step2Done
+                                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                              : stage === 'blink'
+                                              ? 'bg-amber-50 border-amber-300 text-[#0b1727]'
+                                              : 'bg-white border-slate-200 text-slate-400'
+                                      }`}
+                                  >
+                                      {step2Done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <span>2.</span>}
+                                      <span>Blink Eyes</span>
+                                  </div>
+
+                                  <div
+                                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-full border transition-colors ${
+                                          step3Done
+                                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                              : stage === 'action'
+                                              ? 'bg-sky-50 border-sky-300 text-[#0b1727]'
+                                              : 'bg-white border-slate-200 text-slate-400'
+                                      }`}
+                                  >
+                                      {step3Done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <span>3.</span>}
+                                      <span>Head Motion</span>
+                                  </div>
+                              </div>
+
+                              {/* Anti-Spoofing Glare / Timeout Warning */}
+                              {spoofWarning && !errorMessage && (
+                                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2">
+                                      <ShieldAlert className="w-4 h-4 shrink-0 text-amber-700" />
+                                      <span>{spoofWarning}</span>
+                                  </div>
+                              )}
+
+                              {/* Server Error Inside Modal */}
+                              {errorMessage && (
+                                  <div className="space-y-2.5 animate-auth-step">
+                                      <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                                          <div className="space-y-0.5">
+                                              <p className="font-bold">Biometric Verification Failed</p>
+                                              <p className="leading-relaxed">{errorMessage}</p>
+                                          </div>
+                                      </div>
+                                      <button
+                                          type="button"
+                                          onClick={handleRestart}
+                                          className="w-full py-2.5 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-xs rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                                      >
+                                          <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
+                                          <span>Restart Face Scan</span>
+                                      </button>
+                                  </div>
+                              )}
+                          </div>
+                      </div>
+                  </div>,
+                  document.body
+              )
+            : null;
+
     return (
-        <div className="w-full space-y-3.5">
+        <div className="w-full space-y-3">
             <canvas ref={canvasRef} className="hidden" />
             <canvas ref={sampleCanvasRef} className="hidden" />
 
-            {/* Viewfinder Stage */}
-            <div className="relative w-full aspect-4/3 max-h-[250px] bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-300 shadow-inner flex flex-col items-center justify-center">
-                <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className={`w-full h-full object-cover transition-opacity duration-200 ${
-                        cameraActive && stage !== 'captured' ? 'opacity-100 scale-x-[-1]' : 'opacity-0 absolute'
-                    }`}
-                />
+            {/* Inline Launcher Card in Form */}
+            <div className="p-5 rounded-2xl bg-white/80 border border-slate-200 text-center space-y-3 shadow-2xs">
+                <div className="w-11 h-11 rounded-full bg-[#0b1727] border border-amber-400/40 flex items-center justify-center mx-auto">
+                    <ScanFace className="w-5 h-5 text-amber-400" />
+                </div>
+                <div className="space-y-1">
+                    <h4 className="text-sm font-bold text-[#0b1727]">{title}</h4>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                        Opens a centered live camera window to verify blink and head movement.
+                    </p>
+                </div>
 
-                {/* Hands-Free Biometric HUD Overlay */}
-                {cameraActive && stage !== 'captured' && (
-                    <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-between py-3 px-2">
-                        {/* Top Stage Pill */}
-                        <div className="z-10">
-                            {stage === 'aligning' && (
-                                <div className="bg-slate-950/85 backdrop-blur-md px-3.5 py-1 rounded-full border border-amber-400/60 flex items-center gap-2 shadow-lg">
-                                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                                    <span className="text-amber-200 text-xs font-bold">
-                                        Position face inside oval guide
-                                    </span>
-                                </div>
-                            )}
-
-                            {stage === 'blink' && (
-                                <div className="bg-sky-950/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-sky-400 flex items-center gap-2 shadow-xl animate-pulse">
-                                    <Eye className="w-4 h-4 text-sky-300" />
-                                    <span className="text-sky-100 text-xs font-bold tracking-wide">
-                                        {blinkPhase === 'seeking_baseline' && 'Step 1 of 2: Hold steady inside guide...'}
-                                        {blinkPhase === 'detecting_closure' && 'Step 1 of 2: Please blink both eyes naturally'}
-                                        {blinkPhase === 'detecting_reopen' && 'Step 1 of 2: Eyelid closure detected, open eyes...'}
-                                        {blinkPhase === 'blink_verified' && 'Step 1 of 2: Blink Verified! ✓'}
-                                    </span>
-                                </div>
-                            )}
-
-                            {stage === 'action' && (
-                                <div className="bg-sky-950/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-sky-400 flex items-center gap-2.5 shadow-xl animate-pulse">
-                                    <span className="text-base">{ACTION_CHALLENGES[actionIndex].emoji}</span>
-                                    <span className="text-sky-100 text-xs font-bold tracking-wide">
-                                        Step 2 of 2: {ACTION_CHALLENGES[actionIndex].title}
-                                    </span>
-                                </div>
-                            )}
-
-                            {stage === 'verified_hold' && (
-                                <div className="bg-emerald-950/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-emerald-400 flex items-center gap-2 shadow-xl">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                    <span className="text-emerald-100 text-xs font-bold">
-                                        Liveness Confirmed! Hold Still...
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Central Oval Guide */}
-                        <div className="relative flex items-center justify-center my-auto">
-                            {stage === 'aligning' && (
-                                <div className="w-32 h-44 border-2 border-dashed border-amber-400 rounded-full animate-pulse shadow-sm flex items-center justify-center">
-                                    <span className="text-[10px] text-amber-200 font-semibold bg-slate-950/70 px-2 py-0.5 rounded-full">
-                                        Look at Camera
-                                    </span>
-                                </div>
-                            )}
-
-                            {stage === 'blink' && (
-                                <div className="w-34 h-46 border-3 border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.4)] rounded-full flex flex-col items-center justify-end pb-3 transition-all duration-300">
-                                    <span className="text-[9px] text-sky-200 font-bold bg-slate-950/80 px-2 py-0.5 rounded-full text-center">
-                                        {blinkPhase === 'seeking_baseline'
-                                            ? 'Hold still in guide...'
-                                            : blinkPhase === 'blink_verified'
-                                            ? '✓ Blink Verified!'
-                                            : 'Blink eyes naturally'}
-                                    </span>
-                                </div>
-                            )}
-
-                            {stage === 'action' && (
-                                <div className="w-34 h-46 border-3 border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.4)] rounded-full flex flex-col items-center justify-end pb-3 transition-all duration-300">
-                                    {/* Action progress bar */}
-                                    <div className="w-24 bg-slate-950/80 rounded-full h-1.5 overflow-hidden border border-sky-500/40 shadow-xs">
-                                        <div
-                                            className="bg-sky-400 h-full transition-all duration-150"
-                                            style={{ width: `${actionProgress}%` }}
-                                        />
-                                    </div>
-                                    <span className="text-[9px] text-sky-200 font-bold mt-1 bg-slate-950/80 px-2 py-0.5 rounded-full text-center">
-                                        {ACTION_CHALLENGES[actionIndex].instruction}
-                                    </span>
-                                </div>
-                            )}
-
-                            {stage === 'verified_hold' && (
-                                <div className="w-36 h-48 border-4 border-emerald-400 shadow-[0_0_30px_rgba(52,211,153,0.8)] rounded-full flex flex-col items-center justify-center bg-emerald-950/30 backdrop-blur-2xs transition-all duration-300">
-                                    <span className="text-4xl font-extrabold text-white animate-bounce drop-shadow-lg">
-                                        {countdownSecs}
-                                    </span>
-                                    <span className="text-[10px] text-emerald-200 font-bold uppercase tracking-wider mt-1">
-                                        Hands-Free Capture
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Bottom HUD Bar - STRICT ANTI-SPOOFING BADGE */}
-                        <div className="w-full flex items-center justify-between px-3 text-[10px] text-slate-300">
-                            <span className="flex items-center gap-1.5 font-medium bg-slate-950/80 px-2.5 py-0.5 rounded-full border border-slate-700">
-                                <Shield className="w-3 h-3 text-amber-400" />
-                                Anti-Spoofing Active
-                            </span>
-                            <span className="text-[9px] text-slate-400 bg-slate-950/70 px-2 py-0.5 rounded-full">
-                                Screen photos prohibited
-                            </span>
-                        </div>
+                {errorMessage && !modalOpen && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs text-left flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                        <span>{errorMessage}</span>
                     </div>
                 )}
 
-                {/* Processing Overlay */}
-                {processing && (
-                    <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex flex-col items-center justify-center text-white space-y-2.5 p-4 text-center z-20">
-                        <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
-                        <p className="text-xs font-bold tracking-wide">{processingMessage}</p>
-                        <span className="text-[10px] text-slate-400">Strict Face++ Biometric Verification in Progress</span>
-                    </div>
-                )}
-
-                {/* Camera Disabled State */}
-                {!cameraActive && !cameraLoading && !processing && (
-                    <div className="text-center p-4 flex flex-col items-center space-y-2 z-10">
-                        <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
-                            <Camera className="w-5 h-5 text-amber-400" />
-                        </div>
-                        <p className="text-slate-300 text-xs font-medium">
-                            Webcam required for live hands-free biometric verification
-                        </p>
-                        <button
-                            type="button"
-                            onClick={startWebcam}
-                            className="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                            <Camera className="w-3.5 h-3.5" />
-                            <span>Start Camera</span>
-                        </button>
-                    </div>
-                )}
-
-                {/* Camera Starting State */}
-                {cameraLoading && (
-                    <div className="text-center p-4 flex flex-col items-center space-y-2 z-10">
-                        <Loader2 className="w-7 h-7 text-amber-400 animate-spin" />
-                        <p className="text-slate-300 text-xs font-medium">Starting camera...</p>
-                    </div>
-                )}
+                <button
+                    type="button"
+                    onClick={openScannerModal}
+                    className="w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                >
+                    <Camera className="w-4 h-4 text-amber-400" />
+                    <span>{errorMessage ? 'Retry Face Scan' : 'Open Face Scanner'}</span>
+                </button>
             </div>
 
-            {/* Anti-Spoofing Warning Banner */}
-            {spoofWarning && !errorMessage && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2 shadow-2xs">
-                    <ShieldAlert className="w-4 h-4 shrink-0 text-amber-700" />
-                    <span>{spoofWarning}</span>
-                </div>
-            )}
-
-            {/* Error Message & Retry Button */}
-            {errorMessage && (
-                <div className="space-y-2">
-                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 shadow-2xs">
-                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-                        <div className="space-y-1">
-                            <p className="font-bold">Biometric Verification Failed</p>
-                            <p className="leading-relaxed">{errorMessage}</p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={handleRestart}
-                        className="w-full py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Restart Hands-Free Scan</span>
-                    </button>
-                </div>
-            )}
+            {scannerModal}
         </div>
     );
 }
