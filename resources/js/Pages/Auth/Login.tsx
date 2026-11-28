@@ -1,13 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Head, useForm, Link, usePage, router } from '@inertiajs/react';
 import { PageProps } from '@/types';
 import {
     Shield,
     FileText,
-    Church,
     Building2,
     User,
-    Lock,
     Eye,
     EyeOff,
     AlertCircle,
@@ -17,9 +15,7 @@ import {
     X,
     Mail,
     ScanFace,
-    Camera,
-    VideoOff,
-    Loader2,
+    ArrowLeft,
 } from 'lucide-react';
 import BiometricLivenessScanner from '@/Components/BiometricLivenessScanner';
 
@@ -32,7 +28,7 @@ export default function Login() {
     const [termsError, setTermsError] = useState(false);
 
     // Main Login Form
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, processing, errors, reset } = useForm({
         identifier: '',
         password: '',
         remember: false,
@@ -127,163 +123,152 @@ export default function Login() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
+        <div className="min-h-screen relative bg-[#fcfaf5] flex flex-col lg:flex-row font-sans overflow-x-hidden selection:bg-amber-400 selection:text-slate-950">
             <Head title="Sign In — Roman Catholic Archdiocese of Lipa" />
 
-            {/* Top Navigation Bar */}
-            <header className="h-16 bg-[#0a0f1d] border-b-2 border-amber-500 px-4 sm:px-8 flex items-center justify-between z-30 shrink-0">
-                <div className="flex items-center gap-3">
-                    <img
-                        src="/images/logo.png"
-                        alt="Archdiocese of Lipa Logo"
-                        className="w-9 h-9 object-contain rounded-full shadow-xs"
-                    />
-                    <div>
-                        <h2 className="text-white font-bold text-xs sm:text-sm tracking-wide uppercase leading-tight">
-                            Archdiocese of Lipa
-                        </h2>
-                        <p className="text-slate-300 text-xs">
-                            Centralized Records & Chancery System
-                        </p>
-                    </div>
-                </div>
+            {/* Diagonal clip-path helper for desktop split */}
+            <style>{`
+                @media (min-width: 1024px) {
+                    .rcal-diagonal-right {
+                        clip-path: polygon(0 0, 100% 0, 100% 100%, 15% 100%);
+                    }
+                }
+            `}</style>
 
-                <Link
-                    href="/"
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-slate-700 hover:border-slate-500 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-xs font-medium transition shadow-xs"
-                >
-                    <span>← Return to Home</span>
-                </Link>
-            </header>
-
-            {/* Main Stage with Church Interior Artwork Backdrop */}
-            <div className="relative flex-1 flex items-center justify-center min-h-[calc(100vh-64px)] overflow-hidden">
-                {/* Church Background Artwork */}
-                <img
-                    src="/images/church.png"
-                    alt="Cathedral Background"
-                    className="absolute inset-0 w-full h-full object-cover object-center"
-                />
-                {/* Liturgical Marian Dark Overlay */}
-                <div className="absolute inset-0 bg-slate-950/65 backdrop-blur-[1px]" />
-
-                <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 lg:py-12 relative z-10 flex flex-col lg:flex-row items-center justify-between gap-10 lg:gap-14">
-                    {/* Left Canvas: Floating Crisp White Card */}
-                    <div className="w-full max-w-[430px] bg-white rounded-[28px] shadow-2xl p-7 sm:p-8 border border-slate-100 flex flex-col items-center shrink-0 transition-all duration-200">
-                        {/* Circular Archdiocese Seal */}
+            {/* ── LEFT CANVAS: Minimal Editorial Sign-In Form ── */}
+            <div className="w-full lg:w-[46%] min-h-screen flex flex-col justify-between px-6 sm:px-12 lg:px-16 xl:px-20 py-8 relative z-10">
+                {/* Top Minimal Brand / Return Link (Mobile & Desktop Left) */}
+                <div className="flex items-center justify-between">
+                    <Link href="/" className="flex items-center gap-2.5 group">
                         <img
                             src="/images/logo.png"
-                            alt="Archdiocese Seal"
-                            className="w-14 h-14 object-contain rounded-full shadow-xs border border-amber-300"
+                            alt="Archdiocese of Lipa Logo"
+                            className="w-9 h-9 object-contain rounded-full border border-amber-400/60 shadow-xs"
                         />
-
-                        {/* Pill Chip */}
-                        <div className="mt-2.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 font-semibold text-xs tracking-wide uppercase border border-purple-200/60">
-                            Secure Authentication
+                        <div className="leading-tight">
+                            <span className="block text-xs font-bold tracking-wider uppercase text-[#0b1727]">
+                                RCAL PIMS
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                                Archdiocese of Lipa
+                            </span>
                         </div>
+                    </Link>
 
-                        {/* Flash / Status Alert Banner */}
-                        {flash?.success && (
-                            <div className="w-full mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold text-center shadow-2xs">
-                                {flash.success}
-                            </div>
-                        )}
-                        {flash?.error && (
-                            <div className="w-full mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium text-center shadow-2xs">
-                                {flash.error}
-                            </div>
-                        )}
-                        {errors.identifier && (
-                            <div className="w-full mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-sm shadow-2xs">
-                                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                                <span>{errors.identifier}</span>
-                            </div>
-                        )}
+                    <Link
+                        href="/"
+                        className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0b1727] transition"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        Home
+                    </Link>
+                </div>
 
-                        {/* Heading & Subtitle - Consistent min-height prevents jitter */}
-                        <div className="text-center mt-4 mb-4 flex flex-col justify-center">
-                            <h3 className="font-bold text-slate-900 text-sm sm:text-base tracking-wide uppercase">
-                                Sign In to Your Account
-                            </h3>
-                            <p className="text-slate-600 text-sm mt-1 max-w-xs mx-auto leading-relaxed">
-                                Enter your registered email or username and canonical credentials.
-                            </p>
+                {/* Form Container */}
+                <div className="w-full max-w-sm mx-auto my-auto py-8 animate-auth-form">
+                    {/* Heading with Short Gold Underline Accent */}
+                    <div className="mb-8">
+                        <h1 className="text-2xl sm:text-3xl font-bold text-[#0b1727] tracking-tight">
+                            Sign in
+                        </h1>
+                        <div className="w-9 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-form" />
+                    </div>
+
+                    {/* Flash / Status Alert Banners */}
+                    {flash?.success && (
+                        <div className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold text-center">
+                            {flash.success}
                         </div>
+                    )}
+                    {flash?.error && (
+                        <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium text-center">
+                            {flash.error}
+                        </div>
+                    )}
+                    {errors.identifier && (
+                        <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs">
+                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                            <span>{errors.identifier}</span>
+                        </div>
+                    )}
 
-                        {/* Login Form: Password vs Face++ Biometric Recognition */}
+                    {/* Login Mode: Password vs Face++ Biometric */}
+                    <div key={loginMode} className="animate-auth-step">
                         {loginMode === 'password' ? (
-                            <form onSubmit={submit} className="w-full space-y-3.5">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 tracking-wide uppercase mb-1.5">
-                                        Email or Username:
-                                    </label>
+                        <form onSubmit={submit} className="space-y-6">
+                            {/* Underline Identifier Input */}
+                            <div>
+                                <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
                                     <input
                                         type="text"
                                         required
                                         value={data.identifier}
                                         onChange={(e) => setData('identifier', e.target.value)}
-                                        placeholder={
-                                            "e.g. username or user@gmail.com"
-                                        }
-                                        className="w-full px-4 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition-all shadow-xs"
+                                        placeholder="Username or email"
+                                        aria-label="Username or email"
+                                        className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                     />
+                                    <User className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
                                 </div>
+                            </div>
 
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 tracking-wide uppercase mb-1.5">
-                                        Password:
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            type={showPassword ? 'text' : 'password'}
-                                            required
-                                            value={data.password}
-                                            onChange={(e) => setData('password', e.target.value)}
-                                            placeholder="••••••••••••"
-                                            className="w-full pl-4 pr-11 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition-all shadow-xs"
-                                        />
-                                        {/* Animated Eye / EyeOff Icon */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all duration-200 hover:scale-110 active:scale-95 focus:outline-none"
-                                            title={showPassword ? 'Hide password' : 'Show password'}
-                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                        >
-                                            {showPassword ? (
-                                                <EyeOff className="w-4 h-4 text-slate-700 transition-transform duration-200" />
-                                            ) : (
-                                                <Eye className="w-4 h-4 text-slate-400 transition-transform duration-200" />
-                                            )}
-                                        </button>
-                                    </div>
-                                    {errors.password && (
-                                        <p className="text-rose-600 text-xs mt-1 font-medium">{errors.password}</p>
-                                    )}
-                                </div>
-
-                                <div className="flex items-center justify-between text-sm pt-0.5">
-                                    <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
-                                        <input
-                                            type="checkbox"
-                                            checked={data.remember}
-                                            onChange={(e) => setData('remember', e.target.checked)}
-                                            className="rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-4 h-4"
-                                        />
-                                        <span>Remember me</span>
-                                    </label>
-
+                            {/* Underline Password Input */}
+                            <div>
+                                <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        required
+                                        value={data.password}
+                                        onChange={(e) => setData('password', e.target.value)}
+                                        placeholder="Password"
+                                        aria-label="Password"
+                                        className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                    />
                                     <button
                                         type="button"
-                                        onClick={() => setForgotModalOpen(true)}
-                                        className="text-amber-600 hover:text-amber-700 font-semibold hover:underline text-sm"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        className="p-1 text-slate-400 hover:text-[#0b1727] transition-colors focus:outline-none"
+                                        title={showPassword ? 'Hide password' : 'Show password'}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
                                     >
-                                        Forgot password?
+                                        {showPassword ? (
+                                            <EyeOff className="w-4 h-4 text-[#0b1727]" />
+                                        ) : (
+                                            <Eye className="w-4 h-4" />
+                                        )}
                                     </button>
                                 </div>
+                                {errors.password && (
+                                    <p className="text-rose-600 text-xs mt-1.5 font-medium">
+                                        {errors.password}
+                                    </p>
+                                )}
+                            </div>
 
-                                {/* Terms and Privacy Checkbox - Unchecked by default */}
-                                <div className="flex items-start gap-2 text-sm pt-0.5">
+                            {/* Keep me signed in + Forgot password */}
+                            <div className="flex items-center justify-between text-xs pt-1">
+                                <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.remember}
+                                        onChange={(e) => setData('remember', e.target.checked)}
+                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-3.5 h-3.5 accent-[#0b1727]"
+                                    />
+                                    <span>Keep me signed in</span>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setForgotModalOpen(true)}
+                                    className="text-amber-700 hover:text-amber-800 font-medium underline underline-offset-4 transition-colors"
+                                >
+                                    Forgot password?
+                                </button>
+                            </div>
+
+                            {/* Terms & Privacy Checkbox (RA 10173) */}
+                            <div className="space-y-1.5">
+                                <div className="flex items-start gap-2 text-xs">
                                     <input
                                         id="terms_accepted"
                                         type="checkbox"
@@ -292,14 +277,17 @@ export default function Login() {
                                             setTermsAccepted(e.target.checked);
                                             if (e.target.checked) setTermsError(false);
                                         }}
-                                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-4 h-4 mt-0.5"
+                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-3.5 h-3.5 mt-0.5 accent-[#0b1727]"
                                     />
-                                    <label htmlFor="terms_accepted" className="text-slate-700 text-xs leading-normal select-none cursor-pointer">
+                                    <label
+                                        htmlFor="terms_accepted"
+                                        className="text-slate-600 leading-relaxed select-none cursor-pointer"
+                                    >
                                         I accept the{' '}
                                         <button
                                             type="button"
                                             onClick={() => setTermsModalOpen(true)}
-                                            className="text-amber-600 hover:text-amber-700 font-semibold underline"
+                                            className="text-[#0b1727] hover:text-amber-700 font-semibold underline underline-offset-2"
                                         >
                                             Terms and Conditions
                                         </button>{' '}
@@ -309,91 +297,85 @@ export default function Login() {
 
                                 {termsError && (
                                     <p className="text-rose-600 text-xs font-medium flex items-center gap-1">
-                                        <AlertCircle className="w-3.5 h-3.5" />
-                                        Please accept the Terms & Conditions before signing in.
+                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                        Please accept the Terms &amp; Conditions before signing in.
                                     </p>
                                 )}
+                            </div>
 
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className={`w-full mt-2 py-3 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-sm uppercase tracking-wide rounded-xl shadow-md transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 ${
-                                        !termsAccepted ? 'opacity-75' : ''
-                                    }`}
-                                >
-                                    {processing
-                                        ? 'Authenticating...'
-                                        : 'Sign In'
-                                        }
-                                </button>
+                            {/* Primary Pill Button (Project Navy + Amber Hover Border) */}
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className={`w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 border border-amber-500/20 ${
+                                    !termsAccepted ? 'opacity-85' : ''
+                                }`}
+                            >
+                                {processing ? 'Authenticating...' : 'Sign in'}
+                            </button>
 
-                                {/* Face++ Biometric Option Divider & Button */}
-                                <div className="relative my-2.5">
-                                    <div className="absolute inset-0 flex items-center">
-                                        <div className="w-full border-t border-slate-200" />
-                                    </div>
-                                    <div className="relative flex justify-center text-xs uppercase">
-                                        <span className="bg-white px-2.5 text-slate-500 text-xs font-bold tracking-wide">
-                                            Or Authenticate With
-                                        </span>
-                                    </div>
-                                </div>
-
+                            {/* Face++ Biometric Recognition Switch */}
+                            <div className="pt-1">
                                 <button
                                     type="button"
                                     onClick={() => {
                                         setLoginMode('face');
                                         if (data.identifier) setFaceIdentifier(data.identifier);
                                     }}
-                                    className="w-full py-2.5 px-4 bg-slate-50 hover:bg-amber-50/60 text-slate-800 hover:text-amber-950 border border-slate-200 hover:border-amber-300 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-150 shadow-2xs group"
+                                    className="w-full py-2.5 px-4 bg-white/80 hover:bg-amber-50 text-slate-700 hover:text-[#0b1727] border border-slate-300 hover:border-amber-400 rounded-full text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-150 group"
                                 >
                                     <ScanFace className="w-4 h-4 text-amber-600 transition-transform duration-200 group-hover:scale-110" />
-                                    <span>Sign In with Face Recognition</span>
+                                    <span>Sign in with Face Recognition</span>
                                 </button>
-                            </form>
-                        ) : (
-                            /* Face++ Hands-Free Biometric Recognition Interface */
-                            <div className="w-full space-y-3.5">
-                                {/* Mode Header & Back Switcher */}
-                                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-                                    <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800 uppercase tracking-wide">
-                                        <ScanFace className="w-4 h-4 text-amber-600" />
-                                        <span>Hands-Free Face Biometric Sign In</span>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setLoginMode('password');
-                                        }}
-                                        className="text-xs font-semibold text-amber-600 hover:text-amber-700 underline"
-                                    >
-                                        Use Password Instead
-                                    </button>
-                                </div>
+                            </div>
 
-                                {/* Email / Username Input */}
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 tracking-wide uppercase mb-1.5">
-                                        Email or Username:
-                                    </label>
-                                    <input
-                                        type="text"
-                                        required
-                                        value={faceIdentifier || data.identifier}
-                                        onChange={(e) => {
-                                            setFaceIdentifier(e.target.value);
-                                            setData('identifier', e.target.value);
-                                            if (cameraError) setCameraError(null);
-                                        }}
-                                        placeholder={
-                                            "e.g. username or user@gmail.com"
-                                        }
-                                        className="w-full px-4 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition-all shadow-xs"
-                                    />
+                            {/* Editorial Footer Register Link */}
+                            <p className="text-center text-xs text-slate-600 pt-2">
+                                New to RCAL PIMS?{' '}
+                                <Link
+                                    href="/register"
+                                    className="font-bold text-[#0b1727] hover:text-amber-700 underline decoration-amber-500 underline-offset-4 transition-colors"
+                                >
+                                    Create an account
+                                </Link>
+                            </p>
+                        </form>
+                    ) : (
+                        /* Face++ Hands-Free Biometric Recognition Interface */
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0b1727] uppercase tracking-wide">
+                                    <ScanFace className="w-4 h-4 text-amber-600" />
+                                    <span>Face Biometric Sign In</span>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setLoginMode('password')}
+                                    className="text-xs font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
+                                >
+                                    Use password instead
+                                </button>
+                            </div>
 
-                                {/* Terms and Privacy Checkbox */}
-                                <div className="flex items-start gap-2 text-sm pt-0.5">
+                            <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                                <input
+                                    type="text"
+                                    required
+                                    value={faceIdentifier || data.identifier}
+                                    onChange={(e) => {
+                                        setFaceIdentifier(e.target.value);
+                                        setData('identifier', e.target.value);
+                                        if (cameraError) setCameraError(null);
+                                    }}
+                                    placeholder="Username or email"
+                                    aria-label="Username or email"
+                                    className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                />
+                                <User className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <div className="flex items-start gap-2 text-xs">
                                     <input
                                         id="face_terms_accepted"
                                         type="checkbox"
@@ -402,17 +384,17 @@ export default function Login() {
                                             setTermsAccepted(e.target.checked);
                                             if (e.target.checked) setTermsError(false);
                                         }}
-                                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-4 h-4 mt-0.5"
+                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-3.5 h-3.5 mt-0.5 accent-[#0b1727]"
                                     />
                                     <label
                                         htmlFor="face_terms_accepted"
-                                        className="text-slate-700 text-xs leading-normal select-none cursor-pointer"
+                                        className="text-slate-600 leading-relaxed select-none cursor-pointer"
                                     >
                                         I accept the{' '}
                                         <button
                                             type="button"
                                             onClick={() => setTermsModalOpen(true)}
-                                            className="text-amber-600 hover:text-amber-700 font-semibold underline"
+                                            className="text-[#0b1727] hover:text-amber-700 font-semibold underline underline-offset-2"
                                         >
                                             Terms and Conditions
                                         </button>{' '}
@@ -422,201 +404,201 @@ export default function Login() {
 
                                 {termsError && (
                                     <p className="text-rose-600 text-xs font-medium flex items-center gap-1">
-                                        <AlertCircle className="w-3.5 h-3.5" />
-                                        Please accept the Terms & Conditions before signing in.
+                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                        Please accept the Terms &amp; Conditions before signing in.
                                     </p>
                                 )}
-
-                                {/* Shared Hands-Free Biometric Liveness Scanner */}
-                                <BiometricLivenessScanner
-                                    onCapture={handleLivenessCapture}
-                                    processing={faceProcessing}
-                                    processingMessage="Comparing live biometric scan against registered face reference (Face++)..."
-                                    errorMessage={cameraError}
-                                    onRetry={() => setCameraError(null)}
-                                />
                             </div>
-                        )}
 
-                        {/* Bottom Action Callout - Stable Box to Prevent Switcher Layout Shift */}
-                        <div className="w-full mt-4 flex flex-col justify-center">
-                            <div className="w-full bg-amber-50/50 border border-amber-300/80 rounded-2xl p-4 text-center flex flex-col justify-center space-y-1.5 shadow-2xs">
-                                <h4 className="font-bold text-amber-950 text-sm sm:text-base">
-                                    Don't have a parishioner account yet?
-                                </h4>
-                                <p className="text-slate-700 text-xs leading-normal">
-                                    Register to request certificates and schedule sacraments online.
-                                </p>
-                                <Link
-                                    href="/register"
-                                    className="block w-full py-2.5 bg-white border border-amber-400 hover:bg-amber-50 text-slate-900 font-bold rounded-xl text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-2xs"
-                                >
-                                    + Sign Up / Register an Account
-                                </Link>
-                                <p className="text-[11px] text-slate-500 pt-1">
-                                    Parish staff and clergy credentials are provisioned by the Chancery.
-                                </p>
-                            </div>
+                            <BiometricLivenessScanner
+                                autoStart={false}
+                                onCapture={handleLivenessCapture}
+                                processing={faceProcessing}
+                                processingMessage="Comparing live biometric scan against registered face reference (Face++)..."
+                                errorMessage={cameraError}
+                                onRetry={() => setCameraError(null)}
+                            />
                         </div>
+                    )}
                     </div>
+                </div>
 
-                    {/* Right Canvas: Liturgical Archdiocesan Hero Presentation */}
-                    <div className="w-full lg:max-w-xl text-left text-white py-4">
-                        {/* Chancery Badge */}
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-amber-500/40 text-amber-400 text-xs font-semibold tracking-wide uppercase mb-5 backdrop-blur-md shadow-sm hover:-translate-y-0.5 transition-all duration-200">
-                            <Church className="w-4 h-4 text-amber-400" />
-                            <span>Archdiocese of Lipa • Chancery • Est. 1810</span>
+                {/* Subtle Staff Provisioning Footnote */}
+                <p className="text-[11px] text-slate-400 text-center lg:text-left">
+                    Parish staff and clergy credentials are provisioned by the Archdiocesan Chancery.
+                </p>
+            </div>
+
+            {/* ── RIGHT DIAGONAL CANVAS: Deep Navy + Church Backdrop ── */}
+            <div className="rcal-diagonal-right animate-auth-panel relative w-full lg:fixed lg:inset-y-0 lg:right-0 lg:w-[58%] min-h-[460px] lg:min-h-screen bg-[#0b1727] text-white flex flex-col justify-between p-8 sm:p-12 lg:pl-28 lg:pr-14 xl:pl-36 xl:pr-20 overflow-hidden">
+                {/* Church Interior Artwork Backdrop */}
+                <img 
+                    src="/images/church.png"
+                    alt="Cathedral Background"
+                    className="absolute inset-0 w-full h-full object-cover object-center opacity-30 animate-auth-bg"
+                />
+                {/* Deep Navy / Gold Ambient Gradient Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-br from-[#0b1727]/90 via-[#0b1727]/78 to-[#050b14]/95" />
+                <div className="hidden lg:block absolute -top-24 -right-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+
+                {/* Top Right Navigation Link */}
+                <div className="relative z-10 hidden lg:flex justify-end">
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-white/15 hover:border-amber-400/50 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-medium backdrop-blur-sm transition"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Return to Home</span>
+                    </Link>
+                </div>
+
+                {/* Editorial Center Hero Copy */}
+                <div className="relative z-10 my-auto max-w-md py-6 animate-auth-hero auth-delay-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-400 mb-4">
+                        Archdiocese of Lipa • Est. 1810
+                    </p>
+
+                    <h2 className="font-serif text-4xl sm:text-5xl xl:text-[54px] font-normal tracking-tight leading-[1.08] text-white">
+                        Welcome
+                        <span className="block italic text-amber-400 mt-1">back.</span>
+                    </h2>
+
+                    <p className="text-slate-300 text-sm sm:text-base leading-relaxed mt-5">
+                        Faithful records. Connected service. Your parish registers, liturgical schedules, and canonical certificates are right where you left them.
+                    </p>
+
+                    {/* Compact Glass Feature Pills */}
+                    <div className="mt-7 space-y-2.5 animate-auth-hero auth-delay-2">
+                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                            <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                                <strong className="text-white">RA 10173 &amp; Canon Law</strong> — End-to-end sacramental confidentiality
+                            </span>
                         </div>
-
-                        {/* Big Headline */}
-                        <h1 className="font-serif text-4xl sm:text-5xl font-bold tracking-tight leading-tight">
-                            <span className="block text-white">Faithful records.</span>
-                            <span className="block text-amber-400 mt-1">Connected service.</span>
-                        </h1>
-
-                        {/* Mission Description */}
-                        <p className="text-slate-200 text-base leading-relaxed max-w-xl mt-4">
-                            A centralized canonical records management platform serving our parishioners, clergy, and parish communities with integrity, modern security, and ecclesiastical fidelity.
-                        </p>
-
-                        {/* Three Translucent Glass Cards */}
-                        <div className="mt-6 space-y-3">
-                            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4 flex items-start gap-3 shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200">
-                                <Shield className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-                                <div>
-                                    <h3 className="font-semibold text-white text-sm">
-                                        RA 10173 & Canon Law Protected
-                                    </h3>
-                                    <p className="text-slate-300 text-xs mt-0.5 leading-relaxed">
-                                        End-to-end data privacy compliant with strict sacramental confidentiality standards.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4 flex items-start gap-3 shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200">
-                                <FileText className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                                <div>
-                                    <h3 className="font-semibold text-white text-sm">
-                                        Official Sacramental Registers
-                                    </h3>
-                                    <p className="text-slate-300 text-xs mt-0.5 leading-relaxed">
-                                        Canonical certificates for Baptism, Confirmation, Matrimony, and Christian Burial.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4 flex items-start gap-3 shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200">
-                                <Building2 className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
-                                <div>
-                                    <h3 className="font-semibold text-white text-sm">
-                                        Diocesan-Wide Parish Network
-                                    </h3>
-                                    <p className="text-slate-300 text-xs mt-0.5 leading-relaxed">
-                                        Connecting parishes, vicariates, and the Archdiocesan Chancery in Lipa City.
-                                    </p>
-                                </div>
-                            </div>
+                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                            <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                                <strong className="text-white">Official Registers</strong> — Baptism, Confirmation, Matrimony &amp; Burial
+                            </span>
                         </div>
-
-                        {/* Motto Footer */}
-                        <div className="mt-6 flex items-center gap-2 text-xs text-amber-400/95 font-serif italic">
-                            <span className="font-bold text-amber-400">†</span>
-                            <span>"Ut unum sint" — "That they may all be one" • In faithful service of the Church</span>
+                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                            <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                                <strong className="text-white">Diocesan Network</strong> — Parishes, vicariates &amp; Lipa Chancery
+                            </span>
                         </div>
                     </div>
                 </div>
+
+                {/* Bottom Motto Footer */}
+                <div className="relative z-10 flex items-center gap-2 text-xs text-amber-400/90 font-serif italic animate-auth-hero auth-delay-3">
+                    <span className="font-bold text-amber-400">†</span>
+                    <span>&ldquo;Ut unum sint&rdquo; — In faithful service of the Church</span>
+                </div>
             </div>
 
-            {/* Self-Service Forgot Password Modal - No Office Visit Needed */}
+ {/* ── Self-Service Forgot Password Modal ── */}
             {forgotModalOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setForgotModalOpen(false)}
                 >
                     <div
-                        className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl text-slate-900 space-y-4 animate-in zoom-in-95 duration-200"
+                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-amber-500/20 overflow-hidden shadow-2xl text-slate-900 animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                            <div className="flex items-center gap-2">
-                                <KeyRound className="w-5 h-5 text-amber-600" />
-                                <h3 className="font-serif font-bold text-lg text-slate-900">
-                                    Self-Service Password Recovery
-                                </h3>
+                        {/* Top Deep Navy Banner Strip */}
+                        <div className="bg-[#0b1727] px-7 py-5 flex items-center justify-between border-b-2 border-amber-500">
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center">
+                                    <KeyRound className="w-4 h-4 text-amber-400" />
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-400">
+                                        RCAL PIMS Security
+                                    </span>
+                                    <h3 className="font-serif text-base text-white leading-tight">
+                                        Password <span className="italic text-amber-400">recovery</span>
+                                    </h3>
+                                </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setForgotModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 transition-colors"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                                aria-label="Close modal"
                             >
-                                <X className="w-5 h-5" />
+                                <X className="w-4 h-4" />
                             </button>
                         </div>
-
-                        <p className="text-sm text-slate-700 leading-relaxed">
-                            Recover your account password directly online. Enter your registered account email or username below.
-                        </p>
-
-                        {flash?.status && (
-                            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2 text-emerald-800 text-sm">
-                                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
-                                <span>{flash.status}</span>
-                            </div>
-                        )}
-
-                        <form onSubmit={handleForgotSubmit} className="space-y-3 pt-1">
+                        {/* Modal Body */}
+                        <div className="p-7 space-y-5">
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 tracking-wide uppercase mb-1.5">
-                                    Account Email or Username:
-                                </label>
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        required
-                                        value={forgotForm.data.email}
-                                        onChange={(e) => forgotForm.setData('email', e.target.value)}
-                                        placeholder="maria.santos@email.ph or username"
-                                        className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
-                                    />
-                                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
-                                </div>
-                                {forgotForm.errors.email && (
-                                    <p className="text-rose-600 text-xs mt-1">{forgotForm.errors.email}</p>
-                                )}
+                                <h4 className="text-xl font-bold text-[#0b1727] tracking-tight">
+                                    Forgot password?
+                                </h4>
+                                <div className="w-8 h-[3px] bg-amber-500 rounded-full mt-1.5 animate-auth-bar" />
+                                <p className="text-slate-600 text-xs mt-2.5 leading-relaxed">
+                                    Enter your registered email address or username below and we'll send you a secure password recovery link.
+                                </p>
                             </div>
-
-                            <button
-                                type="submit"
-                                disabled={forgotForm.processing}
-                                className="w-full py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-sm uppercase tracking-wide rounded-xl shadow-xs transition-all disabled:opacity-60"
-                            >
-                                {forgotForm.processing ? 'Generating...' : 'Send Recovery Link'}
-                            </button>
-                        </form>
-
-                        <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                            <Link
-                                href="/forgot-password"
-                                onClick={() => setForgotModalOpen(false)}
-                                className="text-amber-700 hover:text-amber-800 font-semibold inline-flex items-center gap-1 hover:underline text-xs"
-                            >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                                Open Full Recovery Page
-                            </Link>
-
-                            <button
-                                type="button"
-                                onClick={() => setForgotModalOpen(false)}
-                                className="px-3 py-1.5 text-slate-600 hover:text-slate-900 text-sm font-medium"
-                            >
-                                Close
-                            </button>
+                            {flash?.status && (
+                                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2 text-emerald-800 text-xs">
+                                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+                                    <span className="font-medium leading-relaxed">{flash.status}</span>
+                                </div>
+                            )}
+                            <form onSubmit={handleForgotSubmit} className="space-y-5">
+                                <div>
+                                    <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                                        <input
+                                            type="text"
+                                            required
+                                            value={forgotForm.data.email}
+                                            onChange={(e) => forgotForm.setData('email', e.target.value)}
+                                            placeholder="Account email or username"
+                                            aria-label="Account email or username"
+                                            className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                        />
+                                        <Mail className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+                                    </div>
+                                    {forgotForm.errors.email && (
+                                        <p className="text-rose-600 text-xs mt-1.5 font-medium">
+                                            {forgotForm.errors.email}
+                                        </p>
+                                    )}
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={forgotForm.processing}
+                                    className="w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                                >
+                                    {forgotForm.processing ? 'Sending Recovery Link...' : 'Send Recovery Link'}
+                                </button>
+                            </form>
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-xs">
+                                <Link
+                                    href="/forgot-password"
+                                    onClick={() => setForgotModalOpen(false)}
+                                    className="font-semibold text-[#0b1727] hover:text-amber-700 underline decoration-amber-500 underline-offset-4 inline-flex items-center gap-1 transition-colors"
+                                >
+                                    <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
+                                    <span>Open full recovery page</span>
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => setForgotModalOpen(false)}
+                                    className="text-slate-500 hover:text-[#0b1727] font-semibold transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* Terms and Conditions & Privacy Policy Modal */}
+            {/* ── Terms and Conditions & Privacy Policy Modal ── */}
             {termsModalOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
@@ -626,14 +608,13 @@ export default function Login() {
                         className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl text-slate-900 animate-in zoom-in-95 duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {/* Header */}
                         <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80 rounded-t-2xl">
                             <div>
                                 <h3 className="font-serif font-bold text-lg text-slate-900">
-                                    Terms and Conditions & Archdiocesan Privacy Policy
+                                    Terms and Conditions &amp; Archdiocesan Privacy Policy
                                 </h3>
                                 <p className="text-xs text-slate-600 mt-0.5">
-                                    Roman Catholic Archdiocese of Lipa • Centralized Records & Chancery System (RCAL PIMS)
+                                    Roman Catholic Archdiocese of Lipa • Centralized Records &amp; Chancery System (RCAL PIMS)
                                 </p>
                             </div>
                             <button
@@ -645,11 +626,10 @@ export default function Login() {
                             </button>
                         </div>
 
-                        {/* Scrollable Body */}
                         <div className="p-5 overflow-y-auto space-y-4 text-sm text-slate-700 leading-relaxed max-h-[60vh]">
                             <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-1.5">
                                 <h4 className="font-bold text-amber-950 text-sm">
-                                    1. Institutional Purpose & Canonical Governance
+                                    1. Institutional Purpose &amp; Canonical Governance
                                 </h4>
                                 <p className="text-slate-800">
                                     This platform is the official centralized repository of canonical and sacramental registries for the Archdiocese of Lipa. Use of this system is governed by the 1983 Code of Canon Law (specifically Canons 535 and 486–491 regarding parish registers and diocesan archives) and relevant pastoral norms.
@@ -667,7 +647,7 @@ export default function Login() {
 
                             <div className="space-y-1.5">
                                 <h4 className="font-bold text-slate-900 text-sm">
-                                    3. User Responsibilities & Authentication Security
+                                    3. User Responsibilities &amp; Authentication Security
                                 </h4>
                                 <ul className="list-disc pl-4 space-y-1 text-slate-700">
                                     <li>Users are responsible for safeguarding their login credentials and preventing unauthorized access.</li>
@@ -678,7 +658,7 @@ export default function Login() {
 
                             <div className="space-y-1.5">
                                 <h4 className="font-bold text-slate-900 text-sm">
-                                    4. Official Certificate Issuance & Immutability
+                                    4. Official Certificate Issuance &amp; Immutability
                                 </h4>
                                 <p>
                                     Canonical register entries are permanent and strictly immutable. Certificates generated through this portal receive tamper-evident verification tokens and official Archdiocesan dry seal verification prior to physical or digital release.
@@ -687,11 +667,12 @@ export default function Login() {
 
                             <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600">
                                 For inquiries or data privacy concerns, contact the Archdiocesan Data Protection Office at:
-                                <span className="font-mono text-slate-800 block mt-0.5 font-medium">dpo@archdioceselipa.ph • (043) 756-2572</span>
+                                <span className="font-mono text-slate-800 block mt-0.5 font-medium">
+                                    dpo@archdioceselipa.ph • (043) 756-2572
+                                </span>
                             </div>
                         </div>
 
-                        {/* Footer Actions */}
                         <div className="p-4 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between rounded-b-2xl">
                             <span className="text-xs text-slate-600">Effective Date: October 2026</span>
                             <div className="flex gap-2">
@@ -704,7 +685,7 @@ export default function Login() {
                                     }}
                                     className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm transition shadow-xs"
                                 >
-                                    I Agree & Accept Terms
+                                    I Agree &amp; Accept Terms
                                 </button>
                             </div>
                         </div>

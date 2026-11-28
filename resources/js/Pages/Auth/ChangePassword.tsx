@@ -1,14 +1,7 @@
 import React, { useState } from 'react';
-import { Head, useForm } from '@inertiajs/react';
-import {
-    Shield,
-    Lock,
-    Eye,
-    EyeOff,
-    CheckCircle2,
-    AlertCircle,
-    KeyRound,
-} from 'lucide-react';
+import { useForm } from '@inertiajs/react';
+import AuthLayout from '@/Layouts/AuthLayout';
+import { Shield, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 export default function ChangePassword() {
     const [showPassword, setShowPassword] = useState(false);
@@ -27,122 +20,81 @@ export default function ChangePassword() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
-            <Head title="Set Required Password — Roman Catholic Archdiocese of Lipa" />
-
-            {/* Top Navigation Bar */}
-            <header className="h-16 bg-[#0a0f1d] border-b-2 border-amber-500 px-4 sm:px-8 flex items-center justify-between z-30 shrink-0">
-                <div className="flex items-center gap-3">
-                    <img
-                        src="/images/logo.png"
-                        alt="Archdiocese of Lipa Logo"
-                        className="w-9 h-9 object-contain rounded-full shadow-xs"
-                    />
-                    <div>
-                        <h2 className="text-white font-bold text-xs sm:text-sm tracking-wide uppercase leading-tight">
-                            Archdiocese of Lipa
-                        </h2>
-                        <p className="text-slate-300 text-xs">
-                            Centralized Records & Chancery System
-                        </p>
-                    </div>
-                </div>
-
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
-                    <Shield className="w-3.5 h-3.5" />
+        <AuthLayout
+            title="Set Required Password — Roman Catholic Archdiocese of Lipa"
+            heading="Set new password"
+            subheading="For Archdiocesan security compliance, please replace your temporary password before accessing records."
+            badge={
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/80 border border-amber-300/60 text-amber-800 text-[11px] font-bold uppercase tracking-wider">
+                    <Shield className="w-3.5 h-3.5 text-amber-600" />
                     <span>First Login Security Check</span>
+                </span>
+            }
+            heroTitleTop="Security"
+            heroTitleAccent="check."
+            heroDescription="Newly provisioned staff and clergy accounts require a personal password update prior to entering the canonical registry."
+            topRightHref={null}
+        >
+            {errors.password && (
+                <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{errors.password}</span>
                 </div>
-            </header>
+            )}
 
-            {/* Main Stage */}
-            <div className="relative flex-1 flex items-center justify-center min-h-[calc(100vh-64px)] overflow-hidden p-4 sm:p-6">
-                <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-6 sm:p-8">
-                    <div className="text-center mb-6">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-3 text-amber-600 shadow-inner">
-                            <KeyRound className="w-6 h-6" />
-                        </div>
-                        <h1 className="font-serif text-2xl font-bold text-slate-950">
-                            Set New Password
-                        </h1>
-                        <p className="text-slate-600 text-sm mt-1.5 leading-relaxed">
-                            For Archdiocesan security compliance, please set your personal password before accessing records.
-                        </p>
-                    </div>
-
-                    {errors.password && (
-                        <div className="w-full mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-sm">
-                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                            <span>{errors.password}</span>
-                        </div>
-                    )}
-
-                    <form onSubmit={submit} className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-bold text-slate-700 tracking-wide uppercase mb-1.5">
-                                New Password
-                            </label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                    <Lock className="w-4 h-4" />
-                                </div>
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
-                                    required
-                                    minLength={8}
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    placeholder="Minimum 8 characters"
-                                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 text-slate-900 text-sm transition"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
-                                >
-                                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-bold text-slate-700 tracking-wide uppercase mb-1.5">
-                                Confirm New Password
-                            </label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                    <Lock className="w-4 h-4" />
-                                </div>
-                                <input
-                                    type={showConfirmPassword ? 'text' : 'password'}
-                                    required
-                                    minLength={8}
-                                    value={data.password_confirmation}
-                                    onChange={(e) => setData('password_confirmation', e.target.value)}
-                                    placeholder="Re-enter new password"
-                                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 text-slate-900 text-sm transition"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
-                                >
-                                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="pt-2">
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm transition shadow-md disabled:opacity-50"
-                            >
-                                {processing ? 'Updating Password...' : 'Save & Continue'}
-                            </button>
-                        </div>
-                    </form>
+            <form onSubmit={submit} className="space-y-6">
+                <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                    <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        value={data.password}
+                        onChange={(e) => setData('password', e.target.value)}
+                        placeholder="New password (min 8 characters)"
+                        aria-label="New password"
+                        className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="p-1 text-slate-400 hover:text-[#0b1727] transition-colors focus:outline-none"
+                    >
+                        {showPassword ? <EyeOff className="w-4 h-4 text-[#0b1727]" /> : <Eye className="w-4 h-4" />}
+                    </button>
                 </div>
-            </div>
-        </div>
+
+                <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                    <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        value={data.password_confirmation}
+                        onChange={(e) => setData('password_confirmation', e.target.value)}
+                        placeholder="Confirm new password"
+                        aria-label="Confirm new password"
+                        className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="p-1 text-slate-400 hover:text-[#0b1727] transition-colors focus:outline-none"
+                    >
+                        {showConfirmPassword ? (
+                            <EyeOff className="w-4 h-4 text-[#0b1727]" />
+                        ) : (
+                            <Eye className="w-4 h-4" />
+                        )}
+                    </button>
+                </div>
+
+                <button
+                    type="submit"
+                    disabled={processing}
+                    className="w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                >
+                    {processing ? 'Updating Password...' : 'Save & Continue'}
+                </button>
+            </form>
+        </AuthLayout>
     );
 }

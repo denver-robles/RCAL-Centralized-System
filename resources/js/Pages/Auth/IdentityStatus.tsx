@@ -1,18 +1,9 @@
 import React, { useEffect } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import AuthLayout from '@/Layouts/AuthLayout';
 import { PageProps } from '@/types';
 import VerifyIdButton from '@/Components/VerifyIdButton';
-import {
-    CheckCircle2,
-    Clock,
-    AlertCircle,
-    Shield,
-    ShieldAlert,
-    ShieldCheck,
-    ArrowRight,
-    RefreshCw,
-    Church,
-} from 'lucide-react';
+import { Clock, Shield, ShieldAlert, ShieldCheck, ArrowRight, RefreshCw } from 'lucide-react';
 
 interface Props extends PageProps {
     status: 'verified' | 'pending' | 'requires_input' | 'unverified' | string;
@@ -21,7 +12,6 @@ interface Props extends PageProps {
 export default function IdentityStatus({ auth, status = 'unverified' }: Props) {
     const user = auth.user;
 
-    // Optional polling: if status is pending, check again after 4 seconds
     useEffect(() => {
         if (status === 'pending') {
             const timer = setTimeout(() => {
@@ -31,175 +21,131 @@ export default function IdentityStatus({ auth, status = 'unverified' }: Props) {
         }
     }, [status]);
 
+    const heading =
+        status === 'verified'
+            ? 'Verification successful'
+            : status === 'pending'
+            ? 'Verification in progress'
+            : status === 'requires_input'
+            ? 'Needs review'
+            : 'Identity not verified';
+
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
-            <Head title="Verification Status — Archdiocese of Lipa" />
+        <AuthLayout
+            title="Verification Status — Archdiocese of Lipa"
+            heading={heading}
+            heroTitleTop="Identity"
+            heroTitleAccent="status."
+            heroDescription="Verified parishioner accounts gain streamlined access to sacramental certificate claims and parish office services."
+            topRightHref="/portal/dashboard"
+            topRightLabel="Go to Dashboard"
+        >
+            <div className="animate-auth-step">
+                {status === 'verified' && (
+                    <div className="space-y-5">
+                        <div className="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+                            <ShieldCheck className="w-7 h-7 text-emerald-600 shrink-0" />
+                            <p className="text-xs leading-relaxed">
+                                Thank you, <strong>{user?.display_name || user?.username}</strong>. Your government ID has been verified. You now have full clearance for certificate requests and appointments.
+                            </p>
+                        </div>
 
-            {/* Top Navigation Bar */}
-            <header className="h-16 bg-[#0a0f1d] border-b-2 border-amber-500 px-4 sm:px-8 flex items-center justify-between z-30 shrink-0">
-                <div className="flex items-center gap-3">
-                    <img
-                        src="/images/logo.png"
-                        alt="Archdiocese of Lipa Logo"
-                        className="w-9 h-9 object-contain rounded-full shadow-xs"
-                    />
-                    <div>
-                        <h2 className="text-white font-bold text-xs sm:text-sm tracking-wide uppercase leading-tight">
-                            Archdiocese of Lipa
-                        </h2>
-                        <p className="text-slate-300 text-xs">
-                            Centralized Records & Chancery System
-                        </p>
+                        <div className="flex flex-col items-center gap-3">
+                            <Link
+                                href="/portal/dashboard"
+                                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold rounded-full text-sm shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all"
+                            >
+                                <span>Proceed to Dashboard</span>
+                                <ArrowRight className="w-4 h-4 text-amber-400" />
+                            </Link>
+                            <Link
+                                href="/portal/requests/create"
+                                className="text-xs text-amber-700 hover:text-amber-800 font-bold underline decoration-amber-500 underline-offset-4"
+                            >
+                                File a Church Document Claim Now →
+                            </Link>
+                        </div>
                     </div>
-                </div>
+                )}
 
-                <Link
-                    href="/portal/dashboard"
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-slate-700 hover:border-slate-500 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-xs font-medium transition shadow-xs"
-                >
-                    <span>Go to Dashboard →</span>
-                </Link>
-            </header>
+                {status === 'pending' && (
+                    <div className="space-y-5">
+                        <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                            <Clock className="w-7 h-7 text-amber-600 animate-pulse shrink-0" />
+                            <p className="text-xs leading-relaxed">
+                                Stripe is processing your verification documents. This page refreshes automatically once verified, or you may return to your dashboard.
+                            </p>
+                        </div>
 
-            {/* Main Stage */}
-            <div className="relative flex-1 flex items-center justify-center min-h-[calc(100vh-64px)] overflow-hidden py-10 px-4 sm:px-6">
-                <img
-                    src="/images/church.png"
-                    alt="Cathedral Background"
-                    className="absolute inset-0 w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-[2px]" />
-
-                <div className="max-w-xl w-full mx-auto relative z-10">
-                    <div className="bg-white rounded-[28px] shadow-2xl p-7 sm:p-10 border border-slate-100 flex flex-col items-center text-center">
-                        {/* Status Icon Presentation */}
-                        {status === 'verified' && (
-                            <>
-                                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 ring-8 ring-emerald-50">
-                                    <ShieldCheck className="w-9 h-9" />
-                                </div>
-                                <div className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold uppercase tracking-wide mb-2">
-                                    Identity Verified
-                                </div>
-                                <h1 className="font-serif font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                                    Verification Successful
-                                </h1>
-                                <p className="text-slate-600 text-sm mt-3 leading-relaxed max-w-md">
-                                    Thank you, <strong className="text-slate-900">{user?.display_name || user?.username}</strong>. Your government-issued ID has been verified by Stripe. You now have full clearance to request certified church certificates and manage sacramental appointments.
-                                </p>
-                                <div className="mt-7 w-full flex flex-col items-center gap-3">
-                                    <Link
-                                        href="/portal/dashboard"
-                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm uppercase tracking-wide shadow-md transition-all"
-                                    >
-                                        <span>Proceed to Parishioner Dashboard</span>
-                                        <ArrowRight className="w-4 h-4" />
-                                    </Link>
-                                    <Link
-                                        href="/portal/requests/create"
-                                        className="text-sm text-amber-700 hover:text-amber-800 font-semibold hover:underline"
-                                    >
-                                        File a Church Document Claim Now →
-                                    </Link>
-                                </div>
-                            </>
-                        )}
-
-                        {status === 'pending' && (
-                            <>
-                                <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-4 ring-8 ring-amber-50">
-                                    <Clock className="w-9 h-9 animate-pulse" />
-                                </div>
-                                <div className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold uppercase tracking-wide mb-2">
-                                    Processing Review
-                                </div>
-                                <h1 className="font-serif font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                                    Verification In Progress
-                                </h1>
-                                <p className="text-slate-600 text-sm mt-3 leading-relaxed max-w-md">
-                                    Stripe is processing your submitted verification documents and photo match. This page will automatically update once verified, or you may return to your dashboard in the meantime.
-                                </p>
-                                <div className="mt-7 w-full flex flex-col sm:flex-row items-center justify-center gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => router.reload({ only: ['status', 'auth'] })}
-                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-xl text-sm transition"
-                                    >
-                                        <RefreshCw className="w-4 h-4" />
-                                        <span>Refresh Status</span>
-                                    </button>
-                                    <Link
-                                        href="/portal/dashboard"
-                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition"
-                                    >
-                                        <span>Go to Dashboard</span>
-                                    </Link>
-                                </div>
-                            </>
-                        )}
-
-                        {status === 'requires_input' && (
-                            <>
-                                <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-4 ring-8 ring-rose-50">
-                                    <ShieldAlert className="w-9 h-9" />
-                                </div>
-                                <div className="px-3 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold uppercase tracking-wide mb-2">
-                                    Requires Attention
-                                </div>
-                                <h1 className="font-serif font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                                    Verification Needs Review
-                                </h1>
-                                <p className="text-slate-600 text-sm mt-3 leading-relaxed max-w-md">
-                                    Stripe was unable to verify the document provided (e.g. glare, blurry photo, unreadable text, or expired document). Please take a clear photo of an official valid government ID and try again.
-                                </p>
-                                <div className="mt-7 w-full flex flex-col items-center gap-3">
-                                    <VerifyIdButton
-                                        buttonText="Retry Stripe Verification"
-                                        variant="amber"
-                                        className="w-full sm:w-auto px-6 py-3"
-                                    />
-                                    <Link
-                                        href="/portal/dashboard"
-                                        className="text-sm text-slate-600 hover:text-slate-900 underline transition"
-                                    >
-                                        Return to Parishioner Dashboard
-                                    </Link>
-                                </div>
-                            </>
-                        )}
-
-                        {status === 'unverified' && (
-                            <>
-                                <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center mb-4 ring-8 ring-slate-50">
-                                    <Shield className="w-9 h-9" />
-                                </div>
-                                <div className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold uppercase tracking-wide mb-2">
-                                    Unverified Account
-                                </div>
-                                <h1 className="font-serif font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                                    Identity Not Verified Yet
-                                </h1>
-                                <p className="text-slate-600 text-sm mt-3 leading-relaxed max-w-md">
-                                    Verify your identity with an official government-issued ID to enable certified document requests and full archdiocesan portal features.
-                                </p>
-                                <div className="mt-7 w-full flex flex-col items-center gap-3">
-                                    <VerifyIdButton
-                                        buttonText="Verify Government ID"
-                                        variant="amber"
-                                        className="w-full sm:w-auto px-6 py-3"
-                                    />
-                                    <Link
-                                        href="/portal/dashboard"
-                                        className="text-sm text-slate-600 hover:text-slate-900 underline transition"
-                                    >
-                                        Skip to Dashboard
-                                    </Link>
-                                </div>
-                            </>
-                        )}
+                        <div className="flex flex-col sm:flex-row gap-3">
+                            <button
+                                type="button"
+                                onClick={() => router.reload({ only: ['status', 'auth'] })}
+                                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold rounded-full text-xs transition"
+                            >
+                                <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
+                                <span>Refresh Status</span>
+                            </button>
+                            <Link
+                                href="/portal/dashboard"
+                                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold rounded-full text-xs transition"
+                            >
+                                <span>Go to Dashboard</span>
+                            </Link>
+                        </div>
                     </div>
-                </div>
+                )}
+
+                {status === 'requires_input' && (
+                    <div className="space-y-5">
+                        <div className="flex items-center gap-3 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900">
+                            <ShieldAlert className="w-7 h-7 text-rose-600 shrink-0" />
+                            <p className="text-xs leading-relaxed">
+                                The uploaded document could not be verified (e.g. glare, blur, or unreadable text). Please take a clear photo of a valid government ID and try again.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col items-center gap-3">
+                            <VerifyIdButton
+                                buttonText="Retry Stripe Verification"
+                                variant="amber"
+                                className="w-full py-3 rounded-full"
+                            />
+                            <Link
+                                href="/portal/dashboard"
+                                className="text-xs text-slate-600 hover:text-[#0b1727] underline underline-offset-4 font-semibold"
+                            >
+                                Return to Parishioner Dashboard
+                            </Link>
+                        </div>
+                    </div>
+                )}
+
+                {status === 'unverified' && (
+                    <div className="space-y-5">
+                        <div className="flex items-center gap-3 p-4 rounded-2xl bg-white border border-slate-200 text-slate-700">
+                            <Shield className="w-7 h-7 text-slate-500 shrink-0" />
+                            <p className="text-xs leading-relaxed">
+                                Verify your identity with a valid government-issued ID to unlock certified document requests and full portal features.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col items-center gap-3">
+                            <VerifyIdButton
+                                buttonText="Verify Government ID"
+                                variant="amber"
+                                className="w-full py-3 rounded-full"
+                            />
+                            <Link
+                                href="/portal/dashboard"
+                                className="text-xs text-slate-600 hover:text-[#0b1727] underline underline-offset-4 font-semibold"
+                            >
+                                Skip to Dashboard
+                            </Link>
+                        </div>
+                    </div>
+                )}
             </div>
-        </div>
+        </AuthLayout>
     );
 }
