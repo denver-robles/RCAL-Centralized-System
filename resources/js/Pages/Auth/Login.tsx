@@ -139,17 +139,17 @@ export default function Login() {
             <div className="w-full lg:w-[46%] min-h-screen flex flex-col justify-between px-6 sm:px-12 lg:px-16 xl:px-20 py-8 relative z-10">
                 {/* Top Minimal Brand / Return Link (Mobile & Desktop Left) */}
                 <div className="flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-2.5 group">
+                    <Link href="/" className="flex items-center gap-3 group">
                         <img
                             src="/images/logo.png"
                             alt="Archdiocese of Lipa Logo"
-                            className="w-9 h-9 object-contain rounded-full border border-amber-400/60 shadow-xs"
+                            className="w-10 h-10 object-contain rounded-full border border-amber-400/60 shadow-xs"
                         />
                         <div className="leading-tight">
-                            <span className="block text-xs font-bold tracking-wider uppercase text-[#0b1727]">
+                            <span className="block text-sm font-bold tracking-wider uppercase text-[#0b1727]">
                                 RCAL PIMS
                             </span>
-                            <span className="block text-[11px] text-slate-500">
+                            <span className="block text-xs text-slate-500">
                                 Archdiocese of Lipa
                             </span>
                         </div>
@@ -157,36 +157,36 @@ export default function Login() {
 
                     <Link
                         href="/"
-                        className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0b1727] transition"
+                        className="lg:hidden inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#0b1727] transition"
                     >
-                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <ArrowLeft className="w-4 h-4" />
                         Home
                     </Link>
                 </div>
 
                 {/* Form Container */}
-                <div className="w-full max-w-sm mx-auto my-auto py-8 animate-auth-form">
+                <div className="w-full max-w-[400px] mx-auto my-auto py-8 animate-auth-form">
                     {/* Heading with Short Gold Underline Accent */}
-                    <div className="mb-8">
+                    <div className="mb-7">
                         <h1 className="text-2xl sm:text-3xl font-bold text-[#0b1727] tracking-tight">
                             Sign in
                         </h1>
-                        <div className="w-9 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-form" />
+                        <div className="w-10 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-form" />
                     </div>
 
                     {/* Flash / Status Alert Banners */}
                     {flash?.success && (
-                        <div className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold text-center">
+                        <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold text-center">
                             {flash.success}
                         </div>
                     )}
                     {flash?.error && (
-                        <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium text-center">
+                        <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium text-center">
                             {flash.error}
                         </div>
                     )}
                     {errors.identifier && (
-                        <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs">
+                        <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-sm">
                             <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                             <span>{errors.identifier}</span>
                         </div>
@@ -206,7 +206,7 @@ export default function Login() {
                                         onChange={(e) => setData('identifier', e.target.value)}
                                         placeholder="Username or email"
                                         aria-label="Username or email"
-                                        className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                        className="w-full bg-transparent border-0 px-0 py-3 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                     />
                                     <User className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
                                 </div>
@@ -222,7 +222,7 @@ export default function Login() {
                                         onChange={(e) => setData('password', e.target.value)}
                                         placeholder="Password"
                                         aria-label="Password"
-                                        className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                        className="w-full bg-transparent border-0 px-0 py-3 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                     />
                                     <button
                                         type="button"
@@ -232,27 +232,27 @@ export default function Login() {
                                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                                     >
                                         {showPassword ? (
-                                            <EyeOff className="w-4 h-4 text-[#0b1727]" />
+                                            <EyeOff className="w-5 h-5 text-[#0b1727]" />
                                         ) : (
-                                            <Eye className="w-4 h-4" />
+                                            <Eye className="w-5 h-5" />
                                         )}
                                     </button>
                                 </div>
                                 {errors.password && (
-                                    <p className="text-rose-600 text-xs mt-1.5 font-medium">
+                                    <p className="text-rose-600 text-sm mt-1.5 font-medium">
                                         {errors.password}
                                     </p>
                                 )}
                             </div>
 
                             {/* Keep me signed in + Forgot password */}
-                            <div className="flex items-center justify-between text-xs pt-1">
+                            <div className="flex items-center justify-between text-sm pt-1">
                                 <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
                                     <input
                                         type="checkbox"
                                         checked={data.remember}
                                         onChange={(e) => setData('remember', e.target.checked)}
-                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-3.5 h-3.5 accent-[#0b1727]"
+                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-4 h-4 accent-[#0b1727]"
                                     />
                                     <span>Keep me signed in</span>
                                 </label>
@@ -268,7 +268,7 @@ export default function Login() {
 
                             {/* Terms & Privacy Checkbox (RA 10173) */}
                             <div className="space-y-1.5">
-                                <div className="flex items-start gap-2 text-xs">
+                                <div className="flex items-start gap-2.5 text-sm">
                                     <input
                                         id="terms_accepted"
                                         type="checkbox"
@@ -277,7 +277,7 @@ export default function Login() {
                                             setTermsAccepted(e.target.checked);
                                             if (e.target.checked) setTermsError(false);
                                         }}
-                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-3.5 h-3.5 mt-0.5 accent-[#0b1727]"
+                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-4 h-4 mt-1 accent-[#0b1727]"
                                     />
                                     <label
                                         htmlFor="terms_accepted"
@@ -296,8 +296,8 @@ export default function Login() {
                                 </div>
 
                                 {termsError && (
-                                    <p className="text-rose-600 text-xs font-medium flex items-center gap-1">
-                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    <p className="text-rose-600 text-sm font-medium flex items-center gap-1.5">
+                                        <AlertCircle className="w-4 h-4 shrink-0" />
                                         Please accept the Terms &amp; Conditions before signing in.
                                     </p>
                                 )}
@@ -307,7 +307,7 @@ export default function Login() {
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className={`w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 border border-amber-500/20 ${
+                                className={`w-full py-3.5 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-base rounded-full shadow-lg shadow-slate-900/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 border border-amber-500/20 ${
                                     !termsAccepted ? 'opacity-85' : ''
                                 }`}
                             >
@@ -322,7 +322,7 @@ export default function Login() {
                                         setLoginMode('face');
                                         if (data.identifier) setFaceIdentifier(data.identifier);
                                     }}
-                                    className="w-full py-2.5 px-4 bg-white/80 hover:bg-amber-50 text-slate-700 hover:text-[#0b1727] border border-slate-300 hover:border-amber-400 rounded-full text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-150 group"
+                                    className="w-full py-3 px-4 bg-white/80 hover:bg-amber-50 text-slate-700 hover:text-[#0b1727] border border-slate-300 hover:border-amber-400 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-150 group"
                                 >
                                     <ScanFace className="w-4 h-4 text-amber-600 transition-transform duration-200 group-hover:scale-110" />
                                     <span>Sign in with Face Recognition</span>
@@ -330,7 +330,7 @@ export default function Login() {
                             </div>
 
                             {/* Editorial Footer Register Link */}
-                            <p className="text-center text-xs text-slate-600 pt-2">
+                            <p className="text-center text-sm text-slate-600 pt-2">
                                 New to RCAL PIMS?{' '}
                                 <Link
                                     href="/register"
@@ -343,15 +343,15 @@ export default function Login() {
                     ) : (
                         /* Face++ Hands-Free Biometric Recognition Interface */
                         <div className="space-y-4">
-                            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0b1727] uppercase tracking-wide">
+                            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200">
+                                <div className="flex items-center gap-2 text-sm font-bold text-[#0b1727] uppercase tracking-wide">
                                     <ScanFace className="w-4 h-4 text-amber-600" />
                                     <span>Face Biometric Sign In</span>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setLoginMode('password')}
-                                    className="text-xs font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
+                                    className="text-sm font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
                                 >
                                     Use password instead
                                 </button>
@@ -369,13 +369,13 @@ export default function Login() {
                                     }}
                                     placeholder="Username or email"
                                     aria-label="Username or email"
-                                    className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                    className="w-full bg-transparent border-0 px-0 py-3 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                 />
                                 <User className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
                             </div>
 
                             <div className="space-y-1.5">
-                                <div className="flex items-start gap-2 text-xs">
+                                <div className="flex items-start gap-2.5 text-sm">
                                     <input
                                         id="face_terms_accepted"
                                         type="checkbox"
@@ -384,7 +384,7 @@ export default function Login() {
                                             setTermsAccepted(e.target.checked);
                                             if (e.target.checked) setTermsError(false);
                                         }}
-                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-3.5 h-3.5 mt-0.5 accent-[#0b1727]"
+                                        className="rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-4 h-4 mt-1 accent-[#0b1727]"
                                     />
                                     <label
                                         htmlFor="face_terms_accepted"
@@ -403,8 +403,8 @@ export default function Login() {
                                 </div>
 
                                 {termsError && (
-                                    <p className="text-rose-600 text-xs font-medium flex items-center gap-1">
-                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    <p className="text-rose-600 text-sm font-medium flex items-center gap-1.5">
+                                        <AlertCircle className="w-4 h-4 shrink-0" />
                                         Please accept the Terms &amp; Conditions before signing in.
                                     </p>
                                 )}
@@ -424,7 +424,7 @@ export default function Login() {
                 </div>
 
                 {/* Subtle Staff Provisioning Footnote */}
-                <p className="text-[11px] text-slate-400 text-center lg:text-left">
+                <p className="text-xs text-slate-500 text-center lg:text-left">
                     Parish staff and clergy credentials are provisioned by the Archdiocesan Chancery.
                 </p>
             </div>
@@ -445,43 +445,43 @@ export default function Login() {
                 <div className="relative z-10 hidden lg:flex justify-end">
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-white/15 hover:border-amber-400/50 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-medium backdrop-blur-sm transition"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 hover:border-amber-400/50 bg-white/5 hover:bg-white/10 text-slate-200 text-sm font-medium backdrop-blur-sm transition"
                     >
-                        <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+                        <ArrowLeft className="w-4 h-4 text-amber-400" />
                         <span>Return to Home</span>
                     </Link>
                 </div>
 
                 {/* Editorial Center Hero Copy */}
-                <div className="relative z-10 my-auto max-w-md py-6 animate-auth-hero auth-delay-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-400 mb-4">
+                <div className="relative z-10 my-auto max-w-lg py-6 animate-auth-hero auth-delay-1">
+                    <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.24em] text-amber-400 mb-4">
                         Archdiocese of Lipa • Est. 1810
                     </p>
 
-                    <h2 className="font-serif text-4xl sm:text-5xl xl:text-[54px] font-normal tracking-tight leading-[1.08] text-white">
+                    <h2 className="font-serif text-4xl sm:text-5xl xl:text-[56px] font-normal tracking-tight leading-[1.08] text-white">
                         Welcome
                         <span className="block italic text-amber-400 mt-1">back.</span>
                     </h2>
 
-                    <p className="text-slate-300 text-sm sm:text-base leading-relaxed mt-5">
+                    <p className="text-slate-300 text-base sm:text-lg leading-relaxed mt-5">
                         Faithful records. Connected service. Your parish registers, liturgical schedules, and canonical certificates are right where you left them.
                     </p>
 
                     {/* Compact Glass Feature Pills */}
                     <div className="mt-7 space-y-2.5 animate-auth-hero auth-delay-2">
-                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                        <div className="flex items-center gap-3 text-sm text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 backdrop-blur-sm">
                             <Shield className="w-4 h-4 text-amber-400 shrink-0" />
                             <span>
                                 <strong className="text-white">RA 10173 &amp; Canon Law</strong> — End-to-end sacramental confidentiality
                             </span>
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                        <div className="flex items-center gap-3 text-sm text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 backdrop-blur-sm">
                             <FileText className="w-4 h-4 text-amber-400 shrink-0" />
                             <span>
                                 <strong className="text-white">Official Registers</strong> — Baptism, Confirmation, Matrimony &amp; Burial
                             </span>
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                        <div className="flex items-center gap-3 text-sm text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 backdrop-blur-sm">
                             <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
                             <span>
                                 <strong className="text-white">Diocesan Network</strong> — Parishes, vicariates &amp; Lipa Chancery
@@ -491,7 +491,7 @@ export default function Login() {
                 </div>
 
                 {/* Bottom Motto Footer */}
-                <div className="relative z-10 flex items-center gap-2 text-xs text-amber-400/90 font-serif italic animate-auth-hero auth-delay-3">
+                <div className="relative z-10 flex items-center gap-2 text-sm text-amber-400/90 font-serif italic animate-auth-hero auth-delay-3">
                     <span className="font-bold text-amber-400">†</span>
                     <span>&ldquo;Ut unum sint&rdquo; — In faithful service of the Church</span>
                 </div>
@@ -510,14 +510,14 @@ export default function Login() {
                         {/* Top Deep Navy Banner Strip */}
                         <div className="bg-[#0b1727] px-7 py-5 flex items-center justify-between border-b-2 border-amber-500">
                             <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center">
+                                <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center">
                                     <KeyRound className="w-4 h-4 text-amber-400" />
                                 </div>
                                 <div>
-                                    <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-400">
+                                    <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
                                         RCAL PIMS Security
                                     </span>
-                                    <h3 className="font-serif text-base text-white leading-tight">
+                                    <h3 className="font-serif text-lg text-white leading-tight">
                                         Password <span className="italic text-amber-400">recovery</span>
                                     </h3>
                                 </div>
@@ -534,16 +534,16 @@ export default function Login() {
                         {/* Modal Body */}
                         <div className="p-7 space-y-5">
                             <div>
-                                <h4 className="text-xl font-bold text-[#0b1727] tracking-tight">
+                                <h4 className="text-2xl font-bold text-[#0b1727] tracking-tight">
                                     Forgot password?
                                 </h4>
-                                <div className="w-8 h-[3px] bg-amber-500 rounded-full mt-1.5 animate-auth-bar" />
-                                <p className="text-slate-600 text-xs mt-2.5 leading-relaxed">
+                                <div className="w-9 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-bar" />
+                                <p className="text-slate-600 text-sm mt-3 leading-relaxed">
                                     Enter your registered email address or username below and we'll send you a secure password recovery link.
                                 </p>
                             </div>
                             {flash?.status && (
-                                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2 text-emerald-800 text-xs">
+                                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2 text-emerald-800 text-sm">
                                     <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
                                     <span className="font-medium leading-relaxed">{flash.status}</span>
                                 </div>
@@ -558,12 +558,12 @@ export default function Login() {
                                             onChange={(e) => forgotForm.setData('email', e.target.value)}
                                             placeholder="Account email or username"
                                             aria-label="Account email or username"
-                                            className="w-full bg-transparent border-0 px-0 py-2.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
+                                            className="w-full bg-transparent border-0 px-0 py-3 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                         />
                                         <Mail className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
                                     </div>
                                     {forgotForm.errors.email && (
-                                        <p className="text-rose-600 text-xs mt-1.5 font-medium">
+                                        <p className="text-rose-600 text-sm mt-1.5 font-medium">
                                             {forgotForm.errors.email}
                                         </p>
                                     )}
@@ -571,18 +571,18 @@ export default function Login() {
                                 <button
                                     type="submit"
                                     disabled={forgotForm.processing}
-                                    className="w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                                    className="w-full py-3.5 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-base rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                                 >
                                     {forgotForm.processing ? 'Sending Recovery Link...' : 'Send Recovery Link'}
                                 </button>
                             </form>
-                            <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-xs">
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-sm">
                                 <Link
                                     href="/forgot-password"
                                     onClick={() => setForgotModalOpen(false)}
                                     className="font-semibold text-[#0b1727] hover:text-amber-700 underline decoration-amber-500 underline-offset-4 inline-flex items-center gap-1 transition-colors"
                                 >
-                                    <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
+                                    <ExternalLink className="w-4 h-4 text-amber-600" />
                                     <span>Open full recovery page</span>
                                 </Link>
                                 <button

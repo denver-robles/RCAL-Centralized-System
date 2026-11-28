@@ -82,17 +82,17 @@ export default function AuthLayout({
             >
                 {/* Top Minimal Brand / Mobile Link */}
                 <div className="flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-2.5 group">
+                    <Link href="/" className="flex items-center gap-3 group">
                         <img
                             src="/images/logo.png"
                             alt="Archdiocese of Lipa Logo"
-                            className="w-9 h-9 object-contain rounded-full border border-amber-400/60 shadow-xs"
+                            className="w-10 h-10 object-contain rounded-full border border-amber-400/60 shadow-xs"
                         />
                         <div className="leading-tight">
-                            <span className="block text-xs font-bold tracking-wider uppercase text-[#0b1727]">
+                            <span className="block text-sm font-bold tracking-wider uppercase text-[#0b1727]">
                                 RCAL PIMS
                             </span>
-                            <span className="block text-[11px] text-slate-500">
+                            <span className="block text-xs text-slate-500">
                                 Archdiocese of Lipa
                             </span>
                         </div>
@@ -101,25 +101,25 @@ export default function AuthLayout({
                     {topRightHref && (
                         <Link
                             href={topRightHref}
-                            className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0b1727] transition"
+                            className="lg:hidden inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#0b1727] transition"
                         >
-                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <ArrowLeft className="w-4 h-4" />
                             <span>{topRightLabel}</span>
                         </Link>
                     )}
                 </div>
 
                 {/* Form / Content Container */}
-                <div className={`w-full ${wide ? 'max-w-lg' : 'max-w-sm'} mx-auto my-auto py-8 animate-auth-form`}>
+                <div className={`w-full ${wide ? 'max-w-lg' : 'max-w-[400px]'} mx-auto my-auto py-8 animate-auth-form`}>
                     {badge && <div className="mb-3">{badge}</div>}
 
                     <div className="mb-7">
                         <h1 className="text-2xl sm:text-3xl font-bold text-[#0b1727] tracking-tight">
                             {heading}
                         </h1>
-                        <div className="w-9 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-bar" />
+                        <div className="w-10 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-bar" />
                         {subheading && (
-                            <p className="text-slate-600 text-xs sm:text-sm mt-3 leading-relaxed">
+                            <p className="text-slate-600 text-sm mt-3 leading-relaxed">
                                 {subheading}
                             </p>
                         )}
@@ -128,7 +128,7 @@ export default function AuthLayout({
                     {children}
                 </div>
 
-                <p className="text-[11px] text-slate-400 text-center lg:text-left">
+                <p className="text-xs text-slate-500 text-center lg:text-left">
                     {footnote}
                 </p>
             </div>
@@ -155,27 +155,27 @@ export default function AuthLayout({
                     {topRightHref && (
                         <Link
                             href={topRightHref}
-                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-white/15 hover:border-amber-400/50 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-medium backdrop-blur-sm transition"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 hover:border-amber-400/50 bg-white/5 hover:bg-white/10 text-slate-200 text-sm font-medium backdrop-blur-sm transition"
                         >
-                            <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+                            <ArrowLeft className="w-4 h-4 text-amber-400" />
                             <span>{topRightLabel}</span>
                         </Link>
                     )}
                 </div>
 
                 {/* Editorial Center Hero Copy */}
-                <div className="relative z-10 my-auto max-w-md py-6">
+                <div className="relative z-10 my-auto max-w-lg py-6">
                     <div className="animate-auth-hero auth-delay-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-400 mb-4">
+                        <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.24em] text-amber-400 mb-4">
                             {heroEyebrow}
                         </p>
 
-                        <h2 className="font-serif text-4xl sm:text-5xl xl:text-[54px] font-normal tracking-tight leading-[1.08] text-white">
+                        <h2 className="font-serif text-4xl sm:text-5xl xl:text-[56px] font-normal tracking-tight leading-[1.08] text-white">
                             {heroTitleTop}
                             <span className="block italic text-amber-400 mt-1">{heroTitleAccent}</span>
                         </h2>
 
-                        <p className="text-slate-300 text-sm sm:text-base leading-relaxed mt-5">
+                        <p className="text-slate-300 text-base sm:text-lg leading-relaxed mt-5">
                             {heroDescription}
                         </p>
                     </div>
@@ -184,7 +184,7 @@ export default function AuthLayout({
                         {features.map((feat, idx) => (
                             <div
                                 key={idx}
-                                className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm"
+                                className="flex items-center gap-3 text-sm text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 backdrop-blur-sm"
                             >
                                 {feat.icon}
                                 <span>
@@ -196,7 +196,7 @@ export default function AuthLayout({
                 </div>
 
                 {/* Bottom Motto Footer */}
-                <div className="relative z-10 flex items-center gap-2 text-xs text-amber-400/90 font-serif italic animate-auth-hero auth-delay-3">
+                <div className="relative z-10 flex items-center gap-2 text-sm text-amber-400/90 font-serif italic animate-auth-hero auth-delay-3">
                     <span className="font-bold text-amber-400">†</span>
                     <span>&ldquo;Ut unum sint&rdquo; — In faithful service of the Church</span>
                 </div>
