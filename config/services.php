@@ -60,7 +60,7 @@ return [
         'verify_ssl' => env('CARBONE_VERIFY_SSL', false),
         'timeout' => (int) env('CARBONE_TIMEOUT', 180),
         'templates' => [
-            'baptism' => env('CARBONE_TEMPLATE_BAPTISM', 'd547719481923332bc94b54e13585118a2a9a00d7d96f574c30a4307297d9742'),
+            'baptism' => env('CARBONE_TEMPLATE_BAPTISM'),
             'confirmation' => env('CARBONE_TEMPLATE_CONFIRMATION'),
         ],
     ],

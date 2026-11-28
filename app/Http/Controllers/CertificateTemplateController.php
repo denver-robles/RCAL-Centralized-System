@@ -202,17 +202,27 @@ class CertificateTemplateController extends Controller
             $file = $request->file('file');
             $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
             $file->storeAs('templates', $filename);
+            $fullFilePath = Storage::path('templates/'.$filename);
             $certificateTemplate->filename = $filename;
 
-            $autoPlaceholders = $this->parser->extractPlaceholders(
-                Storage::path('templates/'.$filename)
-            );
+            // Normalize placeholders in the uploaded DOCX to Carbone syntax: {d.variable}
+            $this->parser->normalizeDocxForCarbone($fullFilePath);
+
+            $autoPlaceholders = $this->parser->extractPlaceholders($fullFilePath);
             $manualPlaceholders = $validated['placeholders'] ?? [];
             $allPlaceholders = array_values(array_unique(
                 array_merge($this->defaultPlaceholders(), $autoPlaceholders, $manualPlaceholders)
             ));
             sort($allPlaceholders);
             $certificateTemplate->placeholders = $allPlaceholders;
+
+            // Deploy the template to Carbone immediately upon upload
+            try {
+                $carbone = app(CarboneCertificateService::class);
+                $carbone->getOrUploadTemplateId($fullFilePath);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         $certificateTemplate->name = $validated['name'];
@@ -521,52 +531,60 @@ class CertificateTemplateController extends Controller
             ? $populator->populate($record, [], $overrides)
             : array_merge($this->sampleData($sacramentType), array_filter($overrides, fn ($v) => $v !== null && $v !== ''));
 
+        // Resolve template: Check user-uploaded parish template or local DOCX template
+        $templateId = $request->input('template_id');
+        $template = null;
+
+        if ($templateId) {
+            $template = CertificateTemplate::find($templateId);
+        }
+
+        if (! $template) {
+            $user = $request->user();
+            $parishId = $user?->home_parish_id ?? Parish::first()?->id ?? 1;
+
+            $template = CertificateTemplate::where('parish_id', $parishId)
+                ->where('sacrament_type', $sacramentType)
+                ->latest()
+                ->first()
+                ?? CertificateTemplate::where('sacrament_type', $sacramentType)->latest()->first();
+        }
+
+        $templatePath = null;
+        if ($template && ! empty($template->filename)) {
+            $candidatePath = Storage::path('templates/'.$template->filename);
+            if (file_exists($candidatePath)) {
+                $templatePath = $candidatePath;
+            } elseif (file_exists(storage_path('app/templates/'.$template->filename))) {
+                $templatePath = storage_path('app/templates/'.$template->filename);
+            }
+        }
+
+        if (! $templatePath) {
+            $defaultCandidate = storage_path('app/templates/CERTIFICATE-OF-'.strtoupper($sacramentType).'.docx');
+            if (file_exists($defaultCandidate)) {
+                $templatePath = $defaultCandidate;
+            }
+        }
+
+        if (! $templatePath) {
+            $defaultLower = storage_path('app/templates/default_'.strtolower($sacramentType).'.docx');
+            if (file_exists($defaultLower)) {
+                $templatePath = $defaultLower;
+            }
+        }
+
         $deployedTemplateName = config("services.carbone.templates.{$sacramentType}");
 
         try {
-            if (! empty($deployedTemplateName)) {
+            if ($templatePath && file_exists($templatePath)) {
+                $pdfBinary = $carbone->render($templatePath, $data, 'pdf');
+            } elseif (! empty($deployedTemplateName)) {
                 $pdfBinary = $carbone->renderDeployed($deployedTemplateName, $data, 'pdf');
             } else {
-                $templateId = $request->input('template_id');
-                $template = null;
-
-                if ($templateId) {
-                    $template = CertificateTemplate::find($templateId);
-                }
-
-                if (! $template) {
-                    $user = $request->user();
-                    $parishId = $user?->home_parish_id ?? Parish::first()?->id ?? 1;
-
-                    $template = CertificateTemplate::where('parish_id', $parishId)
-                        ->where('sacrament_type', $sacramentType)
-                        ->latest()
-                        ->first()
-                        ?? CertificateTemplate::where('sacrament_type', $sacramentType)->latest()->first();
-                }
-
-                $templatePath = null;
-                if ($template && ! empty($template->filename)) {
-                    $candidatePath = Storage::path('templates/'.$template->filename);
-                    if (file_exists($candidatePath)) {
-                        $templatePath = $candidatePath;
-                    }
-                }
-
-                if (! $templatePath) {
-                    $defaultCandidate = storage_path('app/templates/CERTIFICATE-OF-'.strtoupper($sacramentType).'.docx');
-                    if (file_exists($defaultCandidate)) {
-                        $templatePath = $defaultCandidate;
-                    }
-                }
-
-                if (! $templatePath || ! file_exists($templatePath)) {
-                    return response()->json([
-                        'error' => "Template file not found for [{$sacramentType}]",
-                    ], 404);
-                }
-
-                $pdfBinary = $carbone->render($templatePath, $data, 'pdf');
+                return response()->json([
+                    'error' => "Template file not found for [{$sacramentType}]",
+                ], 404);
             }
 
             return response()->stream(function () use ($pdfBinary) {
