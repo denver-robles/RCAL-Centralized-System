@@ -279,15 +279,15 @@ export default function AnalyticsIndex({
                             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
                                 Time Period
                             </label>
-                            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                            <div className="inline-flex rounded-full bg-[#fcfaf5] p-1 border border-slate-200">
                                 {(['all', 'year', 'month', 'day'] as const).map((period) => (
                                     <button
                                         key={period}
                                         type="button"
                                         onClick={() => updateFilter({ period })}
-                                        className={`px-3 py-1 text-xs font-bold rounded-lg transition-all capitalize ${filters.period === period
-                                            ? 'bg-white text-slate-900 shadow-sm'
-                                            : 'text-slate-600 hover:text-slate-900'
+                                        className={`px-3.5 py-1 text-xs font-bold rounded-full transition-all capitalize ${filters.period === period
+                                            ? 'bg-[#0b1727] text-amber-400 shadow-xs'
+                                            : 'text-slate-600 hover:text-[#0b1727]'
                                             }`}
                                     >
                                         {period === 'all' ? 'All' : period}
@@ -381,14 +381,14 @@ export default function AnalyticsIndex({
             {/* ============================================================== */}
             {/* 2-TAB NAVIGATION BAR                                           */}
             {/* ============================================================== */}
-            <div className="mb-6 border-b border-slate-200">
-                <nav className="flex space-x-2" aria-label="Analytics Navigation Tabs">
+            <div className="mb-6">
+                <nav className="inline-flex rounded-full bg-white p-1.5 border border-slate-200 shadow-2xs gap-1" aria-label="Analytics Navigation Tabs">
                     <button
                         type="button"
                         onClick={() => setActiveTab('sacraments')}
-                        className={`px-5 py-3 text-sm font-semibold rounded-t-xl border-b-2 transition-all ${activeTab === 'sacraments'
-                            ? 'border-amber-600 text-slate-900 bg-amber-50/70'
-                            : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+                        className={`px-5 py-2 text-sm font-semibold rounded-full transition-all ${activeTab === 'sacraments'
+                            ? 'bg-[#0b1727] text-amber-400 shadow-sm'
+                            : 'text-slate-600 hover:text-[#0b1727]'
                             }`}
                     >
                         Sacraments & Forecasting
@@ -397,9 +397,9 @@ export default function AnalyticsIndex({
                     <button
                         type="button"
                         onClick={() => setActiveTab('finance')}
-                        className={`px-5 py-3 text-sm font-semibold rounded-t-xl border-b-2 transition-all ${activeTab === 'finance'
-                            ? 'border-amber-600 text-slate-900 bg-amber-50/70'
-                            : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+                        className={`px-5 py-2 text-sm font-semibold rounded-full transition-all ${activeTab === 'finance'
+                            ? 'bg-[#0b1727] text-amber-400 shadow-sm'
+                            : 'text-slate-600 hover:text-[#0b1727]'
                             }`}
                     >
                         Finance & Account Codes

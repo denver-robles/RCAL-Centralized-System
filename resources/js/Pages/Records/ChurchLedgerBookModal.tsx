@@ -168,24 +168,24 @@ export default function ChurchLedgerBookModal({ record, clergy, isOpen, onClose 
     };
 
     return (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-            <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+            <div className="bg-[#fcfaf5] rounded-3xl shadow-2xl max-w-4xl w-full border border-amber-500/20 overflow-hidden flex flex-col max-h-[92vh] animate-auth-step">
                 {/* ── Modal Header: Consistent System Styling ── */}
-                <div className="bg-slate-900 text-white px-6 py-5 flex items-center justify-between border-b border-slate-800">
+                <div className="bg-[#0b1727] text-white px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500">
                     <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
+                        <div className="w-11 h-11 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400">
                             {isBaptism ? <Sparkles className="w-6 h-6" /> : <Flame className="w-6 h-6" />}
                         </div>
                         <div>
                             <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded text-2xs font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                <span className="px-2.5 py-0.5 rounded-full text-2xs font-extrabold uppercase tracking-widest bg-amber-400/15 text-amber-300 border border-amber-400/30">
                                     St. Joseph the Worker Parish
                                 </span>
-                                <span className="text-slate-400 text-xs font-medium">
+                                <span className="text-slate-300 text-xs font-medium">
                                     {isBaptism ? 'Book of Baptisms' : 'Book of Confirmations'}
                                 </span>
                             </div>
-                            <h2 className="text-xl font-bold text-white tracking-tight mt-0.5">
+                            <h2 className="text-xl font-serif font-bold text-white tracking-tight mt-0.5">
                                 Record to Physical Church Ledger / Edit Citation
                             </h2>
                         </div>
@@ -194,14 +194,14 @@ export default function ChurchLedgerBookModal({ record, clergy, isOpen, onClose 
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+                        className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
                 {/* ── Modal Body / Form ── */}
-                <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-6 flex-1 bg-slate-50/50">
+                <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-6 flex-1 bg-[#fcfaf5]">
                     {errorMessage && (
                         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm">
                             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />

@@ -190,9 +190,9 @@ export default function SearchableSacramentalRecordSelect({
 
             {/* Dropdown Popover */}
             {isOpen && (
-                <div className="absolute left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150 min-w-[340px] max-w-[500px]">
+                <div className="absolute left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden animate-auth-step min-w-[340px] max-w-[500px]">
                     {/* Search Input Box */}
-                    <div className="p-2.5 border-b border-slate-100 bg-slate-50/80">
+                    <div className="p-2.5 border-b border-slate-100 bg-[#fcfaf5]">
                         <div className="relative flex items-center">
                             <Search className="absolute left-3 w-4 h-4 text-slate-400" />
                             <input

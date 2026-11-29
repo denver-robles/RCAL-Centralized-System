@@ -193,9 +193,9 @@ export default function SearchableAccountSelect({
 
             {/* The Dropdown Menu with Live Search Filter */}
             {isOpen && (
-                <div className="absolute z-60 left-0 mt-1.5 w-full sm:w-[380px] max-w-[95vw] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute z-60 left-0 mt-1.5 w-full sm:w-[380px] max-w-[95vw] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-auth-step">
                     {/* Search Field Header */}
-                    <div className="p-2.5 bg-slate-50 border-b border-slate-200 space-y-1.5">
+                    <div className="p-2.5 bg-[#fcfaf5] border-b border-slate-200 space-y-1.5">
                         <div className="relative">
                             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                             <input

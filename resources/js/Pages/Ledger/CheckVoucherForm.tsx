@@ -488,61 +488,68 @@ export default function CheckVoucherForm({
 
             {/* CONFIRMATION MODAL (IMMUTABILITY SAFETY PROMPT) */}
             {showConfirmModal && (
-                <div className="fixed inset-0 z-60 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-                        <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                                <ShieldAlert className="w-6 h-6" />
-                            </div>
-                            <div className="flex-1">
-                                <h3 className="text-lg font-bold text-slate-900 font-serif">
-                                    Confirm Check Voucher Recording
-                                </h3>
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Please verify all disbursement details before submitting. In accordance with parish ledger policies, entries are <strong className="text-slate-800">permanent and immutable</strong> once inscribed.
-                                </p>
+                <div className="fixed inset-0 z-60 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-[#fcfaf5] rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-amber-500/20 animate-auth-step text-[#0b1727]">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-rose-500 text-white">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 flex items-center justify-center shrink-0">
+                                    <ShieldAlert className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">
+                                        Immutable Disbursement
+                                    </span>
+                                    <h3 className="text-base sm:text-lg font-bold text-white font-serif leading-tight">
+                                        Confirm Check Voucher
+                                    </h3>
+                                </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setShowConfirmModal(false)}
-                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                                className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2 text-xs">
-                            <div className="flex justify-between py-1 border-b border-slate-200">
+                        <div className="p-6 sm:p-7 space-y-5">
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Please verify all disbursement details before submitting. In accordance with parish ledger policies, entries are <strong className="text-[#0b1727]">permanent and immutable</strong> once inscribed.
+                        </p>
+
+                        <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2 text-xs sm:text-sm">
+                            <div className="flex justify-between py-1 border-b border-slate-100">
                                 <span className="text-slate-500">Check Voucher No:</span>
-                                <span className="font-mono font-bold text-slate-900">{data.reference_no}</span>
+                                <span className="font-mono font-bold text-[#0b1727]">{data.reference_no}</span>
                             </div>
-                            <div className="flex justify-between py-1 border-b border-slate-200">
+                            <div className="flex justify-between py-1 border-b border-slate-100">
                                 <span className="text-slate-500">Voucher Date:</span>
-                                <span className="font-medium text-slate-900">{data.transaction_date}</span>
+                                <span className="font-medium text-[#0b1727]">{data.transaction_date}</span>
                             </div>
-                            <div className="flex justify-between py-1 border-b border-slate-200">
+                            <div className="flex justify-between py-1 border-b border-slate-100">
                                 <span className="text-slate-500">Pay To (Payee):</span>
-                                <span className="font-medium text-slate-900">{data.contact_name}</span>
+                                <span className="font-medium text-[#0b1727]">{data.contact_name}</span>
                             </div>
-                            <div className="flex justify-between py-1 border-b border-slate-200">
+                            <div className="flex justify-between py-1 border-b border-slate-100">
                                 <span className="text-slate-500">Source Bank Account:</span>
-                                <span className="font-medium text-slate-900">
+                                <span className="font-medium text-[#0b1727]">
                                     {selectedSourceAccount ? `${selectedSourceAccount.code} - ${selectedSourceAccount.title}` : '—'}
                                 </span>
                             </div>
                             {data.description && (
-                                <div className="flex justify-between py-1 border-b border-slate-200">
+                                <div className="flex justify-between py-1 border-b border-slate-100">
                                     <span className="text-slate-500">Particulars:</span>
                                     <span className="text-slate-700 max-w-xs truncate">{data.description}</span>
                                 </div>
                             )}
-                            <div className="flex justify-between py-1 pt-2 font-bold text-sm">
-                                <span className="text-slate-700">Total Check Amount:</span>
+                            <div className="flex justify-between py-1 pt-2 font-bold text-sm sm:text-base">
+                                <span className="text-[#0b1727]">Total Check Amount:</span>
                                 <span className="font-mono text-rose-700">{formatCurrency(totalExpenses)}</span>
                             </div>
                         </div>
 
-                        <p className="text-xs text-rose-800 bg-rose-50 p-3 rounded-xl border border-rose-200">
+                        <p className="text-xs text-rose-800 bg-rose-50 p-3.5 rounded-2xl border border-rose-200">
                             <strong>Note:</strong> Are you sure the details entered are correct? This voucher will instantly appear in the parish ledger records for cross-checking and cannot be altered or deleted.
                         </p>
 
@@ -550,7 +557,7 @@ export default function CheckVoucherForm({
                             <button
                                 type="button"
                                 onClick={() => setShowConfirmModal(false)}
-                                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold"
+                                className="btn-cancel"
                             >
                                 Review &amp; Edit
                             </button>
@@ -559,10 +566,11 @@ export default function CheckVoucherForm({
                                 type="button"
                                 onClick={executeSubmit}
                                 disabled={processing}
-                                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                                className="px-6 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer transition"
                             >
                                 {processing ? 'Recording...' : 'Yes, Confirm & Inscribe'}
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
