@@ -467,7 +467,7 @@ export default function Detail({ auth, certificate }: Props) {
             {/* Reject Modal */}
             {showRejectModal && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => {
                         setShowRejectModal(false);
                         reset();
@@ -481,15 +481,29 @@ export default function Detail({ auth, certificate }: Props) {
                     tabIndex={-1}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-900"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center gap-3 text-rose-600 mb-4">
-                            <AlertTriangle className="w-6 h-6" />
-                            <h3 className="font-semibold text-base text-slate-900">Reject Certificate Order</h3>
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-rose-500 text-white">
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300">
+                                    <AlertTriangle className="w-5 h-5" />
+                                </div>
+                                <h3 className="font-serif font-bold text-base text-white">Reject Certificate Order</h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowRejectModal(false);
+                                    reset();
+                                }}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
                         </div>
 
-                        <form onSubmit={handleRejectSubmit} className="space-y-4">
+                        <form onSubmit={handleRejectSubmit} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                                     Mandatory Rejection Rationale <span className="text-rose-600">*</span>
@@ -500,7 +514,7 @@ export default function Detail({ auth, certificate }: Props) {
                                     onChange={(e) => setData('reason', e.target.value)}
                                     placeholder="Explain why this request is rejected (e.g. invalid identification, unmatched ledger entry, unauthorized requester)..."
                                     required
-                                    className="w-full bg-white border border-slate-300 text-slate-900 rounded-lg p-3 text-sm focus:border-rose-500 focus:ring-1 focus:ring-rose-500 outline-none transition-colors"
+                                    className="w-full bg-white border border-slate-300 text-[#0b1727] rounded-2xl p-3 text-sm focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none transition-colors"
                                 />
                             </div>
 
@@ -518,7 +532,7 @@ export default function Detail({ auth, certificate }: Props) {
                                 <button
                                     type="submit"
                                     disabled={processing || !data.reason.trim()}
-                                    className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 shadow-xs"
+                                    className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full text-sm font-semibold transition-colors disabled:opacity-50 shadow-sm"
                                 >
                                     {processing ? 'Submitting...' : 'Confirm Rejection'}
                                 </button>

@@ -49,9 +49,9 @@ export default function VerifyIdButton({
     };
 
     const variantStyles = {
-        amber: 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold shadow-md hover:shadow-lg',
-        primary: 'bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-md',
-        secondary: 'bg-slate-900 hover:bg-slate-800 text-white font-semibold border border-slate-700',
+        amber: 'bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shadow-md hover:-translate-y-0.5',
+        primary: 'bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold border border-amber-500/20 shadow-md hover:-translate-y-0.5',
+        secondary: 'bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold border border-amber-500/25 shadow-sm hover:-translate-y-0.5',
     };
 
     return (
@@ -60,7 +60,7 @@ export default function VerifyIdButton({
                 type="button"
                 onClick={handleVerify}
                 disabled={loading}
-                className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${variantStyles[variant]} ${className}`}
+                className={`inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${variantStyles[variant]} ${className}`}
             >
                 {loading ? (
                     <>

@@ -176,8 +176,9 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
 
             <div className="space-y-6">
                 {/* Action Welcome Banner */}
-                <div className="bg-gradient-to-r from-[#0a0f1d] via-slate-900 to-[#0d162a] border border-slate-800 rounded-2xl p-6 sm:p-7 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6 text-white relative overflow-hidden">
-                    <div className="relative z-10 space-y-2">
+                <div className="bg-[#0b1727] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6 text-white relative overflow-hidden">
+                    <div className="hidden lg:block absolute -top-20 -right-20 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="relative z-10 space-y-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold">
                                 <Church className="w-3.5 h-3.5" />
@@ -232,14 +233,14 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                     <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
                         <Link
                             href="/portal/requests/create"
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all duration-150"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-full text-xs sm:text-sm shadow-md transition-all duration-150 hover:-translate-y-0.5"
                         >
                             <Plus className="w-4 h-4" />
                             <span>File Document Claim</span>
                         </Link>
                         <Link
                             href="/portal/schedule-requests/create"
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-800/90 hover:bg-slate-700 text-white border border-slate-700 font-semibold rounded-xl text-xs sm:text-sm shadow-md transition-all duration-150"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold rounded-full text-xs sm:text-sm shadow-md transition-all duration-150"
                         >
                             <Calendar className="w-4 h-4 text-amber-400" />
                             <span>Book Ceremony</span>
@@ -248,7 +249,7 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                             <button
                                 type="button"
                                 onClick={() => setFaceModalOpen(true)}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-800/90 hover:bg-slate-700 text-white border border-slate-700 font-semibold rounded-xl text-xs sm:text-sm shadow-md transition-all duration-150 cursor-pointer"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold rounded-full text-xs sm:text-sm shadow-md transition-all duration-150 cursor-pointer"
                                 title="Enroll your Face++ reference photo for fast sign-in"
                             >
                                 <ScanFace className="w-4 h-4 text-amber-400" />
@@ -892,39 +893,41 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                 </div>
             </div>
 
-            {/* Modal: Full 5-Step Claim & Certificate Tracking */}
+            {/* Modal: Detailed Claim Tracker Dialog */}
             {selectedDoc && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setSelectedDoc(null)}
                     role="dialog"
                     aria-modal="true"
                 >
                     <div
-                        className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto"
+                        className="w-full max-w-2xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step max-h-[90vh] flex flex-col"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div>
-                                <div className="flex items-center gap-2">
-                                    <h3 className="font-serif font-bold text-lg text-slate-900">
+                                <div className="flex items-center gap-2.5">
+                                    <h3 className="font-serif font-bold text-lg text-white">
                                         Document Claim Tracking
                                     </h3>
                                     <StatusBadge status={selectedDoc.status} />
                                 </div>
-                                <span className="font-mono text-xs text-amber-800 font-bold mt-0.5 block">
+                                <span className="font-mono text-xs text-amber-400 font-semibold mt-1 block">
                                     Tracking Code: {selectedDoc.tracking_code}
                                 </span>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setSelectedDoc(null)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 sm:p-7 space-y-5 overflow-y-auto">
 
                         {/* 5-Step Lifecycle Visual Stepper */}
                         <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-4 sm:p-5">
@@ -1036,14 +1039,15 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                             </div>
                         )}
 
-                        <div className="flex justify-end pt-2 border-t border-slate-200">
+                        <div className="flex justify-end pt-3 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setSelectedDoc(null)}
-                                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer"
+                                className="px-6 py-2.5 bg-[#0b1727] hover:bg-[#14253d] text-white rounded-full text-xs font-semibold border border-amber-500/20 shadow-md transition cursor-pointer"
                             >
                                 Close Tracker
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -1052,39 +1056,41 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
             {/* Modal: Parish Office Notice & Document Requirements */}
             {selectedNoticeSchedule && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setSelectedNoticeSchedule(null)}
                     role="dialog"
                     aria-modal="true"
                 >
                     <div
-                        className="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto"
+                        className="w-full max-w-xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step max-h-[90vh] flex flex-col"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                    <span className="p-1.5 rounded-lg bg-amber-500/15 text-amber-700">
+                                <div className="flex items-center gap-2.5">
+                                    <span className="p-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-400">
                                         <Bell className="w-4 h-4" />
                                     </span>
-                                    <h3 className="font-serif font-bold text-base sm:text-lg text-slate-900">
+                                    <h3 className="font-serif font-bold text-base sm:text-lg text-white">
                                         Parish Office Notice
                                     </h3>
                                     <StatusBadge status={selectedNoticeSchedule.status} />
                                 </div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-slate-300">
                                     {selectedNoticeSchedule.parish?.name || 'Parish Secretariat'} &bull; {selectedNoticeSchedule.title}
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setSelectedNoticeSchedule(null)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 sm:p-7 space-y-5 overflow-y-auto">
 
                         {/* Section 1: Physical Documents Still Needed */}
                         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">
@@ -1231,14 +1237,15 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                         </div>
 
                         {/* Modal Actions */}
-                        <div className="flex justify-end pt-2 border-t border-slate-200">
+                        <div className="flex justify-end pt-3 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setSelectedNoticeSchedule(null)}
-                                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer"
+                                className="px-6 py-2.5 bg-[#0b1727] hover:bg-[#14253d] text-white rounded-full text-xs font-semibold border border-amber-500/20 shadow-md transition cursor-pointer"
                             >
                                 I Understand / Close
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

@@ -397,31 +397,36 @@ export default function Index({ certificateRequests, documentRequests, available
             {/* Modal: Match Parishioner Claim to Canonical Record */}
             {matchModalDoc && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setMatchModalDoc(null)}
                 >
                     <div
-                        className="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-4 animate-in zoom-in-95 duration-200"
+                        className="w-full max-w-xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white">
                             <div>
-                                <h3 className="font-serif font-bold text-base text-slate-900 flex items-center gap-2">
-                                    <LinkIcon className="w-4 h-4 text-amber-600" />
-                                    Match Claim & Initialize Certificate Order
+                                <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">
+                                    Canonical Matching
+                                </span>
+                                <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2 mt-0.5">
+                                    <LinkIcon className="w-4 h-4 text-amber-400" />
+                                    <span>Match Claim &amp; Initialize Certificate Order</span>
                                 </h3>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    Direct parishioner claim <span className="font-mono font-bold text-amber-700">{matchModalDoc.tracking_code}</span> to a certified ledger entry
+                                <p className="text-xs text-slate-300 mt-0.5">
+                                    Claim <span className="font-mono font-bold text-amber-300">{matchModalDoc.tracking_code}</span> ➔ certified ledger entry
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setMatchModalDoc(null)}
-                                className="text-slate-400 hover:text-slate-600"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 sm:p-7 space-y-5">
 
                         {/* Claim Summary */}
                         <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-2 gap-3 text-sm">
@@ -493,19 +498,20 @@ export default function Index({ certificateRequests, documentRequests, available
                                 <button
                                     type="button"
                                     onClick={() => setMatchModalDoc(null)}
-                                    className="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 transition font-medium text-sm"
+                                    className="btn-cancel"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={!selectedRecordId || isMatching}
-                                    className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl transition shadow-xs disabled:opacity-50 text-sm"
+                                    className="btn-primary disabled:opacity-50"
                                 >
                                     {isMatching ? 'Linking Order...' : 'Confirm Match & Initialize Certificate'}
                                 </button>
                             </div>
                         </form>
+                        </div>
                     </div>
                 </div>
             )}

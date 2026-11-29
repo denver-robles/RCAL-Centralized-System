@@ -363,37 +363,38 @@ export default function Index({ auditLogs, accessLogs, filters, auth }: Props) {
             {/* Accessible Diff Modal with ESC & Backdrop Click Dismissal */}
             {selectedAuditLog && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => setSelectedAuditLog(null)}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl animate-auth-step text-[#0b1727]"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                                <Database className="w-5 h-5 text-amber-600" />
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <h3 className="font-serif font-bold text-lg text-white flex items-center gap-2">
+                                <Database className="w-5 h-5 text-amber-400" />
                                 Audit Log Payload #{selectedAuditLog.id}
                             </h3>
                             <button
                                 onClick={() => setSelectedAuditLog(null)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
+                        <div className="p-6 space-y-4">
                         <div className="grid grid-cols-2 gap-4 text-sm">
                             <div>
                                 <span className="font-semibold text-slate-800 block mb-1.5">Old Values (Previous State)</span>
-                                <pre className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-xs font-mono text-slate-800 overflow-x-auto max-h-60">
+                                <pre className="bg-white border border-slate-200 p-3 rounded-xl text-xs font-mono text-slate-800 overflow-x-auto max-h-60">
                                     {JSON.stringify(selectedAuditLog.old_values, null, 2) || 'null'}
                                 </pre>
                             </div>
 
                             <div>
                                 <span className="font-semibold text-slate-800 block mb-1.5">New Values (Mutated State)</span>
-                                <pre className="bg-emerald-50/50 border border-emerald-200 p-3 rounded-lg text-xs font-mono text-emerald-950 overflow-x-auto max-h-60">
+                                <pre className="bg-emerald-50/50 border border-emerald-200 p-3 rounded-xl text-xs font-mono text-emerald-950 overflow-x-auto max-h-60">
                                     {JSON.stringify(selectedAuditLog.new_values, null, 2) || 'null'}
                                 </pre>
                             </div>
@@ -402,10 +403,11 @@ export default function Index({ auditLogs, accessLogs, filters, auth }: Props) {
                         <div className="flex justify-end pt-3">
                             <button
                                 onClick={() => setSelectedAuditLog(null)}
-                                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-sm transition"
+                                className="btn-primary"
                             >
                                 Done
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -414,26 +416,27 @@ export default function Index({ auditLogs, accessLogs, filters, auth }: Props) {
             {/* Prune Confirmation Modal */}
             {pruneModalOpen && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => !isPruning && setPruneModalOpen(false)}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-auth-step text-[#0b1727]"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 flex-shrink-0">
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-start gap-3 border-b-2 border-rose-500 text-white">
+                            <div className="w-10 h-10 rounded-full bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 flex-shrink-0">
                                 <AlertTriangle className="w-5 h-5" />
                             </div>
-                            <div className="space-y-1">
-                                <h3 className="font-serif font-bold text-lg text-slate-900">
+                            <div className="space-y-0.5">
+                                <h3 className="font-serif font-bold text-base text-white">
                                     Prune Audit Trail Retention (&gt; 30 Days)
                                 </h3>
-                                <p className="text-sm text-slate-600">
-                                    Archdiocesan Data Retention Policy & Database Optimization
+                                <p className="text-xs text-slate-300">
+                                    Archdiocesan Data Retention Policy
                                 </p>
                             </div>
                         </div>
+                        <div className="p-6 space-y-4">
 
                         <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2 text-sm text-amber-950">
                             <p className="leading-relaxed">
@@ -445,12 +448,12 @@ export default function Index({ auditLogs, accessLogs, filters, auth }: Props) {
                             </p>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2.5 pt-3">
+                        <div className="flex items-center justify-end gap-3 pt-3">
                             <button
                                 type="button"
                                 disabled={isPruning}
                                 onClick={() => setPruneModalOpen(false)}
-                                className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition disabled:opacity-50"
+                                className="btn-cancel disabled:opacity-50"
                             >
                                 Cancel
                             </button>
@@ -458,11 +461,12 @@ export default function Index({ auditLogs, accessLogs, filters, auth }: Props) {
                                 type="button"
                                 disabled={isPruning}
                                 onClick={handlePrune}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-sm transition shadow-sm disabled:opacity-50"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-full text-sm transition shadow-sm disabled:opacity-50"
                             >
                                 <Trash2 className="w-4 h-4" />
                                 {isPruning ? 'Pruning Records...' : 'Execute 30-Day Retention Prune'}
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

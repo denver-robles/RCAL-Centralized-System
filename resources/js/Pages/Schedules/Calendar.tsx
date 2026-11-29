@@ -584,15 +584,15 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
             {/* EXPANDED SCHEDULE DETAILS MODAL (Upon clicking a schedule card) */}
             {selectedSchedule && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
                     onClick={() => setSelectedSchedule(null)}
                 >
                     <div
-                        className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150 p-6 space-y-6"
+                        className="bg-[#fcfaf5] rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-amber-500/20 overflow-hidden animate-auth-step"
                         onClick={e => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="flex items-start justify-between border-b pb-4">
+                        <div className="bg-[#0b1727] px-6 py-5 flex items-start justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${getSacramentStyle(selectedSchedule.sacrament_type).badge}`}>
@@ -600,11 +600,11 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
                                     </span>
                                     <StatusBadge status={selectedSchedule.status} />
                                 </div>
-                                <h3 className="font-serif text-lg font-bold text-slate-900">
+                                <h3 className="font-serif text-lg font-bold text-white">
                                     {selectedSchedule.title || `${getSacramentStyle(selectedSchedule.sacrament_type).label} Ceremony`}
                                 </h3>
-                                <div className="text-xs text-slate-500 flex items-center gap-2">
-                                    <Church className="w-3.5 h-3.5 text-amber-600" />
+                                <div className="text-xs text-slate-300 flex items-center gap-2">
+                                    <Church className="w-3.5 h-3.5 text-amber-400" />
                                     <span>{selectedSchedule.parish?.name || 'Parish Church'}</span>
                                     {selectedSchedule.venue?.name && (
                                         <span>• {selectedSchedule.venue.name}</span>
@@ -613,11 +613,13 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
                             </div>
                             <button
                                 onClick={() => setSelectedSchedule(null)}
-                                className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 space-y-5 overflow-y-auto">
 
                         {/* Liturgical Schedule & Presider Details */}
                         <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -1062,7 +1064,7 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
                         </div>
 
                         {/* Modal Footer */}
-                        <div className="flex items-center justify-between border-t pt-4">
+                        <div className="flex items-center justify-between border-t border-slate-200 pt-4">
                             <Link
                                 href={`/schedules?date=${selectedSchedule.starts_at?.slice(0, 10)}`}
                                 className="text-xs font-semibold text-amber-700 hover:text-amber-800 underline flex items-center gap-1"
@@ -1072,10 +1074,11 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
                             <button
                                 type="button"
                                 onClick={() => setSelectedSchedule(null)}
-                                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs transition-colors"
+                                className="btn-cancel text-xs py-2 px-5"
                             >
                                 Close
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -1084,16 +1087,16 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
             {/* OVERFLOW DAY CEREMONIES MODAL */}
             {selectedDaySchedules && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
                     onClick={() => setSelectedDaySchedules(null)}
                 >
                     <div
-                        className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 p-6 space-y-4 animate-in fade-in zoom-in-95"
+                        className="bg-[#fcfaf5] rounded-3xl max-w-lg w-full shadow-2xl border border-amber-500/20 overflow-hidden animate-auth-step text-[#0b1727]"
                         onClick={e => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b pb-3">
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white">
                             <div>
-                                <h3 className="font-serif text-base font-bold text-slate-900">
+                                <h3 className="font-serif text-base font-bold text-white">
                                     All Rites for {parseSacramentDate(selectedDaySchedules.dateStr)?.toLocaleDateString('en-US', {
                                         weekday: 'long',
                                         month: 'long',
@@ -1101,17 +1104,19 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
                                         year: 'numeric'
                                     })}
                                 </h3>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-slate-300">
                                     {selectedDaySchedules.items.length} ceremonies scheduled or completed on this date
                                 </p>
                             </div>
                             <button
                                 onClick={() => setSelectedDaySchedules(null)}
-                                className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 space-y-4">
 
                         <div className="space-y-2 max-h-[60vh] overflow-y-auto">
                             {selectedDaySchedules.items.map(item => {
@@ -1152,13 +1157,14 @@ export default function CalendarView({ schedules, parishes, filters, metrics }: 
                             })}
                         </div>
 
-                        <div className="border-t pt-3 flex justify-end">
+                        <div className="border-t border-slate-200 pt-3 flex justify-end">
                             <button
                                 onClick={() => setSelectedDaySchedules(null)}
-                                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs"
+                                className="btn-cancel text-xs py-2 px-5"
                             >
                                 Close
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

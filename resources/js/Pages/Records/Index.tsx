@@ -128,7 +128,7 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
             {/* Header Action Bar */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900">
+                    <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0b1727]">
                         Parish Canonical Registers
                     </h2>
                     <p className="text-sm text-slate-600 mt-0.5">
@@ -138,14 +138,14 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
 
                 <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                     {/* View Switcher: Church Ledger Book View vs Standard List */}
-                    <div className="inline-flex items-center p-1 bg-slate-200/80 rounded-xl border border-slate-300">
+                    <div className="inline-flex items-center p-1 bg-white rounded-full border border-slate-300/90 shadow-2xs">
                         <button
                             type="button"
                             onClick={() => setViewMode('ledger')}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition ${
                                 viewMode === 'ledger'
-                                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                                    : 'text-slate-700 hover:text-slate-900'
+                                    ? 'bg-[#0b1727] text-amber-400 shadow-xs'
+                                    : 'text-slate-600 hover:text-[#0b1727]'
                             }`}
                         >
                             <BookOpen className="w-3.5 h-3.5" />
@@ -155,10 +155,10 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                         <button
                             type="button"
                             onClick={() => setViewMode('standard')}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition ${
                                 viewMode === 'standard'
-                                    ? 'bg-white text-slate-900 shadow-xs'
-                                    : 'text-slate-700 hover:text-slate-900'
+                                    ? 'bg-[#0b1727] text-amber-400 shadow-xs'
+                                    : 'text-slate-600 hover:text-[#0b1727]'
                             }`}
                         >
                             <List className="w-3.5 h-3.5" />
@@ -166,8 +166,8 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                         </button>
                     </div>
 
-                    <Link href="/records/create" className="btn-primary flex items-center gap-1.5 whitespace-nowrap text-sm py-2 px-3.5">
-                        <Plus className="w-4 h-4" />
+                    <Link href="/records/create" className="btn-primary flex items-center gap-1.5 whitespace-nowrap text-sm py-2 px-5">
+                        <Plus className="w-4 h-4 text-amber-400" />
                         <span>Transcribe Entry</span>
                     </Link>
                 </div>

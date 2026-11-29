@@ -44,10 +44,10 @@ export default function RequestCreate({ parishes }: Props) {
             <div className="max-w-3xl mx-auto space-y-6">
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Step 1: Target Parish & Sacrament */}
-                    <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-5">
-                        <h2 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">
+                        <h2 className="font-serif text-lg font-bold text-[#0b1727] flex items-center gap-2 border-b border-slate-100 pb-3">
                             <FileText className="w-5 h-5 text-amber-600" />
-                            1. Target Parish & Requested Record
+                            1. Target Parish &amp; Requested Record
                         </h2>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -94,8 +94,8 @@ export default function RequestCreate({ parishes }: Props) {
                     </div>
 
                     {/* Step 2: Inscription Subject Information */}
-                    <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-5">
-                        <h2 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                    <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">
+                        <h2 className="font-serif text-lg font-bold text-[#0b1727] flex items-center gap-2 border-b border-slate-100 pb-3">
                             <FileText className="w-5 h-5 text-amber-600" />
                             2. Record Inscription Information
                         </h2>
@@ -241,10 +241,10 @@ export default function RequestCreate({ parishes }: Props) {
                     </div>
 
                     {/* Step 4: Mandatory RA 10173 Data Privacy Consent */}
-                    <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+                    <div className="bg-white border-2 border-amber-300/80 rounded-2xl p-6 sm:p-7 shadow-xs space-y-4">
                         <div className="flex items-center gap-2 text-amber-700">
                             <ShieldCheck className="w-5 h-5 text-amber-600" />
-                            <h3 className="font-serif text-lg font-bold text-slate-900">
+                            <h3 className="font-serif text-lg font-bold text-[#0b1727]">
                                 Mandatory Data Privacy Consent (Republic Act No. 10173)
                             </h3>
                         </div>

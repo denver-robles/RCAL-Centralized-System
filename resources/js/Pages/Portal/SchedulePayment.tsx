@@ -51,31 +51,31 @@ export default function SchedulePayment({ schedule, flash }: Props) {
         return (
             <PortalLayout title="Payment Confirmed" subtitle="Next steps for your request">
                 <Head title="Payment Confirmed - RCAL PIMS" />
-                <div className="max-w-2xl mx-auto mt-8 bg-white border border-green-200 rounded-2xl p-8 shadow-sm">
+                <div className="max-w-2xl mx-auto mt-8 bg-white border border-slate-200/90 rounded-3xl p-8 shadow-md">
                     <div className="flex flex-col items-center text-center space-y-4">
-                        <CheckCircle className="w-16 h-16 text-green-500" />
-                        <h2 className="text-2xl font-bold text-slate-900">Your payment method has been successfully recorded.</h2>
-                        <div className="bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl text-sm leading-relaxed text-left flex items-start gap-3 mt-4">
+                        <CheckCircle className="w-16 h-16 text-emerald-500" />
+                        <h2 className="text-2xl font-serif font-bold text-[#0b1727]">Your payment method has been successfully recorded.</h2>
+                        <div className="bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-2xl text-sm leading-relaxed text-left flex items-start gap-3 mt-4">
                             <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                             <p>
                                 To proceed with your scheduling request, you must bring the <strong>original copies</strong> of all the required canonical documents during your next visit to the parish office. Your request will remain on hold until these physical documents are verified by the parish staff.
                             </p>
                         </div>
 
-                        <div className="w-full mt-6 text-left border rounded-xl overflow-hidden">
+                        <div className="w-full mt-6 text-left border border-slate-200 rounded-2xl overflow-hidden">
                             <button 
                                 onClick={() => setShowDocs(!showDocs)}
-                                className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition text-slate-800 font-semibold text-sm"
+                                className="w-full flex items-center justify-between p-4 bg-[#fcfaf5] hover:bg-amber-50/60 transition text-[#0b1727] font-semibold text-sm"
                             >
                                 <div className="flex items-center gap-2">
-                                    <FileText className="w-4 h-4 text-slate-500" />
+                                    <FileText className="w-4 h-4 text-amber-600" />
                                     View Required Documents
                                 </div>
                                 {showDocs ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                             </button>
                             
                             {showDocs && (
-                                <div className="p-4 bg-white border-t divide-y text-sm">
+                                <div className="p-4 bg-white border-t border-slate-200 divide-y text-sm">
                                     {schedule.attachments && schedule.attachments.length > 0 ? (
                                         schedule.attachments.map(att => (
                                             <div key={att.id} className="py-2 flex items-center gap-2 text-slate-700">
@@ -90,7 +90,7 @@ export default function SchedulePayment({ schedule, flash }: Props) {
                             )}
                         </div>
 
-                        <a href="/portal/dashboard" className="mt-8 inline-block bg-slate-900 text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-slate-800 transition text-sm">
+                        <a href="/portal/dashboard" className="mt-8 inline-flex items-center justify-center bg-[#0b1727] text-white px-7 py-3 rounded-full font-semibold hover:bg-[#14253d] border border-amber-500/20 shadow-md transition text-sm">
                             Return to Dashboard
                         </a>
                     </div>
@@ -105,24 +105,24 @@ export default function SchedulePayment({ schedule, flash }: Props) {
     return (
         <PortalLayout title="Schedule Payment" subtitle={`Complete payment for: ${schedule.title}`}>
             <Head title="Payment - RCAL PIMS" />
-            <div className="max-w-2xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm mt-8">
+            <div className="max-w-2xl mx-auto bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-md mt-8">
                 {scheduleAmount && (
-                    <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+                    <div className="bg-[#0b1727] text-white border border-slate-800 rounded-2xl p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <span className="text-[11px] font-bold text-amber-800 uppercase block tracking-wider">
+                            <span className="text-[11px] font-bold text-amber-400 uppercase block tracking-wider">
                                 Required Sacrament Offering (Stipend)
                             </span>
-                            <span className="text-2xl font-serif font-bold text-amber-950">
+                            <span className="text-2xl font-serif font-bold text-white">
                                 ₱{Number(scheduleAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </span>
                             {baptismType && (
-                                <span className="text-xs text-amber-900 block font-medium mt-0.5 capitalize">
+                                <span className="text-xs text-slate-300 block font-medium mt-0.5 capitalize">
                                     Format: <strong>{baptismType === 'solo' ? 'Solo / Special Ceremony' : 'Regular Community Ceremony'}</strong>
                                 </span>
                             )}
                         </div>
                         <div className="text-right">
-                            <span className="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold uppercase">
+                            <span className="px-3 py-1 bg-amber-400/15 text-amber-300 border border-amber-400/30 rounded-full text-xs font-bold uppercase">
                                 {schedule.payment_status === 'paid' ? 'Paid' : 'Unpaid'}
                             </span>
                         </div>

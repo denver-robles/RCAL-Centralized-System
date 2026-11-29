@@ -417,36 +417,38 @@ export default function LedgerIndex({
 
             {/* ── MODAL: CROSS-CHECKING & DOUBLE-ENTRY BREAKDOWN ── */}
             {viewingTransaction && (
-                <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 space-y-5">
-                        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                <div className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-[#fcfaf5] rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-amber-500/20 text-[#0b1727] animate-auth-step">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white">
                             <div>
-                                <div className="flex items-center gap-2">
-                                    <h3 className="text-lg font-bold text-slate-900 font-serif">
+                                <div className="flex items-center gap-2.5">
+                                    <h3 className="text-lg font-bold text-white font-serif">
                                         Cross-Check Folio: {viewingTransaction.reference_no}
                                     </h3>
-                                    <span className={`px-2.5 py-0.5 rounded text-2xs font-bold ${
+                                    <span className={`px-2.5 py-0.5 rounded-full text-2xs font-bold border ${
                                         viewingTransaction.type === 'check'
-                                            ? 'bg-rose-100 text-rose-800'
-                                            : 'bg-emerald-100 text-emerald-800'
+                                            ? 'bg-rose-500/20 text-rose-200 border-rose-400/30'
+                                            : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
                                     }`}>
                                         {viewingTransaction.type === 'check' ? 'Check Voucher' : 'Official Receipt'} &bull; Permanent
                                     </span>
                                 </div>
-                                <p className="text-xs text-slate-500 mt-0.5">
+                                <p className="text-xs text-slate-300 mt-1">
                                     {viewingTransaction.transaction_date ? String(viewingTransaction.transaction_date).slice(0, 10) : ''} &bull;{' '}
                                     {viewingTransaction.type === 'check' ? 'Payee:' : 'Received from:'}{' '}
-                                    <strong className="text-slate-700">{viewingTransaction.contact_name}</strong>
+                                    <strong className="text-amber-300">{viewingTransaction.contact_name}</strong>
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setViewingTransaction(null)}
-                                className="p-2 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                                className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-full cursor-pointer transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 space-y-5">
 
                         {viewingTransaction.description && (
                             <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
@@ -484,16 +486,17 @@ export default function LedgerIndex({
                         </div>
 
                         <div className="flex justify-between items-center pt-2">
-                            <span className="text-2xs text-slate-400">
+                            <span className="text-2xs text-slate-500">
                                 Recorded by {viewingTransaction.preparer?.display_name || viewingTransaction.preparer?.username || 'Staff'}
                             </span>
                             <button
                                 type="button"
                                 onClick={() => setViewingTransaction(null)}
-                                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                                className="btn-cancel"
                             >
                                 Close
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

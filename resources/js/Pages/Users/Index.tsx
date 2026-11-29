@@ -221,26 +221,28 @@ export default function Index({ auth, users, filters, currentUserId }: Props) {
             {/* Modal: Delete Account Confirmation */}
             {userToDelete && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setUserToDelete(null)}
                 >
                     <div
-                        className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-4 animate-in zoom-in-95 duration-200"
+                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                            <h3 className="font-serif font-bold text-lg text-rose-900 flex items-center gap-2">
-                                <AlertTriangle className="w-5 h-5 text-rose-600" />
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-rose-500 text-white">
+                            <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                                <AlertTriangle className="w-5 h-5 text-rose-400" />
                                 Confirm Account Deletion
                             </h3>
                             <button
                                 type="button"
                                 onClick={() => setUserToDelete(null)}
-                                className="text-slate-400 hover:text-slate-600"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 space-y-4">
 
                         <p className="text-sm text-slate-700 leading-relaxed">
                             Are you sure you want to delete the account for <strong className="text-slate-900">{userToDelete.display_name || userToDelete.username}</strong> (<span className="font-mono text-slate-700">@{userToDelete.username}</span>)?
@@ -257,7 +259,7 @@ export default function Index({ auth, users, filters, currentUserId }: Props) {
                             <button
                                 type="button"
                                 onClick={() => setUserToDelete(null)}
-                                className="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 transition text-sm font-medium"
+                                className="btn-cancel"
                             >
                                 Cancel
                             </button>
@@ -265,10 +267,11 @@ export default function Index({ auth, users, filters, currentUserId }: Props) {
                                 type="button"
                                 onClick={confirmDelete}
                                 disabled={isDeleting}
-                                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm transition shadow-xs disabled:opacity-60"
+                                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-full text-sm transition shadow-sm disabled:opacity-60"
                             >
                                 {isDeleting ? 'Deleting...' : 'Confirm Soft Delete'}
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

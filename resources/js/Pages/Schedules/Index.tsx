@@ -747,25 +747,27 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
             {/* Modal 1: View Full Details & Uploaded Files */}
             {viewingSchedule && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => setViewingSchedule(null)}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 text-slate-900 max-h-[90vh] overflow-y-auto"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden text-[#0b1727] max-h-[90vh] flex flex-col animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b pb-3">
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div>
-                                <h3 className="font-serif font-bold text-base text-slate-900">{viewingSchedule.title}</h3>
+                                <h3 className="font-serif font-bold text-base sm:text-lg text-white">{viewingSchedule.title}</h3>
                                 <div className="flex items-center gap-2 mt-1">
                                     <StatusBadge status={viewingSchedule.status} />
-                                    <span className="text-xs text-slate-500 capitalize">Parish: {viewingSchedule.parish?.name}</span>
+                                    <span className="text-xs text-slate-300 capitalize">Parish: {viewingSchedule.parish?.name}</span>
                                 </div>
                             </div>
-                            <button onClick={() => setViewingSchedule(null)} className="text-slate-400 hover:text-slate-600 font-bold p-1">
+                            <button onClick={() => setViewingSchedule(null)} className="text-slate-400 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition">
                                 <XCircle className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 space-y-5 overflow-y-auto">
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                             {/* Requestor Info */}
@@ -1138,23 +1140,24 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
                             </div>
                         </div>
 
-                        <div className="flex justify-between items-center pt-3 border-t">
+                        <div className="flex justify-between items-center pt-3 border-t border-slate-200">
                             <button
                                 onClick={() => {
                                     const sch = viewingSchedule;
                                     setViewingSchedule(null);
                                     openProcessModal(sch);
                                 }}
-                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs"
+                                className="btn-primary text-xs py-2 px-5"
                             >
                                 Process this Request
                             </button>
                             <button
                                 onClick={() => setViewingSchedule(null)}
-                                className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold"
+                                className="btn-cancel text-xs py-2 px-5"
                             >
                                 Close
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -1163,28 +1166,28 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
             {/* Modal 2: Processing Hub (Checklist, Status, Staff Message, Clergy Assignment) */}
             {processingSchedule && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => setProcessingSchedule(null)}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 text-slate-900 max-h-[90vh] overflow-y-auto"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden text-[#0b1727] max-h-[90vh] flex flex-col animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b pb-3">
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div>
-                                <h3 className="font-serif font-bold text-base text-slate-900">
+                                <h3 className="font-serif font-bold text-base sm:text-lg text-white">
                                     Process Request: {processingSchedule.title}
                                 </h3>
-                                <p className="text-xs text-slate-500">
-                                    Update request status, verify canonical certificate checklist, and send reminders.
+                                <p className="text-xs text-slate-300 mt-0.5">
+                                    Update request status, verify canonical checklist, and send reminders.
                                 </p>
                             </div>
-                            <button onClick={() => setProcessingSchedule(null)} className="text-slate-400 hover:text-slate-600 font-bold">
+                            <button onClick={() => setProcessingSchedule(null)} className="text-slate-400 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition">
                                 <XCircle className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="space-y-4 text-xs">
+                        <div className="p-6 space-y-4 text-xs overflow-y-auto">
                             {/* Action Status Selector */}
                             <div>
                                 <label className="block text-xs font-bold text-slate-800 mb-1">
@@ -2023,23 +2026,23 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
                                     </div>
                                 )}
                             </div>
-                        </div>
 
-                        <div className="flex justify-end gap-2 pt-3 border-t">
+                        <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setProcessingSchedule(null)}
-                                className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-semibold"
+                                className="btn-cancel text-xs py-2 px-5"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="button"
                                 onClick={handleProcessSubmit}
-                                className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs shadow-xs"
+                                className="btn-primary text-xs py-2 px-5"
                             >
-                                Save Changes & Update Status
+                                Save Changes &amp; Update Status
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -2048,26 +2051,28 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
             {/* Modal 3: Mark Completed & Handwritten Book Prompt */}
             {completingSchedule && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => setCompletingSchedule(null)}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 text-slate-900 max-h-[90vh] overflow-y-auto"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden text-[#0b1727] max-h-[90vh] flex flex-col animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center gap-2.5 text-emerald-700 border-b pb-3">
-                            <div className="p-2 bg-emerald-50 rounded-xl">
-                                <BookOpen className="w-5 h-5 text-emerald-600" />
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center gap-3 border-b-2 border-amber-500 text-white shrink-0">
+                            <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
+                                <BookOpen className="w-5 h-5 text-emerald-400" />
                             </div>
                             <div>
-                                <h3 className="font-serif font-bold text-base text-slate-900">
-                                    Handwrite In Book & Transcribe Record
+                                <h3 className="font-serif font-bold text-base text-white">
+                                    Handwrite In Book &amp; Transcribe Record
                                 </h3>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-slate-300">
                                     Canon 535 §1: Required physical inscription in parish register
                                 </p>
                             </div>
                         </div>
+
+                        <div className="p-6 space-y-4 overflow-y-auto">
 
                         <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed">
                             <strong>Mandatory Canonical Requirement:</strong> The parish staff must first handwrite this sacramental entry into the parish canonical register book. Enter the physical citation details below to complete the transcription.
@@ -2141,21 +2146,22 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
                             </div>
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-2 border-t">
+                        <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setCompletingSchedule(null)}
-                                className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-semibold"
+                                className="btn-cancel text-xs py-2 px-5"
                             >
                                 Back
                             </button>
                             <button
                                 type="button"
                                 onClick={handleCompleteSubmit}
-                                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs shadow-xs"
+                                className="btn-primary text-xs py-2 px-5"
                             >
-                                Transcribe & Mark Completed
+                                Transcribe &amp; Mark Completed
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -2164,23 +2170,24 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
             {/* Modal 4: Cancel appointment */}
             {cancellingId && (
                 <div
-                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => {
                         setCancellingId(null);
                         setCancelReason('');
                     }}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-slate-900"
+                        className="bg-[#fcfaf5] border border-amber-500/20 rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center gap-2 text-rose-600">
-                            <XCircle className="w-5 h-5" />
-                            <h3 className="font-semibold text-sm text-slate-900">Cancel Sacrament Appointment</h3>
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center gap-2.5 border-b-2 border-rose-500 text-white">
+                            <XCircle className="w-5 h-5 text-rose-400" />
+                            <h3 className="font-serif font-semibold text-base text-white">Cancel Sacrament Appointment</h3>
                         </div>
 
+                        <div className="p-6 space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                                 Cancellation Reason
                             </label>
                             <input
@@ -2188,28 +2195,29 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
                                 value={cancelReason}
                                 onChange={(e) => setCancelReason(e.target.value)}
                                 placeholder="e.g. Requester request, rescheduled..."
-                                className="w-full bg-white border border-slate-300 text-slate-900 rounded-lg p-2.5 text-xs focus:border-rose-500 focus:ring-1 focus:ring-rose-500 outline-none transition-colors"
+                                className="w-full bg-white border border-slate-300 text-[#0b1727] rounded-xl p-2.5 text-sm focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none transition-colors"
                             />
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-2">
+                        <div className="flex justify-end gap-2.5 pt-2">
                             <button
                                 type="button"
                                 onClick={() => {
                                     setCancellingId(null);
                                     setCancelReason('');
                                 }}
-                                className="btn-cancel text-xs py-1.5 px-3"
+                                className="btn-cancel text-xs py-2 px-4"
                             >
                                 Back
                             </button>
                             <button
                                 type="button"
                                 onClick={handleCancelSubmit}
-                                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-2xs"
+                                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full text-xs font-semibold transition-colors shadow-sm"
                             >
                                 Confirm Cancel
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
