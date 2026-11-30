@@ -260,7 +260,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
     };
 
     return (
-        <div className="min-h-screen bg-[#fcfaf5] text-[#0b1727] font-sans flex flex-col selection:bg-amber-400 selection:text-slate-950">
+        <div className="min-h-screen w-full overflow-x-hidden bg-[#fcfaf5] text-[#0b1727] font-sans flex flex-col selection:bg-amber-400 selection:text-slate-950">
             {/* Desktop Left Sidebar Navigation */}
             <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:z-50 bg-[#0b1727] border-r border-slate-800/90 text-white">
                 {/* Brand & Archdiocesan Seal Header */}
@@ -525,7 +525,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
             )}
 
             {/* Main Application Area (Padded on desktop for sidebar) */}
-            <div className="lg:pl-64 flex flex-col flex-1">
+            <div className="lg:pl-64 flex flex-col flex-1 min-w-0 w-full">
                 {/* Editorial Warm Ivory / Elevated Header Section */}
                 {title && (
                     <header className="bg-white/90 backdrop-blur-sm border-b border-slate-200/80 px-6 sm:px-10 py-6 sm:py-7 shadow-2xs">
@@ -598,7 +598,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 )}
 
                 {/* Viewport Content */}
-                <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 lg:px-10 py-8 animate-page-fade">
+                <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-8 lg:px-10 py-8 animate-page-fade">
                     {children}
                 </main>
 

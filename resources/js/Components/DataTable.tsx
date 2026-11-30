@@ -806,10 +806,10 @@ export default function DataTable<T>({
     const hiddenCount = Object.values(hiddenColumns).filter(Boolean).length;
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0 w-full">
             {/* Toolbar Card */}
             {(showSearch || inlineFields.length > 0 || advancedFields.length > 0 || groupOptions.length > 0 || toolbarTopSlot) && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3 min-w-0">
                     {toolbarTopSlot}
 
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
