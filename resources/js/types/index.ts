@@ -450,4 +450,5 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
         operating_hours: string;
         current_date: string;
     };
+    inactivityTimeoutMinutes?: number;
 };

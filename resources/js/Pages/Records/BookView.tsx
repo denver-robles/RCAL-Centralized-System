@@ -20,7 +20,7 @@ import {
 
 interface BookViewProps extends PageProps {
     records: SacramentalRecord[];
-    sacramentType: 'marriage' | 'death';
+    sacramentType: 'baptism' | 'confirmation' | 'marriage' | 'death';
     currentBook: number;
     currentPage: number;
     availableBooks: number[];
@@ -53,6 +53,32 @@ export default function BookView({
     filters,
 }: BookViewProps) {
     const isMarriage = sacramentType === 'marriage';
+    const isBaptism = sacramentType === 'baptism';
+    const isConfirmation = sacramentType === 'confirmation';
+
+    const registerTitle = isBaptism
+        ? 'LIBRO DE BAUTISMOS'
+        : isConfirmation
+        ? 'LIBRO DE CONFIRMACIONES'
+        : isMarriage
+        ? 'LIBRO DE MATRIMONIOS'
+        : 'LIBRO DE DIFUNTOS (DEFUNCTORUM)';
+
+    const registerSubtitle = isBaptism
+        ? 'Canonical Register of Holy Baptism — Canon 877 & Canon 535 §1'
+        : isConfirmation
+        ? 'Canonical Register of Confirmation — Canon 895 & Canon 535 §1'
+        : isMarriage
+        ? 'Canonical Register of Holy Matrimony — Canon 1121 & Canon 535 §1'
+        : 'Canonical Register of Deaths & Christian Burials — Canon 1182 & Canon 535 §1';
+
+    const pageTitleLabel = isBaptism
+        ? 'Baptism'
+        : isConfirmation
+        ? 'Confirmation'
+        : isMarriage
+        ? 'Matrimony'
+        : 'Death';
 
     const [batchOpen, setBatchOpen] = useState(false);
     const navigateBook = (updates: Partial<typeof filters>) => {
@@ -92,18 +118,19 @@ export default function BookView({
         );
     };
 
-    // Pad with blank ledger lines so physical register page feels authentic (min 6 rows)
-    const minLedgerRows = 6;
+    // Canon 535 standard: 5 entries per physical register page
+    const minLedgerRows = 5;
     const blankRowsCount = Math.max(0, minLedgerRows - records.length);
+    const maxExistingEntry = records.reduce((max, r) => Math.max(max, Number(r.entry_number || 0)), 0);
 
     return (
         <PortalLayout
             activeTab="records"
-            title={isMarriage ? 'Libro de Matrimonios (Book View)' : 'Libro de Difuntos (Book View)'}
+            title={`${registerTitle} (Book View)`}
             subtitle="Authentic folio replication of physical parish sacramental registers (Can. 535 §1)"
         >
             <Head
-                title={`${isMarriage ? 'Matrimony' : 'Death'} Register Book ${currentBook} Folio ${currentPage} — RCAL PIMS`}
+                title={`${pageTitleLabel} Register Book ${currentBook} Folio ${currentPage} — RCAL PIMS`}
             />
 
             <div className="space-y-5">
@@ -288,14 +315,10 @@ export default function BookView({
                                         Archidioecesis Lipensis • Roman Catholic Archdiocese of Lipa
                                     </div>
                                     <h1 className="font-serif text-2xl sm:text-3xl font-black tracking-wide text-slate-950 uppercase">
-                                        {isMarriage
-                                            ? 'LIBRO DE MATRIMONIOS'
-                                            : 'LIBRO DE DIFUNTOS (DEFUNCTORUM)'}
+                                        {registerTitle}
                                     </h1>
                                     <p className="font-serif italic text-sm text-amber-950/80">
-                                        {isMarriage
-                                            ? 'Canonical Register of Holy Matrimony — Canon 1121 & Canon 535 §1'
-                                            : 'Canonical Register of Deaths & Christian Burials — Canon 1182 & Canon 535 §1'}
+                                        {registerSubtitle}
                                     </p>
                                 </div>
 
@@ -647,8 +670,8 @@ export default function BookView({
                                     {/* Empty Ruled Ledger Rows to replicate actual physical register folio */}
                                     {Array.from({ length: blankRowsCount }).map((_, i) => (
                                         <tr key={`blank-${i}`} className="h-16 bg-transparent">
-                                            <td className="border border-amber-900/30 px-2.5 py-3 text-center text-slate-300 italic">
-                                                —
+                                            <td className="border border-amber-900/30 px-2.5 py-3 text-center font-mono text-xs text-slate-400 italic">
+                                                No. {maxExistingEntry + i + 1}
                                             </td>
                                             <td className="border border-amber-900/30 px-3 py-3" />
                                             <td className="border border-amber-900/30 px-3 py-3" />

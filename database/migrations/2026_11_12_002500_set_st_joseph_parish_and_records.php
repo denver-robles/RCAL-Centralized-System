@@ -3,6 +3,7 @@
 use App\Models\Parish;
 use App\Models\SacramentalRecord;
 use App\Models\User;
+use App\Models\Vicariate;
 use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration
@@ -16,7 +17,7 @@ return new class extends Migration
         if (Parish::count() === 0) {
             return;
         }
-        
+
         // 1. Ensure St. Sebastian Cathedral exists as a distinct parish
         $cathedral = Parish::where('name', 'St. Sebastian Cathedral')->first();
         if ($cathedral && $cathedral->id === 1) {
@@ -45,8 +46,8 @@ return new class extends Migration
             );
         } else {
 
-        // Ensure we use an existing vicariate instead of hardcoding 1
-            $vicariate = \App\Models\Vicariate::first();
+            // Ensure we use an existing vicariate instead of hardcoding 1
+            $vicariate = Vicariate::first();
             if (! $vicariate) {
                 return;
             }

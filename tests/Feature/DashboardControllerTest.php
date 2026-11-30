@@ -13,6 +13,8 @@ use App\Models\Person;
 use App\Models\SacramentalRecord;
 use App\Models\SacramentSchedule;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -216,5 +218,44 @@ class DashboardControllerTest extends TestCase
             ->has('sacraments.prescriptive')
             ->has('finance.summary')
         );
+    }
+
+    public function test_dashboard_caches_aggregates_and_avoids_duplicate_queries(): void
+    {
+        Cache::flush();
+
+        // First load populates cache and avoids duplicate sacramental_records grouped/monthly queries
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        $this->actingAs($this->staffA)->get('/dashboard')->assertStatus(200);
+
+        $firstLoadQueries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+
+        $this->assertTrue(Cache::has("dashboard_parish_{$this->parishA->id}"));
+
+        $monthlyTrendQueries = array_filter(
+            $firstLoadQueries,
+            fn (string $sql): bool => str_contains($sql, 'sacramental_records') && (str_contains($sql, 'YYYY-MM') || str_contains($sql, '%Y-%m'))
+        );
+        $this->assertCount(1, $monthlyTrendQueries);
+
+        // Second load hits cache and runs no sacramental_records/certificate_requests/document_requests queries
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        $this->actingAs($this->staffA)->get('/dashboard')->assertStatus(200);
+
+        $cachedLoadQueries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+
+        $aggregateHits = array_filter(
+            $cachedLoadQueries,
+            fn (string $sql): bool => str_contains($sql, 'sacramental_records')
+                || str_contains($sql, 'certificate_requests')
+                || str_contains($sql, 'document_requests')
+        );
+        $this->assertCount(0, $aggregateHits);
     }
 }

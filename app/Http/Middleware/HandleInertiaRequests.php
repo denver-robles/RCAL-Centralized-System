@@ -84,6 +84,7 @@ class HandleInertiaRequests extends Middleware
                 'operating_hours' => 'Curia Chancery • Mon–Fri 8AM–5PM',
                 'current_date' => now()->format('l, F j, Y'),
             ],
+            'inactivityTimeoutMinutes' => max(1, (int) config('session.inactivity_timeout', 5)),
         ];
     }
 }

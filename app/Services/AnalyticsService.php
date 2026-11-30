@@ -397,7 +397,7 @@ class AnalyticsService
         $parishIds = $this->resolveParishIds($parishId, $filters);
         $sacramentStatus = (string) ($filters['sacrament_status'] ?? 'all');
 
-        // 1. Certificate Requests (Pending vs Processed)
+        // 1. Certificate Requests (Pending vs Processed) — single combined query per table
         $pendingCertStatuses = match ($sacramentStatus) {
             'completed', 'cancelled' => [],
             default => RequestStatusEnum::openValues(),
@@ -422,21 +422,30 @@ class AnalyticsService
             default => [DocumentRequestStatusEnum::COMPLETED->value],
         };
 
-        $pendingCertificates = $this->countCertificatesByType(
+        [$pendingCertificates, $processedCertificates] = $this->countCertificatesByTypePair(
             $parishIds,
             $pendingCertStatuses,
             $pendingDocStatuses,
-            $filters
-        );
-
-        $processedCertificates = $this->countCertificatesByType(
-            $parishIds,
             $processedCertStatuses,
             $processedDocStatuses,
             $filters
         );
 
-        // 2. Sacrament Appointments (Pending vs Completed)
+        // 2. Shared SacramentalRecord grouped count & 12-month TO_CHAR trend (computed once and reused)
+        $recordsQuery = SacramentalRecord::query()
+            ->when($parishIds !== null, fn ($q) => $q->whereIn('originating_parish_id', $parishIds));
+        $this->applySacramentRecordFilters($recordsQuery, $filters);
+        $this->applyDateFilter($recordsQuery, $filters, 'event_date');
+
+        $recordsByType = $recordsQuery
+            ->select('sacrament_type', DB::raw('COUNT(*) as total'))
+            ->groupBy('sacrament_type')
+            ->pluck('total', 'sacrament_type')
+            ->toArray();
+
+        $monthlyTrends = $this->getMonthlySeries($parishIds, 12, $filters);
+
+        // 3. Sacrament Appointments (Pending vs Completed)
         $pendingScheduleStatuses = match ($sacramentStatus) {
             'upcoming' => [ScheduleStatusEnum::SCHEDULED->value, ScheduleStatusEnum::CONFIRMED->value],
             'pending' => [ScheduleStatusEnum::REQUESTED->value, ScheduleStatusEnum::ON_HOLD->value, ScheduleStatusEnum::PROCESSING->value],
@@ -450,14 +459,22 @@ class AnalyticsService
             : $this->emptyAppointmentBucket();
 
         $completedAppointments = in_array($sacramentStatus, ['all', 'completed'], true)
-            ? $this->countCompletedSacraments($parishIds, $filters)
+            ? $this->countCompletedSacraments($parishIds, $filters, $recordsByType)
             : $this->emptyAppointmentBucket();
 
-        // 3. Descriptive Historical Metrics
-        $descriptive = $this->getDescriptiveMetrics($parishIds, $filters, $pendingCertificates['total']);
+        // 4. Descriptive Historical Metrics (reusing $recordsByType and $monthlyTrends)
+        $descriptive = $this->getDescriptiveMetrics(
+            $parishIds,
+            $filters,
+            $pendingCertificates['total'],
+            $recordsByType,
+            $monthlyTrends
+        );
 
-        // 4. Predictive 3-Month Forecast (using rolling 12-month baseline grouped by event_date)
-        $forecastingBaseline = $this->getMonthlySeries($parishIds, 12, array_merge($filters, ['period' => 'all']));
+        // 5. Predictive 3-Month Forecast (reusing 12-month baseline when no date window filter is active)
+        $forecastingBaseline = $this->resolveDateWindow($filters) === null
+            ? $monthlyTrends
+            : $this->getMonthlySeries($parishIds, 12, array_merge($filters, ['period' => 'all']));
         $predictive = $this->getPredictiveForecast($forecastingBaseline, 3);
 
         // 5. Prescriptive Operational Recommendations
@@ -512,19 +529,16 @@ class AnalyticsService
 
         $sacramentStatus = (string) ($compFilters['sacrament_status'] ?? 'all');
 
-        $prevPendingCerts = $this->countCertificatesByType(
+        [$prevPendingCertsBucket, $prevProcessedCertsBucket] = $this->countCertificatesByTypePair(
             $parishIds,
             in_array($sacramentStatus, ['completed', 'cancelled'], true) ? [] : RequestStatusEnum::openValues(),
             in_array($sacramentStatus, ['completed', 'cancelled'], true) ? [] : DocumentRequestStatusEnum::openValues(),
-            $compFilters
-        )['total'];
-
-        $prevProcessedCerts = $this->countCertificatesByType(
-            $parishIds,
             in_array($sacramentStatus, ['upcoming', 'pending'], true) ? [] : ($sacramentStatus === 'cancelled' ? ['rejected', 'cancelled'] : ['issued', 'released', 'completed']),
             in_array($sacramentStatus, ['upcoming', 'pending'], true) ? [] : ($sacramentStatus === 'cancelled' ? [DocumentRequestStatusEnum::REJECTED->value, DocumentRequestStatusEnum::CANCELLED->value, DocumentRequestStatusEnum::RECORD_NOT_FOUND->value] : [DocumentRequestStatusEnum::COMPLETED->value]),
             $compFilters
-        )['total'];
+        );
+        $prevPendingCerts = $prevPendingCertsBucket['total'];
+        $prevProcessedCerts = $prevProcessedCertsBucket['total'];
 
         $pendingScheduleStatuses = match ($sacramentStatus) {
             'upcoming' => [ScheduleStatusEnum::SCHEDULED->value, ScheduleStatusEnum::CONFIRMED->value],
@@ -673,6 +687,129 @@ class AnalyticsService
     }
 
     /**
+     * Counts pending and processed certificate requests & unlinked document claims
+     * in a single grouped query per table.
+     *
+     * @param  array<int, int>|null  $parishIds
+     * @return array{0: array<string, int>, 1: array<string, int>}
+     */
+    private function countCertificatesByTypePair(
+        ?array $parishIds,
+        array $pendingCertStatuses,
+        array $pendingDocStatuses,
+        array $processedCertStatuses,
+        array $processedDocStatuses,
+        array $filters = []
+    ): array {
+        $allCertStatuses = array_values(array_unique(array_merge($pendingCertStatuses, $processedCertStatuses)));
+        $allDocStatuses = array_values(array_unique(array_merge($pendingDocStatuses, $processedDocStatuses)));
+
+        $pendingBucket = ['baptism' => 0, 'confirmation' => 0, 'marriage' => 0, 'death' => 0];
+        $processedBucket = ['baptism' => 0, 'confirmation' => 0, 'marriage' => 0, 'death' => 0];
+
+        $accumulate = static function (array &$bucket, string $rawType, int $count): void {
+            $key = strtolower(trim($rawType));
+            match (true) {
+                in_array($key, ['baptism', 'binyag'], true) => $bucket['baptism'] += $count,
+                in_array($key, ['confirmation', 'kumpil'], true) => $bucket['confirmation'] += $count,
+                in_array($key, ['marriage', 'matrimony', 'wedding', 'kasal'], true) => $bucket['marriage'] += $count,
+                in_array($key, ['death', 'funeral', 'patay'], true) => $bucket['death'] += $count,
+                default => null,
+            };
+        };
+
+        if (! empty($allCertStatuses)) {
+            $certQuery = CertificateRequest::query()
+                ->join('sacramental_records', 'certificate_requests.record_id', '=', 'sacramental_records.id')
+                ->when($parishIds !== null, fn ($q) => $q->whereIn('sacramental_records.originating_parish_id', $parishIds))
+                ->whereIn('certificate_requests.status', $allCertStatuses);
+
+            $this->applySacramentRecordFilters($certQuery, $filters, 'sacramental_records');
+            $this->applyDateFilter($certQuery, $filters, 'certificate_requests.created_at');
+
+            $certRows = $certQuery
+                ->select('sacramental_records.sacrament_type', 'certificate_requests.status', DB::raw('COUNT(*) as total'))
+                ->groupBy('sacramental_records.sacrament_type', 'certificate_requests.status')
+                ->get();
+
+            foreach ($certRows as $row) {
+                $statusVal = $row->status instanceof \BackedEnum ? (string) $row->status->value : (string) $row->status;
+                $typeVal = $row->sacrament_type instanceof \BackedEnum ? (string) $row->sacrament_type->value : (string) $row->sacrament_type;
+                $count = (int) $row->total;
+
+                if (in_array($statusVal, $pendingCertStatuses, true)) {
+                    $accumulate($pendingBucket, $typeVal, $count);
+                }
+                if (in_array($statusVal, $processedCertStatuses, true)) {
+                    $accumulate($processedBucket, $typeVal, $count);
+                }
+            }
+        }
+
+        if (! empty($allDocStatuses) && empty($filters['clergy_id'])) {
+            $docQuery = DocumentRequest::query()
+                ->whereNull('document_requests.certificate_request_id')
+                ->when($parishIds !== null, function ($q) use ($parishIds): void {
+                    $q->where(function ($sub) use ($parishIds): void {
+                        $sub->whereIn('document_requests.targeted_parish_id', $parishIds)
+                            ->orWhereHas('matchedRecord', fn ($rq) => $rq->whereIn('originating_parish_id', $parishIds));
+                    });
+                })
+                ->whereIn('document_requests.status', $allDocStatuses);
+
+            $sacramentType = (string) ($filters['sacrament_type'] ?? 'all');
+            if ($sacramentType !== '' && $sacramentType !== 'all') {
+                $values = $this->sacramentBucketValues($sacramentType);
+                if ($sacramentType === 'others') {
+                    $docQuery->whereRaw('1 = 0');
+                } elseif (! empty($values)) {
+                    $docQuery->whereIn('document_requests.sacrament_type', $values);
+                }
+            }
+
+            $this->applyDateFilter($docQuery, $filters, 'document_requests.created_at');
+
+            $docRows = $docQuery
+                ->select('document_requests.sacrament_type', 'document_requests.status', DB::raw('COUNT(*) as total'))
+                ->groupBy('document_requests.sacrament_type', 'document_requests.status')
+                ->get();
+
+            foreach ($docRows as $row) {
+                $statusVal = $row->status instanceof \BackedEnum ? (string) $row->status->value : (string) $row->status;
+                $typeVal = $row->sacrament_type instanceof \BackedEnum ? (string) $row->sacrament_type->value : (string) $row->sacrament_type;
+                $count = (int) $row->total;
+
+                if (in_array($statusVal, $pendingDocStatuses, true)) {
+                    $accumulate($pendingBucket, $typeVal, $count);
+                }
+                if (in_array($statusVal, $processedDocStatuses, true)) {
+                    $accumulate($processedBucket, $typeVal, $count);
+                }
+            }
+        }
+
+        $pendingBucket['total'] = $pendingBucket['baptism'] + $pendingBucket['confirmation'] + $pendingBucket['marriage'] + $pendingBucket['death'];
+        $processedBucket['total'] = $processedBucket['baptism'] + $processedBucket['confirmation'] + $processedBucket['marriage'] + $processedBucket['death'];
+
+        return [
+            [
+                'total' => $pendingBucket['total'],
+                'baptism' => $pendingBucket['baptism'],
+                'confirmation' => $pendingBucket['confirmation'],
+                'marriage' => $pendingBucket['marriage'],
+                'death' => $pendingBucket['death'],
+            ],
+            [
+                'total' => $processedBucket['total'],
+                'baptism' => $processedBucket['baptism'],
+                'confirmation' => $processedBucket['confirmation'],
+                'marriage' => $processedBucket['marriage'],
+                'death' => $processedBucket['death'],
+            ],
+        ];
+    }
+
+    /**
      * Counts certificate requests & unlinked document claims by sacrament type.
      *
      * @param  array<int, int>|null  $parishIds
@@ -814,8 +951,9 @@ class AnalyticsService
      * Marriage, Funeral) and completed non-registry liturgical services (Others).
      *
      * @param  array<int, int>|null  $parishIds
+     * @param  array<string, int>|null  $precomputedRecordsByType
      */
-    private function countCompletedSacraments(?array $parishIds, array $filters = []): array
+    private function countCompletedSacraments(?array $parishIds, array $filters = [], ?array $precomputedRecordsByType = null): array
     {
         $sacramentFilter = (string) ($filters['sacrament_type'] ?? 'all');
 
@@ -825,17 +963,21 @@ class AnalyticsService
         $funeral = 0;
 
         if ($sacramentFilter !== 'others') {
-            $recordsQuery = SacramentalRecord::query()
-                ->when($parishIds !== null, fn ($q) => $q->whereIn('originating_parish_id', $parishIds));
+            if ($precomputedRecordsByType !== null) {
+                $rawRecords = $precomputedRecordsByType;
+            } else {
+                $recordsQuery = SacramentalRecord::query()
+                    ->when($parishIds !== null, fn ($q) => $q->whereIn('originating_parish_id', $parishIds));
 
-            $this->applySacramentRecordFilters($recordsQuery, $filters);
-            $this->applyDateFilter($recordsQuery, $filters, 'event_date');
+                $this->applySacramentRecordFilters($recordsQuery, $filters);
+                $this->applyDateFilter($recordsQuery, $filters, 'event_date');
 
-            $rawRecords = $recordsQuery
-                ->select('sacrament_type', DB::raw('COUNT(*) as total'))
-                ->groupBy('sacrament_type')
-                ->pluck('total', 'sacrament_type')
-                ->toArray();
+                $rawRecords = $recordsQuery
+                    ->select('sacrament_type', DB::raw('COUNT(*) as total'))
+                    ->groupBy('sacrament_type')
+                    ->pluck('total', 'sacrament_type')
+                    ->toArray();
+            }
 
             foreach ($rawRecords as $type => $count) {
                 $key = strtolower(trim((string) $type));
@@ -906,19 +1048,30 @@ class AnalyticsService
      * Computes descriptive canonical metrics and statistical dispersion.
      *
      * @param  array<int, int>|null  $parishIds
+     * @param  array<string, int>|null  $precomputedRecordsByType
+     * @param  array<int, array<string, mixed>>|null  $precomputedMonthlyTrends
      */
-    public function getDescriptiveMetrics(?array $parishIds = null, array $filters = [], ?int $pendingCertificatesOverride = null): array
-    {
-        $recordsQuery = SacramentalRecord::query()
-            ->when($parishIds !== null, fn ($q) => $q->whereIn('originating_parish_id', $parishIds));
-        $this->applySacramentRecordFilters($recordsQuery, $filters);
-        $this->applyDateFilter($recordsQuery, $filters, 'event_date');
+    public function getDescriptiveMetrics(
+        ?array $parishIds = null,
+        array $filters = [],
+        ?int $pendingCertificatesOverride = null,
+        ?array $precomputedRecordsByType = null,
+        ?array $precomputedMonthlyTrends = null
+    ): array {
+        if ($precomputedRecordsByType !== null) {
+            $recordsByType = $precomputedRecordsByType;
+        } else {
+            $recordsQuery = SacramentalRecord::query()
+                ->when($parishIds !== null, fn ($q) => $q->whereIn('originating_parish_id', $parishIds));
+            $this->applySacramentRecordFilters($recordsQuery, $filters);
+            $this->applyDateFilter($recordsQuery, $filters, 'event_date');
 
-        $recordsByType = $recordsQuery
-            ->select('sacrament_type', DB::raw('COUNT(*) as total'))
-            ->groupBy('sacrament_type')
-            ->pluck('total', 'sacrament_type')
-            ->toArray();
+            $recordsByType = $recordsQuery
+                ->select('sacrament_type', DB::raw('COUNT(*) as total'))
+                ->groupBy('sacrament_type')
+                ->pluck('total', 'sacrament_type')
+                ->toArray();
+        }
 
         $scheduleQuery = SacramentSchedule::query()
             ->when($parishIds !== null, fn ($q) => $q->whereIn('parish_id', $parishIds));
@@ -931,7 +1084,7 @@ class AnalyticsService
             ->pluck('total', 'status')
             ->toArray();
 
-        $monthlyTrends = $this->getMonthlySeries($parishIds, 12, $filters);
+        $monthlyTrends = $precomputedMonthlyTrends ?? $this->getMonthlySeries($parishIds, 12, $filters);
 
         $counts = array_column($monthlyTrends, 'count');
         $n = count($counts);

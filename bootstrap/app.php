@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceSessionInactivity;
 use App\Http\Middleware\EnsureOperationalRole;
 use App\Http\Middleware\EnsureParishionerIsolation;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             SecurityHeaders::class,
+            EnforceSessionInactivity::class,
             HandleInertiaRequests::class,
             EnsurePasswordIsChanged::class,
             EnsureParishionerIsolation::class,

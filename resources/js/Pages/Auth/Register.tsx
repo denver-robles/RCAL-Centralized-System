@@ -245,6 +245,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                 first_name: data.first_name,
                 middle_name: data.middle_name,
                 last_name: data.last_name,
+                date_of_birth: data.date_of_birth || undefined,
                 ocr_text: idOcrText || undefined,
             });
 

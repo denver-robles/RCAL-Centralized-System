@@ -127,11 +127,14 @@ class AuthController extends Controller
             ]);
         }
 
+        $this->ensureNoActiveSessionElsewhere($request, $user, 'identifier');
+
         Auth::login($user, $remember);
 
         $user->update(['last_login_at' => now()]);
 
         $request->session()->regenerate();
+        $user->recordActiveSession($request->session()->getId());
 
         Inertia::clearHistory();
 
@@ -239,6 +242,8 @@ class AuthController extends Controller
             ]);
         }
 
+        $this->ensureNoActiveSessionElsewhere($request, $user, 'email');
+
         $apiKey = config('services.facepp.key');
         $apiSecret = config('services.facepp.secret');
 
@@ -304,6 +309,7 @@ class AuthController extends Controller
             Auth::login($user);
             $user->update(['last_login_at' => now()]);
             $request->session()->regenerate();
+            $user->recordActiveSession($request->session()->getId());
             Inertia::clearHistory();
 
             AuditService::log(
@@ -371,6 +377,8 @@ class AuthController extends Controller
         $user = $request->user();
 
         if ($user) {
+            $user->clearActiveSession();
+
             AuditService::log(
                 $request,
                 AuditActionEnum::LOGOUT,
@@ -395,6 +403,46 @@ class AuthController extends Controller
         }
 
         return redirect($targetUrl)->with('success', 'You have been signed out successfully.');
+    }
+
+    /**
+     * Refresh the authenticated user's session activity timestamp.
+     */
+    public function keepAlive(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user) {
+            $user->recordActiveSession($request->session()->getId());
+        }
+
+        return response()->json([
+            'ok' => true,
+            'timeout_minutes' => max(1, (int) config('session.inactivity_timeout', 5)),
+        ]);
+    }
+
+    /**
+     * Reject sign-in if the account already has an active session on another device.
+     */
+    private function ensureNoActiveSessionElsewhere(Request $request, User $user, string $errorField): void
+    {
+        $timeoutMinutes = max(1, (int) config('session.inactivity_timeout', 5));
+
+        if (! $user->isSessionActiveElsewhere($request->session()->getId(), $timeoutMinutes)) {
+            return;
+        }
+
+        AuditService::log(
+            $request,
+            AuditActionEnum::LOGIN_FAILED,
+            'user',
+            $user->id,
+            "Authentication attempt rejected: Account {$user->username} is already signed in on another device"
+        );
+
+        throw ValidationException::withMessages([
+            $errorField => ['This account is currently signed in on another device. Please sign out there or wait for the session to expire due to inactivity.'],
+        ]);
     }
 
     /**
@@ -500,6 +548,7 @@ class AuthController extends Controller
             'first_name' => ['required', 'string', 'max:60'],
             'middle_name' => ['nullable', 'string', 'max:60'],
             'last_name' => ['required', 'string', 'max:60'],
+            'date_of_birth' => ['nullable', 'date'],
             'ocr_text' => ['nullable', 'string'],
         ]);
 
@@ -509,7 +558,8 @@ class AuthController extends Controller
             $validated['first_name'],
             $validated['middle_name'] ?? null,
             $validated['last_name'],
-            $validated['ocr_text'] ?? null
+            $validated['ocr_text'] ?? null,
+            $validated['date_of_birth'] ?? null
         );
 
         if (! $result['success']) {
@@ -583,8 +633,13 @@ class AuthController extends Controller
             'last_name' => ['required', 'string', 'max:60'],
             'name_suffix' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
+<<<<<<< HEAD
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
             'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
+=======
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
+            'phone' => ['required', 'string', 'max:30'],
+>>>>>>> 251e3abb33158a6e112bce776aa17780010ca71c
             'home_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'privacy_consent' => ['accepted'],
@@ -622,7 +677,8 @@ class AuthController extends Controller
                 $validated['first_name'],
                 $validated['middle_name'] ?? null,
                 $validated['last_name'],
-                $validated['ocr_text'] ?? null
+                $validated['ocr_text'] ?? null,
+                $validated['date_of_birth'] ?? null
             );
 
         if (! $idResult['success']) {
