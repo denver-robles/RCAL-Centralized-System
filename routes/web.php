@@ -158,6 +158,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
     Route::post('/audit/prune', [AuditController::class, 'prune'])->name('audit.prune');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+    Route::get('/analytics/report', [AnalyticsController::class, 'report'])->name('analytics.report');
+    Route::get('/analytics/export/csv', [AnalyticsController::class, 'exportCsv'])->name('analytics.export.csv');
 
     // Certificate Template Management (CRUD + Preview + Generate)
     Route::get('/certificate-templates', [CertificateTemplateController::class, 'index'])->name('certificate-templates.index');

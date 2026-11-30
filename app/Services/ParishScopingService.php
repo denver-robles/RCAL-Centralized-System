@@ -129,6 +129,7 @@ class ParishScopingService
 
         $certs = $certQuery->get();
         $docs = $docQuery->get();
+        $unlinkedDocs = $docs->filter(fn ($d) => ! $d->certificate_request_id);
 
         $docCompleted = $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
 

@@ -4,6 +4,7 @@ import { PortalLayout } from '@/Layouts/PortalLayout';
 import { PageProps } from '@/types';
 import StatusBadge from '@/Components/StatusBadge';
 import FaceEnrollmentModal from '@/Components/FaceEnrollmentModal';
+import AnalyticsWorkspace, { AnalyticsDataProps } from '@/Components/AnalyticsWorkspace';
 import {
     Activity,
     BookOpen,
@@ -70,7 +71,7 @@ interface RecentRecord {
     };
 }
 
-interface DashboardProps extends PageProps {
+interface DashboardProps extends PageProps, AnalyticsDataProps {
     stats: {
         open: number;
         issued: number;
@@ -99,12 +100,23 @@ interface DashboardProps extends PageProps {
 
 export default function Dashboard({
     auth,
-    stats,
     sacramentCounts,
     urgentCertificates,
     upcomingSchedules,
     recentRecords,
     kpiOverview,
+    sacraments,
+    finance,
+    allParishesComparison,
+    vicariates,
+    parishes,
+    clergyList,
+    accountsList,
+    encodersList,
+    isArchdioceseWide,
+    userHomeParish,
+    availableYears,
+    filters,
 }: DashboardProps) {
     const { user } = auth;
     const [faceModalOpen, setFaceModalOpen] = useState(false);
@@ -174,84 +186,22 @@ export default function Dashboard({
                     </div>
                 </div>
 
-                {/* 4 Essential Curia KPI Summary Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                    {/* KPI 1: Inscribed Records */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:border-amber-400 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Canonical Records
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
-                                <BookOpen className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-bold text-[#0b1727]">
-                            {kpiOverview.totalRecords.toLocaleString()}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-emerald-700">Can. 535</span>
-                            <span>Permanent Inscribed Folios</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 2: Certificate Orders */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:border-amber-400 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Certificate Pipeline
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
-                                <FileCheck className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-bold text-[#0b1727]">
-                            {kpiOverview.openCertificates.toLocaleString()}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-amber-700">{stats.pending} pending</span>
-                            <span>awaiting verification / seal</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 3: Scheduled Sacraments */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:border-amber-400 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Active Sacraments
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600">
-                                <Calendar className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-bold text-[#0b1727]">
-                            {kpiOverview.activeSchedules.toLocaleString()}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-purple-700">Upcoming</span>
-                            <span>Confirmed liturgies &amp; rites</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 4: Institutional Network */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:border-amber-400 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Diocesan Network
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
-                                <Church className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-bold text-[#0b1727]">
-                            {kpiOverview.parishesCount}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-emerald-700">{kpiOverview.clergyCount} Active Clergy</span>
-                            <span>• Lipa Curia</span>
-                        </p>
-                    </div>
-                </div>
+                {/* Full Parish & Curia Analytics Workspace (Replaces KPI Cards) */}
+                <AnalyticsWorkspace
+                    basePath="/dashboard"
+                    sacraments={sacraments}
+                    finance={finance}
+                    allParishesComparison={allParishesComparison}
+                    vicariates={vicariates}
+                    parishes={parishes}
+                    clergyList={clergyList}
+                    accountsList={accountsList}
+                    encodersList={encodersList}
+                    isArchdioceseWide={isArchdioceseWide}
+                    userHomeParish={userHomeParish}
+                    availableYears={availableYears}
+                    filters={filters}
+                />
 
                 {/* Split Main Content Area */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">

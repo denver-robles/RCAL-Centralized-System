@@ -213,6 +213,8 @@ class DashboardControllerTest extends TestCase
             ->has('recentRecords', 2)
             ->where('kpiOverview.totalRecords', 2)
             ->where('kpiOverview.activeSchedules', 2)
+            ->has('sacraments.prescriptive')
+            ->has('finance.summary')
         );
     }
 }

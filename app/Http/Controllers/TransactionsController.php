@@ -6,9 +6,11 @@ use App\Enums\AuditActionEnum;
 use App\Models\ChartOfAccount;
 use App\Models\Parish;
 use App\Models\Transaction;
-use App\Models\TransactionLine;
+use App\Models\User;
 use App\Services\AuditService;
+use App\Services\DataTableService;
 use App\Services\ParishScopingService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,12 +20,17 @@ use Inertia\Response;
 
 class TransactionsController extends Controller
 {
+    public function __construct(
+        protected DataTableService $dataTable
+    ) {}
+
     /**
      * Display the Parish Unified Financial Ledger for Reference & Cross-Checking.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $likeOp = $this->dataTable->likeOperator();
 
         // Multi-tenant parish scoping
         $scopedParish = ParishScopingService::visibleParish($user);
@@ -31,35 +38,157 @@ class TransactionsController extends Controller
 
         $search = trim((string) $request->query('search', ''));
         $type = (string) $request->query('type', 'all');
+        $status = (string) $request->query('status', 'all');
+        $accountId = (string) $request->query('account_id', '');
+        $preparedBy = (string) $request->query('prepared_by', '');
+        $dateFrom = (string) $request->query('date_from', '');
+        $dateTo = (string) $request->query('date_to', '');
+        $amountMin = $request->filled('amount_min') ? (string) $request->query('amount_min') : '';
+        $amountMax = $request->filled('amount_max') ? (string) $request->query('amount_max') : '';
 
         $query = Transaction::query()
             ->with(['lines.account', 'preparer', 'parish'])
             ->withSum('lines as total_amount', 'debit_amount')
-            ->when(! $user->isArchdioceseWide() && $parishId, function ($q) use ($parishId) {
+            ->when(! $user->isArchdioceseWide() && $parishId, function ($q) use ($parishId): void {
                 $q->where('parish_id', $parishId);
             });
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('reference_no', 'like', "%{$search}%")
-                    ->orWhere('contact_name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp): void {
+                $q->where('reference_no', $likeOp, "%{$search}%")
+                    ->orWhere('contact_name', $likeOp, "%{$search}%")
+                    ->orWhere('description', $likeOp, "%{$search}%");
             });
         }
 
-        if ($type !== 'all') {
+        if ($type !== 'all' && $type !== '') {
             $query->where('type', $type);
         }
 
-        $transactions = $query->orderByDesc('transaction_date')
-            ->orderByDesc('id')
-            ->paginate(20)
-            ->withQueryString();
+        if ($status !== 'all' && $status !== '') {
+            $query->where('status', $status);
+        }
+
+        if ($accountId !== '') {
+            $query->whereHas('lines', fn ($lq) => $lq->where('chart_of_account_id', (int) $accountId));
+        }
+
+        if ($preparedBy !== '') {
+            $query->where('prepared_by', (int) $preparedBy);
+        }
+
+        if ($dateFrom !== '') {
+            $query->whereDate('transaction_date', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== '') {
+            $query->whereDate('transaction_date', '<=', $dateTo);
+        }
+
+        if ($amountMin !== '') {
+            $query->whereRaw(
+                '(SELECT COALESCE(SUM(tl_min.debit_amount), 0) FROM transaction_lines tl_min WHERE tl_min.transaction_id = transactions.id) >= CAST(? AS DECIMAL(15, 2))',
+                [(float) $amountMin]
+            );
+        }
+
+        if ($amountMax !== '') {
+            $query->whereRaw(
+                '(SELECT COALESCE(SUM(tl_max.debit_amount), 0) FROM transaction_lines tl_max WHERE tl_max.transaction_id = transactions.id) <= CAST(? AS DECIMAL(15, 2))',
+                [(float) $amountMax]
+            );
+        }
+
+        $tableState = $this->dataTable->resolveState($request, [
+            'sortable' => ['transaction_date', 'reference_no', 'type', 'contact_name', 'total_amount', 'status', 'prepared_by'],
+            'groupable' => ['month', 'type', 'status', 'encoder'],
+            'defaultSort' => 'transaction_date',
+            'defaultDirection' => 'desc',
+            'defaultPerPage' => 20,
+        ]);
+
+        $monthExpr = $this->dataTable->monthExpression('transactions.transaction_date');
+        $txTotalSql = 'COALESCE((SELECT SUM(tl_sum.debit_amount) FROM transaction_lines tl_sum WHERE tl_sum.transaction_id = transactions.id), 0)';
+
+        $groupSummaries = $this->dataTable->summarizeGroups($query, $tableState['group_by'], [
+            'month' => [
+                'select' => $monthExpr,
+                'label' => fn (?string $k): string => $k ?: 'Undated',
+                'metrics' => [
+                    'inflow' => "SUM(CASE WHEN transactions.type IN ('receipt', 'deposit') THEN {$txTotalSql} ELSE 0 END)",
+                    'outflow' => "SUM(CASE WHEN transactions.type = 'check' THEN {$txTotalSql} ELSE 0 END)",
+                ],
+            ],
+            'type' => [
+                'select' => 'transactions.type',
+                'label' => fn (?string $k): string => match ($k) {
+                    'receipt' => 'Official Receipts (Inflow)',
+                    'check' => 'Check Vouchers (Outflow)',
+                    'deposit' => 'Bank Deposits',
+                    default => ucfirst($k ?: 'Unknown'),
+                },
+                'metrics' => [
+                    'inflow' => "SUM(CASE WHEN transactions.type IN ('receipt', 'deposit') THEN {$txTotalSql} ELSE 0 END)",
+                    'outflow' => "SUM(CASE WHEN transactions.type = 'check' THEN {$txTotalSql} ELSE 0 END)",
+                ],
+            ],
+            'status' => [
+                'select' => "COALESCE(transactions.status, 'posted')",
+                'label' => fn (?string $k): string => strtoupper($k ?: 'POSTED'),
+                'metrics' => [
+                    'inflow' => "SUM(CASE WHEN transactions.type IN ('receipt', 'deposit') THEN {$txTotalSql} ELSE 0 END)",
+                    'outflow' => "SUM(CASE WHEN transactions.type = 'check' THEN {$txTotalSql} ELSE 0 END)",
+                ],
+            ],
+            'encoder' => [
+                'select' => "COALESCE(NULLIF(users.display_name, ''), users.username, 'Parish Secretariat')",
+                'joins' => fn (Builder $q) => $q->leftJoin('users', 'transactions.prepared_by', '=', 'users.id'),
+                'metrics' => [
+                    'inflow' => "SUM(CASE WHEN transactions.type IN ('receipt', 'deposit') THEN {$txTotalSql} ELSE 0 END)",
+                    'outflow' => "SUM(CASE WHEN transactions.type = 'check' THEN {$txTotalSql} ELSE 0 END)",
+                ],
+            ],
+        ]);
+
+        $this->dataTable->apply(
+            $query,
+            $tableState,
+            sortableMap: [
+                'transaction_date' => 'transactions.transaction_date',
+                'reference_no' => 'transactions.reference_no',
+                'type' => 'transactions.type',
+                'contact_name' => 'transactions.contact_name',
+                'total_amount' => 'total_amount',
+                'status' => 'transactions.status',
+                'prepared_by' => fn (Builder $q, string $dir) => $q->orderByRaw(
+                    "(SELECT COALESCE(NULLIF(display_name, ''), username, '') FROM users WHERE users.id = transactions.prepared_by) {$dir}"
+                ),
+            ],
+            groupableMap: [
+                'month' => fn (Builder $q) => $q->orderByRaw("{$monthExpr} DESC"),
+                'type' => fn (Builder $q) => $q->orderBy('transactions.type', 'asc'),
+                'status' => fn (Builder $q) => $q->orderBy('transactions.status', 'asc'),
+                'encoder' => fn (Builder $q) => $q->orderByRaw(
+                    "(SELECT COALESCE(NULLIF(display_name, ''), username, 'Parish Secretariat') FROM users WHERE users.id = transactions.prepared_by) ASC"
+                ),
+            ]
+        );
+
+        $transactions = $query->paginate($tableState['per_page'])->withQueryString();
 
         // Chart of Accounts for Official Receipt form and filtering
         $accounts = ChartOfAccount::where('is_active', true)
             ->orderBy('code')
             ->get(['id', 'code', 'title', 'type', 'default_amount', 'is_active']);
+
+        $encoders = User::query()
+            ->whereIn('id', Transaction::query()
+                ->when(! $user->isArchdioceseWide() && $parishId, fn ($q) => $q->where('parish_id', $parishId))
+                ->whereNotNull('prepared_by')
+                ->distinct()
+                ->pluck('prepared_by'))
+            ->orderBy('display_name')
+            ->get(['id', 'display_name', 'username']);
 
         // Generate suggested next OR number (OR-YYYY-XXXX)
         $year = date('Y');
@@ -127,12 +256,22 @@ class TransactionsController extends Controller
         return Inertia::render('Ledger/Index', [
             'transactions' => $transactions,
             'accounts' => $accounts,
+            'encoders' => $encoders,
             'suggestedOr' => $suggestedOr,
             'suggestedCv' => $suggestedCv,
             'filters' => [
                 'search' => $search,
                 'type' => $type,
+                'status' => $status,
+                'account_id' => $accountId,
+                'prepared_by' => $preparedBy,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'amount_min' => $amountMin,
+                'amount_max' => $amountMax,
             ],
+            'tableState' => $tableState,
+            'groupSummaries' => $groupSummaries,
             'kpis' => [
                 'totalReceipts' => (float) $totalReceipts,
                 'totalExpenses' => (float) $totalExpenses,

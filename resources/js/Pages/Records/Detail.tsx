@@ -14,6 +14,7 @@ import {
     FileCheck,
     Clock,
     X,
+    AlertCircle,
 } from 'lucide-react';
 
 const DEFAULT_ANNOTATION_TYPES = [
@@ -365,6 +366,18 @@ export default function Detail({
                         </div>
 
                         <form onSubmit={submitOrder} className="p-6 space-y-4 text-sm">
+                            {((orderErrors as Record<string, string>).duplicate || orderErrors.record_id) && (
+                                <div
+                                    role="alert"
+                                    className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs"
+                                >
+                                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                    <span className="font-medium leading-relaxed">
+                                        {(orderErrors as Record<string, string>).duplicate || orderErrors.record_id}
+                                    </span>
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
                                     Registered Parishioner Account (Optional)
