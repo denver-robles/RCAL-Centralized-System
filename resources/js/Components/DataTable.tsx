@@ -176,15 +176,20 @@ export default function DataTable<T>({
         setSearchInput(String(filters[searchKey] ?? ''));
     }, [filters[searchKey]]);
 
-    // Local buffer for text/number filter fields
-    const [draftFilters, setDraftFilters] = useState<Record<string, string>>({});
-    useEffect(() => {
+    // Local staged buffer for all filter fields (committed only when Apply is clicked)
+    const buildCommittedFilterMap = () => {
         const next: Record<string, string> = {};
         filterFields.forEach((f) => {
-            next[f.key] = String(filters[f.key] ?? f.allValue ?? '');
+            const sourceVal = mode === 'client' ? clientFilters[f.key] : filters[f.key];
+            next[f.key] = String(sourceVal ?? f.allValue ?? '');
         });
-        setDraftFilters(next);
-    }, [JSON.stringify(filters)]);
+        return next;
+    };
+
+    const [draftFilters, setDraftFilters] = useState<Record<string, string>>(buildCommittedFilterMap);
+    useEffect(() => {
+        setDraftFilters(buildCommittedFilterMap());
+    }, [JSON.stringify(filters), JSON.stringify(clientFilters), mode]);
 
     const advancedFields = useMemo(
         () => filterFields.filter((f) => f.placement === 'advanced'),
@@ -298,27 +303,26 @@ export default function DataTable<T>({
     };
 
     const handleFilterChange = (field: DataTableFilterField, value: string) => {
-        const cleanVal = value === (field.allValue ?? '') ? undefined : value || undefined;
+        setDraftFilters((prev) => ({ ...prev, [field.key]: value }));
+    };
+
+    const applyDraftFilters = () => {
         if (mode === 'client') {
-            setClientFilters((prev) => ({ ...prev, [field.key]: value }));
+            setClientFilters({ ...draftFilters });
             setClientPage(1);
             return;
         }
-        setDraftFilters((prev) => ({ ...prev, [field.key]: value }));
-        if (field.type === 'select' || field.type === 'date') {
-            navigateWithParams({ [field.key]: cleanVal }, true);
-        }
+        const updates: Record<string, any> = {};
+        filterFields.forEach((f) => {
+            const emptyVal = f.allValue ?? '';
+            const raw = (draftFilters[f.key] ?? '').trim();
+            updates[f.key] = raw === '' || raw === emptyVal ? undefined : raw;
+        });
+        navigateWithParams(updates, true);
     };
 
-    const commitDraftField = (field: DataTableFilterField) => {
-        if (mode === 'client') {
-            return;
-        }
-        const val = (draftFilters[field.key] ?? '').trim();
-        const current = String(filters[field.key] ?? '');
-        if (val !== current) {
-            navigateWithParams({ [field.key]: val || undefined }, true);
-        }
+    const resetDraftFilters = () => {
+        setDraftFilters(buildCommittedFilterMap());
     };
 
     const popoverCategories: FilterPopoverCategory[] = useMemo(() => {
@@ -348,12 +352,11 @@ export default function DataTable<T>({
             if (entry.kind === 'group') {
                 const groupFields = groupedBuckets.get(entry.key) || [];
                 const anyActive = groupFields.some((f) => {
-                    const rawVal = mode === 'client' ? clientFilters[f.key] : filters[f.key];
+                    const rawVal = draftFilters[f.key];
                     const emptyVal = f.allValue ?? '';
                     return Boolean(rawVal !== undefined && rawVal !== null && String(rawVal) !== '' && String(rawVal) !== emptyVal);
                 });
                 const hasDate = groupFields.some((f) => f.type === 'date');
-                const hasNonDate = groupFields.some((f) => f.type !== 'date');
 
                 categories.push({
                     key: entry.key,
@@ -371,11 +374,7 @@ export default function DataTable<T>({
                             >
                                 {groupFields.map((f) => {
                                     const emptyVal = f.allValue ?? '';
-                                    const currentVal = String(
-                                        mode === 'client'
-                                            ? clientFilters[f.key] ?? emptyVal
-                                            : draftFilters[f.key] ?? filters[f.key] ?? emptyVal
-                                    );
+                                    const currentVal = String(draftFilters[f.key] ?? emptyVal);
                                     return (
                                         <div key={f.key} className={f.key === 'year' && groupFields.length === 3 ? 'sm:col-span-2' : ''}>
                                             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
@@ -389,14 +388,7 @@ export default function DataTable<T>({
                                                 onKeyDown={(e) => {
                                                     if (e.key === 'Enter') {
                                                         e.preventDefault();
-                                                        if (mode === 'server') {
-                                                            const updates: Record<string, any> = {};
-                                                            groupFields.forEach((gf) => {
-                                                                const v = (draftFilters[gf.key] ?? '').trim();
-                                                                updates[gf.key] = v || undefined;
-                                                            });
-                                                            navigateWithParams(updates, true);
-                                                        }
+                                                        applyDraftFilters();
                                                         closePopover();
                                                     }
                                                 }}
@@ -406,53 +398,25 @@ export default function DataTable<T>({
                                     );
                                 })}
                             </div>
-                            <div className="flex items-center justify-between gap-2 pt-1">
-                                {anyActive ? (
+                            {anyActive && (
+                                <div className="flex items-center justify-start pt-1">
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            if (mode === 'client') {
-                                                setClientFilters((prev) => {
-                                                    const next = { ...prev };
-                                                    groupFields.forEach((f) => {
-                                                        next[f.key] = f.allValue ?? '';
-                                                    });
-                                                    return next;
-                                                });
-                                                setClientPage(1);
-                                            } else {
-                                                const updates: Record<string, undefined> = {};
+                                            setDraftFilters((prev) => {
+                                                const next = { ...prev };
                                                 groupFields.forEach((f) => {
-                                                    updates[f.key] = undefined;
+                                                    next[f.key] = f.allValue ?? '';
                                                 });
-                                                navigateWithParams(updates, true);
-                                            }
+                                                return next;
+                                            });
                                         }}
                                         className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
                                     >
                                         Clear group
                                     </button>
-                                ) : (
-                                    <span />
-                                )}
-                                {mode === 'server' && hasNonDate && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            const updates: Record<string, any> = {};
-                                            groupFields.forEach((gf) => {
-                                                const v = (draftFilters[gf.key] ?? '').trim();
-                                                updates[gf.key] = v || undefined;
-                                            });
-                                            navigateWithParams(updates, true);
-                                            closePopover();
-                                        }}
-                                        className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
-                                    >
-                                        Apply
-                                    </button>
-                                )}
-                            </div>
+                                </div>
+                            )}
                         </div>
                     ),
                 });
@@ -460,14 +424,9 @@ export default function DataTable<T>({
             }
 
             const field = entry.field;
-            const rawVal = mode === 'client' ? clientFilters[field.key] : filters[field.key];
             const emptyVal = field.allValue ?? '';
-            const isActive = Boolean(rawVal !== undefined && rawVal !== null && String(rawVal) !== '' && String(rawVal) !== emptyVal);
-            const currentVal = String(
-                mode === 'client'
-                    ? clientFilters[field.key] ?? emptyVal
-                    : draftFilters[field.key] ?? filters[field.key] ?? emptyVal
-            );
+            const currentVal = String(draftFilters[field.key] ?? emptyVal);
+            const isActive = Boolean(currentVal !== '' && currentVal !== emptyVal);
 
             if (field.type === 'select') {
                 categories.push({
@@ -501,58 +460,50 @@ export default function DataTable<T>({
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                     e.preventDefault();
-                                    if (mode === 'server') {
-                                        commitDraftField(field);
-                                    }
+                                    applyDraftFilters();
                                     closePopover();
                                 }
                             }}
                             className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
                         />
-                        <div className="flex items-center justify-between gap-2">
-                            {isActive ? (
+                        {isActive && (
+                            <div className="flex items-center justify-start">
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        if (mode === 'client') {
-                                            setClientFilters((prev) => ({ ...prev, [field.key]: emptyVal }));
-                                            setClientPage(1);
-                                        } else {
-                                            navigateWithParams({ [field.key]: undefined }, true);
-                                        }
-                                    }}
+                                    onClick={() => handleFilterChange(field, emptyVal)}
                                     className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
                                 >
                                     Clear
                                 </button>
-                            ) : (
-                                <span />
-                            )}
-                            {mode === 'server' && field.type !== 'date' && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        commitDraftField(field);
-                                        closePopover();
-                                    }}
-                                    className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
-                                >
-                                    Apply
-                                </button>
-                            )}
-                        </div>
+                            </div>
+                        )}
                     </div>
                 ),
             });
         });
 
         return categories;
-    }, [filterFields, filters, clientFilters, draftFilters, mode]);
+    }, [filterFields, draftFilters]);
 
-    const activeFilterFieldCount = useMemo(
-        () => popoverCategories.filter((c) => c.isActive).length,
-        [popoverCategories]
-    );
+    const activeFilterFieldCount = useMemo(() => {
+        const seenGroups = new Set<string>();
+        let count = 0;
+        filterFields.forEach((f) => {
+            const rawVal = mode === 'client' ? clientFilters[f.key] : filters[f.key];
+            const emptyVal = f.allValue ?? '';
+            const isSet = Boolean(rawVal !== undefined && rawVal !== null && String(rawVal) !== '' && String(rawVal) !== emptyVal);
+            if (!isSet) return;
+            if (f.groupKey) {
+                if (!seenGroups.has(f.groupKey)) {
+                    seenGroups.add(f.groupKey);
+                    count += 1;
+                }
+            } else {
+                count += 1;
+            }
+        });
+        return count;
+    }, [filterFields, filters, clientFilters, mode]);
 
     const handleResetFiltersOnly = () => {
         if (mode === 'client') {
@@ -919,6 +870,8 @@ export default function DataTable<T>({
                                     categories={popoverCategories}
                                     activeCount={activeFilterFieldCount}
                                     onResetAll={handleResetFiltersOnly}
+                                    onApply={applyDraftFilters}
+                                    onCancel={resetDraftFilters}
                                     align="left"
                                 />
                             )}

@@ -34,6 +34,9 @@ interface FilterPopoverProps {
     categories: FilterPopoverCategory[];
     activeCount: number;
     onResetAll?: () => void;
+    onApply?: () => void;
+    onCancel?: () => void;
+    applyLabel?: string;
     align?: 'left' | 'right';
 }
 
@@ -42,6 +45,9 @@ export default function FilterPopover({
     categories,
     activeCount,
     onResetAll,
+    onApply,
+    onCancel,
+    applyLabel = 'Apply Filters',
     align = 'left',
 }: FilterPopoverProps) {
     const [isOpen, setIsOpen] = useState(false);
@@ -58,12 +64,22 @@ export default function FilterPopover({
     useEffect(() => {
         const handleOutsideClick = (e: MouseEvent) => {
             if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-                setIsOpen(false);
+                setIsOpen((open) => {
+                    if (open) {
+                        onCancel?.();
+                    }
+                    return false;
+                });
             }
         };
         const handleEsc = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                setIsOpen(false);
+                setIsOpen((open) => {
+                    if (open) {
+                        onCancel?.();
+                    }
+                    return false;
+                });
             }
         };
         document.addEventListener('mousedown', handleOutsideClick);
@@ -72,7 +88,7 @@ export default function FilterPopover({
             document.removeEventListener('mousedown', handleOutsideClick);
             window.removeEventListener('keydown', handleEsc);
         };
-    }, []);
+    }, [onCancel]);
 
     const activeCategory = useMemo(
         () => categories.find((c) => c.key === activeCategoryKey) || categories[0] || null,
@@ -292,9 +308,9 @@ export default function FilterPopover({
                         </div>
                     </div>
 
-                    {/* Subtle Footer */}
-                    {(onResetAll || activeCount > 0) && (
-                        <div className="border-t border-slate-100 bg-slate-50/60 px-3 py-2 flex items-center justify-between text-xs">
+                    {/* Footer */}
+                    {(onResetAll || activeCount > 0 || onApply) && (
+                        <div className="border-t border-slate-100 bg-slate-50/60 px-3 py-2 flex items-center justify-between gap-2 text-xs">
                             {onResetAll && activeCount > 0 ? (
                                 <button
                                     type="button"
@@ -310,13 +326,26 @@ export default function FilterPopover({
                             ) : (
                                 <span className="text-[11px] text-slate-400">Select a filter category on the left</span>
                             )}
-                            <button
-                                type="button"
-                                onClick={() => setIsOpen(false)}
-                                className="px-3 py-1 rounded-lg bg-[#0b1727] text-amber-400 font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition"
-                            >
-                                Done
-                            </button>
+                            {onApply ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onApply();
+                                        setIsOpen(false);
+                                    }}
+                                    className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-2xs cursor-pointer transition"
+                                >
+                                    {applyLabel}
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsOpen(false)}
+                                    className="px-3 py-1 rounded-lg bg-[#0b1727] text-amber-400 font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition"
+                                >
+                                    Done
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>

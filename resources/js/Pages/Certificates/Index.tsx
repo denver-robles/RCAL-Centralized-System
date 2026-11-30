@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
-import type {
+import {
     DataTableColumn,
     DataTableFilterField,
     DataTableGroupOption,
@@ -82,6 +82,7 @@ export default function Index({
     filters,
     stats,
 }: Props) {
+export default function Index({ certificateRequests, documentRequests, availableRecords = [], parishes = [], filters, stats }: Props) {
     const [currentTab, setCurrentTab] = useState<'all' | 'pending' | 'completed'>(
         (filters.tab as any) === 'pending' ? 'pending' : (filters.tab as any) === 'completed' ? 'completed' : 'all'
     );

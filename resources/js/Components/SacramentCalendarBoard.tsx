@@ -317,15 +317,24 @@ export default function SacramentCalendarBoard({
         return grid;
     }, [year, month, schedulesByDate]);
 
-    const formattedMonthTitle = `${MONTH_NAMES[month - 1]} ${year}`;
+    const currentYear = new Date().getFullYear();
+    const yearOptions = useMemo(() => {
+        const minY = Math.min(1900, year);
+        const maxY = Math.max(currentYear + 25, year + 5);
+        const years: number[] = [];
+        for (let y = minY; y <= maxY; y++) {
+            years.push(y);
+        }
+        return years;
+    }, [currentYear, year]);
 
     return (
         <>
             {/* Calendar Control Bar: Month Switcher, Church Picker & Filters */}
             <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-5 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-2">
-                        <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200 shadow-2xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200 shadow-2xs gap-1">
                             <button
                                 type="button"
                                 onClick={() => navigateMonth(-1)}
@@ -334,9 +343,33 @@ export default function SacramentCalendarBoard({
                             >
                                 <ChevronLeft className="w-4 h-4" />
                             </button>
-                            <span className="px-3 text-sm font-bold text-slate-900 min-w-[150px] text-center font-serif">
-                                {formattedMonthTitle}
-                            </span>
+
+                            <select
+                                aria-label="Select Month"
+                                value={month}
+                                onChange={(e) => applyFilters({ year, month: Number(e.target.value) })}
+                                className="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold text-slate-900 font-serif focus:outline-none focus:ring-2 focus:ring-amber-500/40 cursor-pointer"
+                            >
+                                {MONTH_NAMES.map((name, idx) => (
+                                    <option key={name} value={idx + 1}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                aria-label="Select Year"
+                                value={year}
+                                onChange={(e) => applyFilters({ year: Number(e.target.value), month })}
+                                className="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold text-slate-900 font-serif focus:outline-none focus:ring-2 focus:ring-amber-500/40 cursor-pointer"
+                            >
+                                {yearOptions.map((y) => (
+                                    <option key={y} value={y}>
+                                        {y}
+                                    </option>
+                                ))}
+                            </select>
+
                             <button
                                 type="button"
                                 onClick={() => navigateMonth(1)}
@@ -354,6 +387,25 @@ export default function SacramentCalendarBoard({
                         >
                             Today
                         </button>
+
+                        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 shadow-2xs">
+                            <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Jump to:</span>
+                            <input
+                                type="date"
+                                aria-label="Jump to date"
+                                value={`${year}-${String(month).padStart(2, '0')}-01`}
+                                onChange={(e) => {
+                                    if (!e.target.value) return;
+                                    const [yStr, mStr] = e.target.value.split('-');
+                                    const targetYear = Number(yStr);
+                                    const targetMonth = Number(mStr);
+                                    if (targetYear && targetMonth) {
+                                        applyFilters({ year: targetYear, month: targetMonth });
+                                    }
+                                }}
+                                className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                            />
+                        </div>
                     </div>
 
                     {metrics && (
