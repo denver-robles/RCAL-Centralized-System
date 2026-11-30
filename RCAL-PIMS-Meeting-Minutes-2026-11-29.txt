@@ -1,0 +1,207 @@
+================================================================================
+MINUTES OF THE MEETING: RCAL PIMS SYSTEM REVIEW
+================================================================================
+
+Date:         November 29, 2026
+Source File:  Screen Recording 2026-11-29 093253.mp4 (C:\Users\Denver\transcript.md)
+Participants: Ma'am (Reviewer / Stakeholder)
+              Developer (Presenter)
+
+--------------------------------------------------------------------------------
+OVERVIEW
+--------------------------------------------------------------------------------
+Ma'am reviewed the current RCAL PIMS interface and data across the Dashboard,
+Analytics (Finance & Account Codes, Sacraments & Forecasting), Certificate
+Requests, and Calendar navigation. Below are the bugs to fix, UI/chart updates,
+and new filtering/sorting requirements discussed during the session.
+
+================================================================================
+1. MAIN DASHBOARD
+================================================================================
+
+- Insights Cards Placement [02:37 - 02:52]
+  Current: Insights cards are at the bottom of the Dashboard.
+  Change:  Move Insights cards to the TOP so key insights are immediately visible.
+
+- Sacraments Chart Type & Order [00:01 - 00:54, 01:25 - 01:31]
+  Current: Vertical/grouped bar chart is hard to read.
+  Change:  Convert to a HORIZONTAL STACKED BAR CHART, with the largest category
+           at the top.
+
+- Chart Legend vs. Bar Order [00:18 - 00:33]
+  Current: Legend displays "Completed" then "Pending", while the bars show
+           "Pending" on the left and "Completed" on the right.
+  Change:  Align the legend order to match the bar segment order.
+
+- Empty Categories [00:55 - 01:18]
+  Current: Categories with no records yet (e.g., Marriage, Funeral) show blank
+           columns.
+  Change:  Do not render empty bars/columns. Show a one-line note instead, and
+           display bars automatically once data exists.
+
+- Chart Color Palette [01:40 - 02:02]
+  Current: Uses dark blue and blue, which blend together.
+  Change:  Replace with a brighter, higher-contrast color pairing (per reference
+           shown during the meeting).
+
+- Bottom Trend & Forecast Section [02:22 - 02:36]
+  Current: Full-width "Records per Month + Forecast" chart at the bottom.
+  Change:  Keep as-is (bottom placement is good).
+
+================================================================================
+2. CRITICAL BUGS & DATA INTEGRITY FIXES
+================================================================================
+
+1) Dashboard vs. Analytics Count Mismatch [11:18 - 12:44]
+   - Problem: Pending Certificates vs. Total Certificates do not match across the
+     two pages (2 vs. 3 on one page; 5 vs. 7 on the other). Upcoming
+     Appointments also shows mismatched counts.
+   - Fix:     Ensure both Dashboard and Analytics use the exact same query and
+              counting logic. Audit the database for inconsistent records.
+
+2) Forecast Groups by Entry Date Instead of Settlement Date [12:49 - 13:35]
+   - Problem: Records are grouped by when they were entered rather than the
+     settlement/transaction date, putting all 21 records into November 2026 and
+     causing a false "414% demand surge" alert.
+   - Fix:     Group forecast records by settlement/transaction date.
+
+3) Minimum Data Threshold for Forecasting [13:35 - 13:50]
+   - Rule:    Only show forecast projections when 6 or more months of data exist.
+              Otherwise, display "Not enough data to forecast yet."
+
+4) Multi-Month Dummy/Seed Data [07:13 - 07:59, 13:14 - 13:35]
+   - Problem: Sample data only exists for November 2026.
+   - Fix:     Add realistic dummy records spanning previous weeks, months,
+              and/or the prior year so trends and comparisons look realistic.
+
+5) Duplicate Certificate Requests Allowed [15:28 - 16:49]
+   - Problem: A parishioner (Maria) was able to submit 3 requests for the same
+     baptism certificate with no warning.
+   - Fix:     Enforce a limit of 1 open request at a time per certificate/person.
+              Show a warning or block (e.g., "You already requested this") until
+              the existing open request is closed.
+
+6) Misclassified Account Code 1309 [13:57 - 15:59]
+   - Problem: Account 1309 ("Sacred Images - Net") is listed under Expenses,
+     even though 1xxx account codes are Assets.
+   - Fix:     Verify and correct its account category classification.
+
+================================================================================
+3. FINANCE & ACCOUNT CODES TAB
+================================================================================
+
+- Summary Header [03:11 - 03:43]
+  Total Income, Deficit, and Monthly Cash Flow placement at the top is good.
+  (Needs filters added -- see Section 5.)
+
+- Oversized Charts & Empty Lines [03:46 - 04:33]
+  Current: Bars/elements are overly thick and waste space; empty categories
+           render as thin gray lines.
+  Change:  Reduce bar/chart sizing so it scales cleanly as real data grows, and
+           replace empty gray lines with a short note.
+
+- Breakdown Visuals [04:35 - 05:20]
+  Change:  Improve the chart visuals for "Where funds come from" (incoming
+           collections grouped by chart of accounts code, e.g., 4100) and
+           "Where funds are spent".
+
+- Currency Formatting [08:03 - 08:24]
+  Change:  Format all currency values with the Peso sign (e.g., ₱16k instead of
+           plain 16k).
+
+================================================================================
+4. NAVIGATION & PERMISSIONS (CONFIRMED / CLARIFIED)
+================================================================================
+
+- Role-Based Parish Access [22:25 - 22:56]
+  Confirmed working: Parish staff (e.g., St. Thomas Aquinas) only see records
+  belonging to their assigned parish.
+
+- Dashboard Calendar Link [16:49 - 21:13]
+  In the Dashboard's Sacrament Timetable card, the orange "Calendar" link opens
+  Sacrament Schedules rather than Parish Calendar. The developer clarified that
+  Sacrament Schedules includes a calendar view toggle, which Ma'am accepted.
+
+================================================================================
+5. NEW FILTERS, COMPARISONS & SORTING TO ADD
+================================================================================
+
+A. Shared Top-Bar Filters (Apply to Both Analytics Tabs) [21:22 - 26:50]
+------------------------------------------------------------------------
+- Scope:
+  * Vicariate dropdown ("All" or specific vicariate)
+  * Parish dropdown ("All" or single parish, respecting staff permissions)
+- Date & Time:
+  * Separate Year (only years with data), Month (Jan-Dec), and Date/Day pickers
+  * Custom Date Range (From - To) for quarterly or fiscal-year reporting
+  * Quick Ranges: This Month, Last Month, This Quarter, Year-to-Date,
+    Last 12 Months
+- Period Comparison:
+  * Compare against Previous Period or Same Period Last Year
+  * Display up/down arrows and percentage (%) change on KPI cards
+
+B. Finance & Account Codes Tab Filters & Sorting [24:47 - 27:32, 30:41 - 31:37]
+--------------------------------------------------------------------------------
+- Filters:
+  * Transaction Type: All, Cash In (Official Receipts), Cash Out
+  * Account Category: Income, Expense, Asset, Liability
+    (Note: Asset and Liability are currently missing)
+  * Account Code
+  * Expense Category
+  * Payment Method
+  * Status: Posted, Pending, Voided, Cancelled
+  * Amount Range
+  * Encoded By (staff member -- needed for finance audits)
+  * Group By: Month, Quarter, Account Code, or Parish
+- Sorting (Ranked Lists & Tables):
+  * Amount (highest first, default)
+  * Account Code
+  * Name (A-Z)
+
+C. Sacraments & Forecasting Tab Filters, Sorting & Comparison [27:32 - 32:26]
+-----------------------------------------------------------------------------
+- Filters:
+  * Sacrament Type: Baptismal, Confirmation, Marriage, Funeral, Others
+  * Status: Upcoming, Completed, Pending, Cancelled
+  * Officiating Clergy / Priest (currently missing)
+- Sorting (Sacrament Chart):
+  * Toggle between Total (highest first) and Fixed order (Baptism -> Funeral)
+- All-Parishes Comparison View:
+  * When "All Parishes" is selected, clearly highlight which parish has:
+    - Highest Income
+    - Highest Expenses
+    - Biggest Deficit
+    - Most Sacraments
+
+================================================================================
+6. ACTION CHECKLIST
+================================================================================
+
+Phase 1 - Bug Fixes & Data Integrity
+[ ] Unify Dashboard and Analytics counting logic (Certificates & Appointments)
+[ ] Audit database for inconsistent records
+[ ] Group forecast data by settlement/transaction date instead of entry date
+[ ] Enforce 6-month minimum threshold for forecasts
+[ ] Fix Account 1309 ("Sacred Images - Net") classification (Asset vs. Expense)
+[ ] Block/warn on duplicate open certificate requests (limit 1 open request)
+[ ] Add Peso (₱) currency formatting across Finance views
+[ ] Seed realistic multi-month / prior-year dummy data
+
+Phase 2 - UI & Chart Redesign
+[ ] Move Dashboard Insights cards to the top
+[ ] Convert Sacraments chart to horizontal stacked bar (largest on top, aligned
+    legend order, updated colors, 1-line note for empty categories)
+[ ] Slim down oversized Finance charts, replace empty gray lines with notes,
+    and improve "Where funds come from / spent" visuals
+
+Phase 3 - Filters, Grouping & Sorting
+[ ] Add shared Analytics top-bar filters (Vicariate, Parish, Year/Month/Day,
+    Custom Range, Quick Ranges, Period Comparison with % and arrows)
+[ ] Add Finance tab filters (Transaction Type, Account Category incl. Asset &
+    Liability, Account Code, Expense Category, Payment Method, Status, Amount
+    Range, Encoded By, Group By)
+[ ] Add Sacraments tab filters (Sacrament Type, Status, Officiating Clergy)
+[ ] Add sorting controls for Finance tables and Sacraments chart
+[ ] Add All-Parishes comparison highlights (Income, Expenses, Deficit,
+    Sacraments)
+================================================================================

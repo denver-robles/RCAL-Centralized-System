@@ -8,6 +8,8 @@ use App\Models\Clergy;
 use App\Models\ClergyAssignment;
 use App\Models\Parish;
 use App\Services\AuditService;
+use App\Services\DataTableService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,29 +17,86 @@ use Inertia\Response;
 
 class ClergyController extends Controller
 {
+    public function __construct(
+        protected DataTableService $dataTable
+    ) {}
+
     /**
      * Display the Archdiocesan Clergy Directory.
      */
     public function index(Request $request): Response
     {
+        $likeOp = $this->dataTable->likeOperator();
+
         $search = trim((string) $request->query('search', ''));
-        $title = $request->query('title', 'all');
+        $title = (string) $request->query('title', 'all');
+        $parishId = (string) $request->query('parish_id', '');
+        $status = (string) $request->query('status', 'all');
 
         $query = Clergy::query()->with(['assignments.parish']);
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('middle_name', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp): void {
+                $q->where('first_name', $likeOp, "%{$search}%")
+                    ->orWhere('last_name', $likeOp, "%{$search}%")
+                    ->orWhere('middle_name', $likeOp, "%{$search}%");
             });
         }
 
-        if ($title !== 'all') {
+        if ($title !== 'all' && $title !== '') {
             $query->where('title', $title);
         }
 
-        $clergy = $query->orderBy('last_name')->paginate(20)->withQueryString();
+        if ($parishId !== '') {
+            $query->whereHas('assignments', function ($aq) use ($parishId): void {
+                $aq->where('parish_id', (int) $parishId)->where('is_current', true);
+            });
+        }
+
+        if ($status !== 'all' && $status !== '') {
+            $query->where('status', $status);
+        }
+
+        $tableState = $this->dataTable->resolveState($request, [
+            'sortable' => ['last_name', 'title', 'parish_name', 'ordination_date', 'status'],
+            'groupable' => ['title', 'parish', 'status'],
+            'defaultSort' => 'last_name',
+            'defaultDirection' => 'asc',
+            'defaultPerPage' => 20,
+        ]);
+
+        $parishSortSubquery = "(SELECT COALESCE(p.name, 'Archdiocesan Curia') FROM clergy_assignments ca JOIN parishes p ON p.id = ca.parish_id WHERE ca.clergy_id = clergy.id AND ca.is_current = true LIMIT 1)";
+        $groupSummaries = $this->dataTable->summarizeGroups($query, $tableState['group_by'], [
+            'title' => [
+                'select' => "COALESCE(clergy.title, 'father')",
+                'label' => fn (?string $k): string => ucfirst($k ?: 'Priest'),
+            ],
+            'parish' => [
+                'select' => $parishSortSubquery,
+            ],
+            'status' => [
+                'select' => "COALESCE(clergy.status, 'Active Ministry')",
+            ],
+        ]);
+
+        $this->dataTable->apply(
+            $query,
+            $tableState,
+            sortableMap: [
+                'last_name' => 'clergy.last_name',
+                'title' => 'clergy.title',
+                'parish_name' => fn (Builder $q, string $dir) => $q->orderByRaw("{$parishSortSubquery} {$dir}"),
+                'ordination_date' => 'clergy.ordination_date',
+                'status' => 'clergy.status',
+            ],
+            groupableMap: [
+                'title' => fn (Builder $q) => $q->orderBy('clergy.title', 'asc'),
+                'parish' => fn (Builder $q) => $q->orderByRaw("{$parishSortSubquery} ASC"),
+                'status' => fn (Builder $q) => $q->orderByRaw("COALESCE(clergy.status, 'Active Ministry') ASC"),
+            ]
+        );
+
+        $clergy = $query->paginate($tableState['per_page'])->withQueryString();
 
         $parishes = Parish::where('is_active', true)->orderBy('name')->get(['id', 'name', 'city_municipality']);
 
@@ -47,7 +106,11 @@ class ClergyController extends Controller
             'filters' => [
                 'search' => $search,
                 'title' => $title,
+                'parish_id' => $parishId,
+                'status' => $status,
             ],
+            'tableState' => $tableState,
+            'groupSummaries' => $groupSummaries,
         ]);
     }
 

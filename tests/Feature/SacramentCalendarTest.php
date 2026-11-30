@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\ClergyTitleEnum;
 use App\Enums\RoleEnum;
+use App\Enums\SacramentTypeEnum;
 use App\Enums\ScheduleStatusEnum;
 use App\Enums\ScheduleTypeEnum;
 use App\Models\Clergy;
 use App\Models\Parish;
+use App\Models\Person;
+use App\Models\SacramentalRecord;
 use App\Models\SacramentSchedule;
 use App\Models\User;
 use App\Models\Vicariate;
@@ -210,5 +213,59 @@ class SacramentCalendarTest extends TestCase
         $responseChancery->assertInertia(fn ($page) => $page
             ->has('schedules', 2)
         );
+    }
+
+    public function test_schedules_index_provides_calendar_data_and_suggests_next_canonical_slots(): void
+    {
+        $person = Person::create([
+            'first_name' => 'Elena',
+            'last_name' => 'Ramos',
+            'sex' => 'female',
+        ]);
+
+        // Seed 5 Baptism records on Book 1 Page 1 (Entries 1..5) so the next Baptism slot advances to Page 2 Entry 6
+        for ($i = 1; $i <= 5; $i++) {
+            SacramentalRecord::create([
+                'person_id' => $person->id,
+                'sacrament_type' => SacramentTypeEnum::BAPTISM,
+                'event_date' => '2026-10-01',
+                'book_number' => 1,
+                'page_number' => 1,
+                'entry_number' => $i,
+                'originating_parish_id' => $this->parish->id,
+                'status' => 'registered',
+            ]);
+        }
+
+        $schedule = SacramentSchedule::create([
+            'parish_id' => $this->parish->id,
+            'sacrament_type' => ScheduleTypeEnum::BAPTISM,
+            'title' => 'Baptism Request - Baby Lucas',
+            'starts_at' => Carbon::now()->startOfMonth()->addDays(2)->setHour(9),
+            'status' => ScheduleStatusEnum::SCHEDULED,
+        ]);
+
+        $response = $this->actingAs($this->parishStaff)->get('/schedules');
+        $response->assertOk();
+
+        $key = "{$this->parish->id}:baptism";
+        $response->assertInertia(fn ($page) => $page
+            ->component('Schedules/Index')
+            ->has('calendarData.schedules')
+            ->has('calendarData.metrics')
+            ->where("nextCanonicalSlots.{$key}.book_number", 1)
+            ->where("nextCanonicalSlots.{$key}.page_number", 2)
+            ->where("nextCanonicalSlots.{$key}.entry_number", 6)
+        );
+
+        // Attempting to transcribe a completed schedule onto an occupied slot (Book 1 Page 1 Entry 5) fails cleanly
+        $duplicateAttempt = $this->actingAs($this->parishStaff)->post("/schedules/{$schedule->id}/status", [
+            'status' => 'completed',
+            'book_number' => 1,
+            'page_number' => 1,
+            'entry_number' => 5,
+        ]);
+
+        $duplicateAttempt->assertSessionHasErrors('entry_number');
     }
 }

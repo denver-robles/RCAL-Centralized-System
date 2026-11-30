@@ -7,7 +7,6 @@ import {
     FileCheck,
     Calendar,
     Shield,
-    BarChart3,
     LogOut,
     User as UserIcon,
     Users,
@@ -23,7 +22,6 @@ import {
     X,
     LayoutDashboard,
     ChevronRight,
-    CalendarDays,
     Receipt,
 } from 'lucide-react';
 
@@ -31,7 +29,7 @@ interface PortalLayoutProps {
     children: React.ReactNode;
     title?: string;
     subtitle?: string;
-    activeTab?: 'dashboard' | 'records' | 'certificates' | 'certificate_templates' | 'schedules' | 'schedules_calendar' | 'schedules_settings' | 'ledger' | 'clergy' | 'users' | 'audit' | 'analytics' | 'portal' | 'portal_request' | 'portal_schedule';
+    activeTab?: 'dashboard' | 'records' | 'certificates' | 'certificate_templates' | 'certificate_services' | 'schedules' | 'schedules_calendar' | 'schedules_settings' | 'ledger' | 'clergy' | 'users' | 'audit' | 'analytics' | 'portal' | 'portal_request' | 'portal_schedule' | 'account_settings';
 }
 
 export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, subtitle, activeTab }) => {
@@ -68,10 +66,10 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
     // Navigation links helper
     const renderNavLinks = (onItemClick?: () => void) => {
         const linkClass = (isActive: boolean) =>
-            `flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-150 ${
+            `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                 isActive
-                    ? 'bg-amber-500/20 text-amber-300 font-bold border-l-4 border-amber-400 pl-3 shadow-2xs'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                    ? 'bg-amber-400/15 text-amber-300 font-bold border-l-4 border-amber-400 pl-3 shadow-2xs'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
             }`;
 
         if (isStaff) {
@@ -101,39 +99,25 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             </Link>
 
                             <Link
-                                href="/certificates"
-                                onClick={onItemClick}
-                                className={linkClass(activeTab === 'certificates')}
-                            >
-                                <FileCheck className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Certificate Requests</span>
-                            </Link>
-
-                            <Link
                                 href="/certificate-templates"
                                 onClick={onItemClick}
-                                className={linkClass(activeTab === 'certificate_templates')}
+                                className={linkClass(
+                                    activeTab === 'certificate_templates' ||
+                                    activeTab === 'certificates' ||
+                                    activeTab === 'certificate_services'
+                                )}
                             >
-                                <FileText className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Certificate Generation</span>
+                                <FileCheck className="w-4 h-4 shrink-0 text-amber-400" />
+                                <span>Certificate Services</span>
                             </Link>
 
                             <Link
                                 href="/schedules"
                                 onClick={onItemClick}
-                                className={linkClass(activeTab === 'schedules')}
+                                className={linkClass(activeTab === 'schedules' || activeTab === 'schedules_calendar')}
                             >
                                 <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
                                 <span>Sacrament Schedules</span>
-                            </Link>
-
-                            <Link
-                                href="/schedules/calendar"
-                                onClick={onItemClick}
-                                className={linkClass(activeTab === 'schedules_calendar')}
-                            >
-                                <CalendarDays className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Pasrish Calendar</span>
                             </Link>
 
                             <Link
@@ -153,18 +137,6 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                 <Receipt className="w-4 h-4 shrink-0 text-amber-400" />
                                 <span>Parish Ledger</span>
                             </Link>
-    
-                            {/* Show Parish Analytics only for Parish Staff */}
-                            {!user?.is_archdiocese_wide && (
-                                <Link
-                                    href="/analytics"
-                                    onClick={onItemClick}
-                                    className={linkClass(activeTab === 'analytics')}
-                                >
-                                    <BarChart3 className="w-4 h-4 shrink-0 text-amber-400" />
-                                    <span>Parish Analytics</span>
-                                </Link>
-                            )}
                         </nav>
                     </div>
 
@@ -200,17 +172,24 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                         <Shield className="w-4 h-4 shrink-0 text-amber-400" />
                                         <span>Audit Trail (RA 10173)</span>
                                     </Link>
-                                    {/* Curia Analytics only for Chancery / Admin */}
-                                    <Link
-                                        href="/analytics"
-                                        onClick={onItemClick}
-                                        className={linkClass(activeTab === 'analytics')}
-                                    >
-                                        <BarChart3 className="w-4 h-4 shrink-0 text-amber-400" />
-                                        <span>Curia Analytics</span>
-                                    </Link>
                                 </>
                             )}
+                        </nav>
+                    </div>
+
+                    <div>
+                        <div className="px-3.5 mb-2 text-xs uppercase font-bold tracking-wide text-slate-300">
+                            My Account
+                        </div>
+                        <nav className="space-y-1">
+                            <Link
+                                href="/account/settings"
+                                onClick={onItemClick}
+                                className={linkClass(activeTab === 'account_settings')}
+                            >
+                                <Settings className="w-4 h-4 shrink-0 text-amber-400" />
+                                <span>Account Settings</span>
+                            </Link>
                         </nav>
                     </div>
                 </div>
@@ -251,6 +230,15 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
                             <span>Book Sacrament Schedule</span>
                         </Link>
+
+                        <Link
+                            href="/account/settings"
+                            onClick={onItemClick}
+                            className={linkClass(activeTab === 'account_settings')}
+                        >
+                            <Settings className="w-4 h-4 shrink-0 text-amber-400" />
+                            <span>Account Settings</span>
+                        </Link>
                     </nav>
                 </div>
             </div>
@@ -258,15 +246,15 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
+        <div className="min-h-screen bg-[#fcfaf5] text-[#0b1727] font-sans flex flex-col selection:bg-amber-400 selection:text-slate-950">
             {/* Desktop Left Sidebar Navigation */}
-            <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:z-50 bg-[#0a0f1d] border-r border-slate-800 text-white">
+            <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:z-50 bg-[#0b1727] border-r border-slate-800/90 text-white">
                 {/* Brand & Archdiocesan Seal Header */}
-                <div className="p-5 border-b border-slate-800/80 flex items-center gap-3 shrink-0">
+                <div className="p-5 border-b border-white/10 flex items-center gap-3 shrink-0">
                     <img
                         src="/images/logo.png"
                         alt="Archdiocese Logo"
-                        className="w-10 h-10 object-contain rounded-full shadow-xs border border-amber-400/30"
+                        className="w-10 h-10 object-contain rounded-full shadow-xs border border-amber-400/50"
                     />
                     <div className="min-w-0">
                         <button
@@ -279,7 +267,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                 <span className="font-serif font-black text-sm tracking-wide text-white group-hover:text-amber-400 transition-colors uppercase block leading-tight">
                                     RCAL PIMS
                                 </span>
-                                <span className="text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 group-hover:bg-rose-950 group-hover:text-rose-300 border border-slate-700 group-hover:border-rose-600/50 transition-colors">
+                                <span className="text-[11px] uppercase font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 group-hover:bg-rose-950 group-hover:text-rose-300 border border-white/10 group-hover:border-rose-600/50 transition-colors">
                                     Exit
                                 </span>
                             </div>
@@ -291,7 +279,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 </div>
 
                 {/* Jurisdiction / Scope Pill */}
-                <div className="px-5 py-3 border-b border-slate-800/60 bg-slate-950/40 shrink-0">
+                <div className="px-5 py-3 border-b border-white/10 bg-[#070f1a]/60 shrink-0">
                     {isStaff ? (
                         <div className="flex items-center gap-2 text-xs text-amber-300">
                             <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -302,8 +290,8 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             </span>
                         </div>
                     ) : (
-                        <div className="flex items-center gap-2 text-xs text-sky-300">
-                            <UserIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <div className="flex items-center gap-2 text-xs text-amber-200">
+                            <UserIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                             <span className="truncate font-medium text-xs">
                                 Parishioner Self-Service
                             </span>
@@ -317,21 +305,25 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 </div>
 
                 {/* Sidebar Footer: Curia Date & User Card */}
-                <div className="p-4 border-t border-slate-800 bg-[#070b16] shrink-0 space-y-3">
+                <div className="p-4 border-t border-white/10 bg-[#070f1a] shrink-0 space-y-3">
                     {curia?.current_date && (
-                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs">
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-slate-300 text-xs">
                             <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                             <span className="truncate">{curia.current_date}</span>
                         </div>
                     )}
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">
+                        <Link
+                            href="/account/settings"
+                            className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
+                            title="Open Account Settings"
+                        >
+                            <div className="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0 group-hover:border-amber-400 group-hover:scale-105 transition-all">
                                 {user?.display_name ? user.display_name.charAt(0).toUpperCase() : 'U'}
                             </div>
                             <div className="min-w-0 flex-1">
-                                <span className="block text-xs font-bold text-slate-100 truncate">
+                                <span className="block text-xs font-bold text-slate-100 truncate group-hover:text-amber-300 transition-colors">
                                     {user?.display_name || user?.username}
                                 </span>
                                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -340,43 +332,50 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                     </span>
                                     {user?.is_parishioner && (
                                         user?.identity_status === 'verified' ? (
-                                            <span className="text-xs text-emerald-400 bg-emerald-950/70 border border-emerald-500/30 px-1.5 py-0.5 rounded font-medium inline-flex items-center gap-0.5">
+                                            <span className="text-xs text-emerald-400 bg-emerald-950/70 border border-emerald-500/30 px-1.5 py-0.5 rounded-full font-medium inline-flex items-center gap-0.5">
                                                 ✓ ID Verified
                                             </span>
                                         ) : (
-                                            <Link
-                                                href="/identity/verify"
-                                                className="text-xs text-amber-300 hover:text-amber-200 bg-amber-950/80 border border-amber-500/40 px-1.5 py-0.5 rounded font-medium hover:underline inline-flex items-center gap-0.5"
-                                            >
+                                            <span className="text-xs text-amber-300 bg-amber-950/80 border border-amber-500/40 px-1.5 py-0.5 rounded-full font-medium inline-flex items-center gap-0.5">
                                                 Verify ID
-                                            </Link>
+                                            </span>
                                         )
                                     )}
                                 </div>
                             </div>
-                        </div>
+                        </Link>
 
-                        <form onSubmit={handleLogout}>
-                            <button
-                                type="submit"
-                                className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
-                                title="Sign Out"
-                                aria-label="Sign Out"
+                        <div className="flex items-center gap-0.5">
+                            <Link
+                                href="/account/settings"
+                                className="p-2 rounded-xl text-slate-400 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                                title="Account Settings"
+                                aria-label="Account Settings"
                             >
-                                <LogOut className="w-4 h-4" />
-                            </button>
-                        </form>
+                                <Settings className="w-4 h-4" />
+                            </Link>
+                            <form onSubmit={handleLogout}>
+                                <button
+                                    type="submit"
+                                    className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-white/10 transition-colors"
+                                    title="Sign Out"
+                                    aria-label="Sign Out"
+                                >
+                                    <LogOut className="w-4 h-4" />
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </aside>
 
             {/* Mobile Header Bar */}
-            <header className="lg:hidden h-16 bg-[#0a0f1d] border-b border-slate-800 px-4 flex items-center justify-between sticky top-0 z-40 text-white shrink-0">
+            <header className="lg:hidden h-16 bg-[#0b1727] border-b border-slate-800 px-4 flex items-center justify-between sticky top-0 z-40 text-white shrink-0">
                 <div className="flex items-center gap-3">
                     <button
                         type="button"
                         onClick={() => setMobileDrawerOpen(true)}
-                        className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+                        className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                         aria-label="Open Navigation Menu"
                     >
                         <Menu className="w-5 h-5" />
@@ -391,14 +390,14 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                         <img
                             src="/images/logo.png"
                             alt="Archdiocese Logo"
-                            className="w-8 h-8 object-contain rounded-full shadow-xs border border-amber-400/30"
+                            className="w-8 h-8 object-contain rounded-full shadow-xs border border-amber-400/50"
                         />
                         <div>
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1.5">
                                 <span className="font-serif font-black text-sm text-white group-hover:text-amber-400 tracking-wide uppercase block leading-tight">
                                     RCAL PIMS
                                 </span>
-                                <span className="text-xs uppercase font-bold px-1 rounded bg-slate-800 text-slate-300 group-hover:bg-rose-950 group-hover:text-rose-300 border border-slate-700 transition-colors">
+                                <span className="text-[11px] uppercase font-bold px-1.5 rounded-full bg-white/10 text-slate-200 group-hover:bg-rose-950 group-hover:text-rose-300 border border-white/10 transition-colors">
                                     Exit
                                 </span>
                             </div>
@@ -407,7 +406,15 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-amber-400 bg-amber-950/60 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
+                    <Link
+                        href="/account/settings"
+                        className="p-1.5 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                        title="Account Settings"
+                        aria-label="Account Settings"
+                    >
+                        <Settings className="w-4 h-4" />
+                    </Link>
+                    <span className="text-xs font-bold text-amber-400 bg-amber-400/15 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
                         {user?.role_label}
                     </span>
                     <form onSubmit={handleLogout}>
@@ -425,14 +432,14 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
             {/* Mobile Navigation Drawer */}
             {mobileDrawerOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex lg:hidden bg-slate-950/75 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex lg:hidden bg-[#0b1727]/75 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
                     onClick={() => setMobileDrawerOpen(false)}
                 >
                     <div
-                        className="w-72 bg-[#0a0f1d] h-full flex flex-col border-r border-slate-800 text-white p-4 shadow-2xl animate-in slide-in-from-left duration-200"
+                        className="w-72 bg-[#0b1727] h-full flex flex-col border-r border-slate-800 text-white p-4 shadow-2xl animate-in slide-in-from-left duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+                        <div className="flex items-center justify-between pb-4 border-b border-white/10">
                             <button
                                 type="button"
                                 onClick={handleExitToLanding}
@@ -442,14 +449,14 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                 <img
                                     src="/images/logo.png"
                                     alt="Archdiocese Logo"
-                                    className="w-9 h-9 object-contain rounded-full border border-amber-400/30"
+                                    className="w-9 h-9 object-contain rounded-full border border-amber-400/50"
                                 />
                                 <div>
                                     <div className="flex items-center gap-1.5">
                                         <span className="font-serif font-bold text-sm text-white group-hover:text-amber-400 block leading-tight">
                                             RCAL PIMS
                                         </span>
-                                        <span className="text-xs uppercase font-bold px-1 rounded bg-slate-800 text-slate-300 group-hover:bg-rose-950 group-hover:text-rose-300 border border-slate-700 transition-colors">
+                                        <span className="text-[11px] uppercase font-bold px-1.5 rounded-full bg-white/10 text-slate-200 group-hover:bg-rose-950 group-hover:text-rose-300 border border-white/10 transition-colors">
                                             Exit
                                         </span>
                                     </div>
@@ -459,7 +466,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             <button
                                 type="button"
                                 onClick={() => setMobileDrawerOpen(false)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -469,20 +476,34 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             {renderNavLinks(() => setMobileDrawerOpen(false))}
                         </div>
 
-                        <div className="pt-4 border-t border-slate-800">
+                        <div className="pt-4 border-t border-white/10">
                             <div className="flex items-center justify-between">
-                                <div className="text-xs">
-                                    <span className="block font-bold text-slate-100">{user?.display_name || user?.username}</span>
+                                <Link
+                                    href="/account/settings"
+                                    onClick={() => setMobileDrawerOpen(false)}
+                                    className="text-xs group"
+                                >
+                                    <span className="block font-bold text-slate-100 group-hover:text-amber-300">{user?.display_name || user?.username}</span>
                                     <span className="block text-xs text-amber-400">{user?.role_label}</span>
-                                </div>
-                                <form onSubmit={handleLogout}>
-                                    <button
-                                        type="submit"
-                                        className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+                                </Link>
+                                <div className="flex items-center gap-1">
+                                    <Link
+                                        href="/account/settings"
+                                        onClick={() => setMobileDrawerOpen(false)}
+                                        className="p-2 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                                        title="Account Settings"
                                     >
-                                        <LogOut className="w-4 h-4" />
-                                    </button>
-                                </form>
+                                        <Settings className="w-4 h-4" />
+                                    </Link>
+                                    <form onSubmit={handleLogout}>
+                                        <button
+                                            type="submit"
+                                            className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/10"
+                                        >
+                                            <LogOut className="w-4 h-4" />
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -491,30 +512,31 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
 
             {/* Main Application Area (Padded on desktop for sidebar) */}
             <div className="lg:pl-64 flex flex-col flex-1">
-                {/* Readable Elevated Header Section */}
+                {/* Editorial Warm Ivory / Elevated Header Section */}
                 {title && (
-                    <header className="bg-white border-b border-slate-200 px-6 sm:px-10 py-6 sm:py-7 shadow-2xs">
-                        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <header className="bg-white/90 backdrop-blur-sm border-b border-slate-200/80 px-6 sm:px-10 py-6 sm:py-7 shadow-2xs">
+                        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4 animate-auth-form">
                             <div>
-                                <div className="flex items-center gap-2 mb-2">
-                                    <span className="text-xs font-bold tracking-wide uppercase text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-300 shadow-2xs">
+                                <div className="flex items-center gap-2.5 mb-2">
+                                    <span className="text-xs font-bold tracking-wider uppercase text-amber-800 bg-amber-50 px-3 py-0.5 rounded-full border border-amber-300/80 shadow-2xs">
                                         {isStaff
                                             ? (user?.is_archdiocese_wide ? 'Archdiocesan Curia' : user?.home_parish_name || 'Parish Administration')
                                             : 'Parishioner Self-Service'}
                                     </span>
                                     {curia?.current_date && (
-                                        <span className="text-xs text-slate-600 hidden sm:inline-flex items-center gap-1">
-                                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                        <span className="text-xs text-slate-500 hidden sm:inline-flex items-center gap-1">
+                                            <Clock className="w-3.5 h-3.5 text-amber-600" />
                                             {curia.current_date}
                                         </span>
                                     )}
                                 </div>
 
-                                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-black text-slate-900 tracking-tight leading-snug">
+                                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-[#0b1727] tracking-tight leading-snug">
                                     {title}
                                 </h1>
+                                <div className="w-10 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-bar" />
                                 {subtitle && (
-                                    <p className="text-sm sm:text-base text-slate-600 mt-1.5 max-w-3xl leading-relaxed font-normal">
+                                    <p className="text-sm sm:text-base text-slate-600 mt-2.5 max-w-3xl leading-relaxed font-normal">
                                         {subtitle}
                                     </p>
                                 )}
@@ -525,20 +547,20 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
 
                 {/* Flash Messages */}
                 {flash?.success && (
-                    <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-3.5 text-emerald-800 text-sm flex items-center justify-center gap-2 shadow-2xs">
+                    <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-3.5 text-emerald-800 text-sm flex items-center justify-center gap-2 shadow-2xs animate-auth-step">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span className="font-semibold">{flash.success}</span>
                     </div>
                 )}
                 {flash?.error && (
-                    <div className="bg-rose-50 border-b border-rose-200 px-6 py-3.5 text-rose-800 text-sm flex items-center justify-center gap-2 shadow-2xs">
+                    <div className="bg-rose-50 border-b border-rose-200 px-6 py-3.5 text-rose-800 text-sm flex items-center justify-center gap-2 shadow-2xs animate-auth-step">
                         <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         <span className="font-semibold">{flash.error}</span>
                     </div>
                 )}
 
                 {/* Viewport Content */}
-                <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 lg:px-10 py-8">
+                <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 lg:px-10 py-8 animate-page-fade">
                     {children}
                 </main>
 

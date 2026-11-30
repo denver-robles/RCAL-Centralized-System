@@ -14,6 +14,90 @@ use Illuminate\Validation\ValidationException;
 
 class Canon535Service
 {
+    public const ENTRIES_PER_PAGE = 5;
+
+    /**
+     * Resolve the canonical SacramentTypeEnum corresponding to a schedule type string.
+     */
+    public function resolveCanonicalType(string $scheduleSacramentType): ?SacramentTypeEnum
+    {
+        if (in_array($scheduleSacramentType, ['matrimony', 'wedding', 'marriage'], true)) {
+            return SacramentTypeEnum::MARRIAGE;
+        }
+
+        return SacramentTypeEnum::tryFrom($scheduleSacramentType);
+    }
+
+    /**
+     * Compute the next unoccupied canonical register slot (Book, Page, Entry) for a parish and sacrament type.
+     *
+     * @return array{book_number: int, page_number: int, entry_number: int}
+     */
+    public function suggestNextSlot(int $parishId, ?SacramentTypeEnum $sacramentType): array
+    {
+        if (! $sacramentType) {
+            return [
+                'book_number' => 1,
+                'page_number' => 1,
+                'entry_number' => 1,
+            ];
+        }
+
+        $latest = SacramentalRecord::query()
+            ->where('originating_parish_id', $parishId)
+            ->where('sacrament_type', $sacramentType)
+            ->orderByDesc('book_number')
+            ->orderByDesc('page_number')
+            ->orderByDesc('entry_number')
+            ->first();
+
+        if (! $latest) {
+            return [
+                'book_number' => 1,
+                'page_number' => 1,
+                'entry_number' => 1,
+            ];
+        }
+
+        $book = max(1, (int) $latest->book_number);
+        $entry = max(1, (int) $latest->entry_number + 1);
+        $latestPage = max(1, (int) $latest->page_number);
+
+        $continuousPage = (int) ceil($entry / self::ENTRIES_PER_PAGE);
+        if ($latestPage <= $continuousPage) {
+            $page = $continuousPage;
+        } else {
+            $entriesOnLatestPage = SacramentalRecord::query()
+                ->where('originating_parish_id', $parishId)
+                ->where('sacrament_type', $sacramentType)
+                ->where('book_number', $book)
+                ->where('page_number', $latestPage)
+                ->count();
+
+            $page = $entriesOnLatestPage >= self::ENTRIES_PER_PAGE ? $latestPage + 1 : $latestPage;
+        }
+
+        while (SacramentalRecord::query()
+            ->where('originating_parish_id', $parishId)
+            ->where('sacrament_type', $sacramentType)
+            ->where('book_number', $book)
+            ->where('page_number', $page)
+            ->where('entry_number', $entry)
+            ->exists()
+        ) {
+            $entry++;
+            if ($page <= (int) ceil($entry / self::ENTRIES_PER_PAGE)) {
+                $page = (int) ceil($entry / self::ENTRIES_PER_PAGE);
+            }
+        }
+
+        return [
+            'book_number' => $book,
+            'page_number' => $page,
+            'entry_number' => $entry,
+        ];
+    }
+
     /**
      * Transcribe a new canonical register entry (Can. 535 §1).
      * Once inscribed, the entry is immutable.

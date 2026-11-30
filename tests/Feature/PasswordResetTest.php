@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleEnum;
+use App\Mail\NewPasswordGeneratedMail;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
@@ -23,12 +23,13 @@ class PasswordResetTest extends TestCase
 
     public function test_user_can_request_password_reset_token(): void
     {
-        Notification::fake();
+        Mail::fake();
 
         $user = User::create([
             'username' => 'testuser',
             'email' => 'testuser@example.com',
             'display_name' => 'Test User',
+            'phone' => '09171234567',
             'role' => RoleEnum::PARISHIONER,
             'password' => Hash::make('oldpassword'),
             'is_active' => true,
@@ -41,16 +42,52 @@ class PasswordResetTest extends TestCase
         $response->assertSessionHas('status');
         $response->assertSessionMissing('reset_url');
 
-        Notification::assertSentTo($user, ResetPassword::class);
+        Mail::assertSent(NewPasswordGeneratedMail::class, function ($mail) use ($user) {
+            return $mail->user->id === $user->id && ! empty($mail->newPassword);
+        });
+
+        $user->refresh();
+        $this->assertFalse(Hash::check('oldpassword', $user->password));
 
         $this->assertDatabaseHas('password_reset_tokens', [
             'email' => 'testuser@example.com',
         ]);
     }
 
+    public function test_user_can_request_password_reset_using_username_or_phone(): void
+    {
+        Mail::fake();
+
+        $user = User::create([
+            'username' => 'mariadelacruz',
+            'email' => 'maria@example.com',
+            'display_name' => 'Maria Dela Cruz',
+            'phone' => '+639189876543',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('oldpassword'),
+            'is_active' => true,
+        ]);
+
+        // Request via phone number
+        $responsePhone = $this->post('/forgot-password', [
+            'identifier' => '09189876543',
+        ]);
+        $responsePhone->assertSessionHas('status');
+
+        Mail::assertSent(NewPasswordGeneratedMail::class, function ($mail) use ($user) {
+            return $mail->user->id === $user->id;
+        });
+
+        // Request via username
+        $responseUser = $this->post('/forgot-password', [
+            'identifier' => 'mariadelacruz',
+        ]);
+        $responseUser->assertSessionHas('status');
+    }
+
     public function test_non_existent_account_returns_identical_generic_message_preventing_enumeration(): void
     {
-        Notification::fake();
+        Mail::fake();
 
         $response = $this->post('/forgot-password', [
             'email' => 'unknown_person@example.com',
@@ -58,7 +95,7 @@ class PasswordResetTest extends TestCase
 
         $response->assertSessionHas('status');
         $response->assertSessionMissing('reset_url');
-        Notification::assertNothingSent();
+        Mail::assertNothingSent();
     }
 
     public function test_reset_password_page_renders_with_token(): void

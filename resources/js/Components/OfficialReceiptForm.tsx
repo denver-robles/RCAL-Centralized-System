@@ -68,6 +68,9 @@ export interface LineItem {
 interface Props {
     accounts: ChartOfAccount[];
     initialReferenceNo?: string;
+    initialContactName?: string;
+    initialDescription?: string;
+    initialAmount?: string | number;
     submitUrl?: string;
     onCancel?: () => void;
     onSuccess?: () => void;
@@ -77,6 +80,9 @@ interface Props {
 export default function OfficialReceiptForm({
     accounts = [],
     initialReferenceNo = '',
+    initialContactName = '',
+    initialDescription = '',
+    initialAmount = '',
     submitUrl = '/ledger/transactions',
     onCancel,
     onSuccess,
@@ -114,8 +120,8 @@ export default function OfficialReceiptForm({
     const { data, setData, post, processing, errors, transform, clearErrors } = useForm({
         reference_no: initialReferenceNo,
         transaction_date: new Date().toISOString().split('T')[0],
-        contact_name: '',
-        description: '',
+        contact_name: initialContactName,
+        description: initialDescription,
         type: 'receipt' as const,
         status: 'posted' as const,
     });
@@ -133,8 +139,13 @@ export default function OfficialReceiptForm({
     }, [defaultCashAccountId]);
 
     // 3. Revenue Items Grid (In Payment Of - Credits)
+    const parsedInitialAmount =
+        initialAmount !== '' && initialAmount !== undefined && !Number.isNaN(Number(initialAmount)) && Number(initialAmount) > 0
+            ? Number(initialAmount)
+            : '';
+
     const [revenueLines, setRevenueLines] = useState<LineItem[]>([
-        { id: generateUniqueId(), account_id: defaultRevenueAccountId, amount: '', notes: '' },
+        { id: generateUniqueId(), account_id: defaultRevenueAccountId, amount: parsedInitialAmount, notes: initialDescription || '' },
     ]);
 
     // Optional Split Payment Grid (Debits) for advanced multi-tender
@@ -703,81 +714,89 @@ export default function OfficialReceiptForm({
 
             {/* ── CONFIRMATION MODAL (IMMUTABILITY SAFETY PROMPT) ── */}
             {showConfirmModal && (
-                <div className="fixed inset-0 z-60 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-                        <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                                <ShieldAlert className="w-6 h-6" />
-                            </div>
-                            <div className="flex-1">
-                                <h3 className="text-lg font-bold text-slate-900 font-serif">
-                                    Confirm Official Receipt Recording
-                                </h3>
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Please verify all details before submitting. In accordance with church ledger policies, entries are <strong className="text-slate-800">permanent and immutable</strong> once inscribed.
-                                </p>
+                <div className="fixed inset-0 z-60 bg-[#0b1727]/75 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-[#fcfaf5] rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-amber-500/20 animate-auth-step text-[#0b1727]">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0">
+                                    <ShieldAlert className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">
+                                        Immutable Ledger Entry
+                                    </span>
+                                    <h3 className="text-base sm:text-lg font-bold text-white font-serif leading-tight">
+                                        Confirm Official <span className="italic text-amber-400">Receipt</span>
+                                    </h3>
+                                </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setShowConfirmModal(false)}
-                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                                className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2 text-xs">
-                            <div className="flex justify-between py-1 border-b border-slate-200">
-                                <span className="text-slate-500">Reference No:</span>
-                                <span className="font-mono font-bold text-slate-900">{data.reference_no}</span>
-                            </div>
-                            <div className="flex justify-between py-1 border-b border-slate-200">
-                                <span className="text-slate-500">Date:</span>
-                                <span className="font-medium text-slate-900">{data.transaction_date}</span>
-                            </div>
-                            <div className="flex justify-between py-1 border-b border-slate-200">
-                                <span className="text-slate-500">Received From:</span>
-                                <span className="font-medium text-slate-900">{data.contact_name}</span>
-                            </div>
-                            <div className="flex justify-between py-1 border-b border-slate-200">
-                                <span className="text-slate-500">Receiving Account:</span>
-                                <span className="font-medium text-slate-900">
-                                    {selectedDestAccount ? `${selectedDestAccount.code} - ${selectedDestAccount.title}` : 'Cash on Hand'}
-                                </span>
-                            </div>
-                            {data.description && (
-                                <div className="flex justify-between py-1 border-b border-slate-200">
-                                    <span className="text-slate-500">Particulars:</span>
-                                    <span className="text-slate-700 max-w-xs truncate">{data.description}</span>
+                        <div className="p-6 sm:p-7 space-y-5">
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                Please verify all details before submitting. In accordance with church ledger policies, entries are <strong className="text-[#0b1727]">permanent and immutable</strong> once inscribed.
+                            </p>
+
+                            <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2 text-xs sm:text-sm">
+                                <div className="flex justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Reference No:</span>
+                                    <span className="font-mono font-bold text-[#0b1727]">{data.reference_no}</span>
                                 </div>
-                            )}
-                            <div className="flex justify-between py-1 pt-2 font-bold text-sm">
-                                <span className="text-slate-700">Total O.R. Amount:</span>
-                                <span className="font-mono text-emerald-700">{formatCurrency(totalRevenue)}</span>
+                                <div className="flex justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Date:</span>
+                                    <span className="font-medium text-[#0b1727]">{data.transaction_date}</span>
+                                </div>
+                                <div className="flex justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Received From:</span>
+                                    <span className="font-medium text-[#0b1727]">{data.contact_name}</span>
+                                </div>
+                                <div className="flex justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Receiving Account:</span>
+                                    <span className="font-medium text-[#0b1727]">
+                                        {selectedDestAccount ? `${selectedDestAccount.code} - ${selectedDestAccount.title}` : 'Cash on Hand'}
+                                    </span>
+                                </div>
+                                {data.description && (
+                                    <div className="flex justify-between py-1 border-b border-slate-100">
+                                        <span className="text-slate-500">Particulars:</span>
+                                        <span className="text-slate-700 max-w-xs truncate">{data.description}</span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between py-1 pt-2 font-bold text-sm sm:text-base">
+                                    <span className="text-[#0b1727]">Total O.R. Amount:</span>
+                                    <span className="font-mono text-emerald-700">{formatCurrency(totalRevenue)}</span>
+                                </div>
                             </div>
-                        </div>
 
-                        <p className="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200">
-                            <strong>Note:</strong> Are you sure the details entered are correct? This receipt will instantly appear in the parish cross-checking ledger and cannot be altered or deleted.
-                        </p>
+                            <p className="text-xs text-amber-900 bg-amber-50 p-3.5 rounded-2xl border border-amber-200">
+                                <strong>Note:</strong> Are you sure the details entered are correct? This receipt will instantly appear in the parish cross-checking ledger and cannot be altered or deleted.
+                            </p>
 
-                        <div className="flex items-center justify-end gap-3 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setShowConfirmModal(false)}
-                                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                            >
-                                Review &amp; Edit
-                            </button>
+                            <div className="flex items-center justify-end gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConfirmModal(false)}
+                                    className="px-5 py-2.5 rounded-full border border-slate-300 text-[#0b1727] bg-white hover:bg-amber-50/70 hover:border-amber-400 text-xs font-semibold cursor-pointer transition"
+                                >
+                                    Review &amp; Edit
+                                </button>
 
-                            <button
-                                type="button"
-                                onClick={executeSubmit}
-                                disabled={processing}
-                                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-                            >
-                                {processing ? 'Recording...' : 'Yes, Confirm & Inscribe'}
-                            </button>
+                                <button
+                                    type="button"
+                                    onClick={executeSubmit}
+                                    disabled={processing}
+                                    className="px-6 py-2.5 rounded-full bg-[#0b1727] hover:bg-[#14253d] text-white text-xs font-semibold border border-amber-500/20 shadow-md cursor-pointer transition"
+                                >
+                                    {processing ? 'Recording...' : 'Yes, Confirm & Inscribe'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

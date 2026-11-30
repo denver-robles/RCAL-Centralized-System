@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
-import { Head, useForm, router, Link } from '@inertiajs/react';
+import React, { useMemo, useState } from 'react';
+import { Head, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
+import DataTable, {
+    DataTableColumn,
+    DataTableFilterField,
+    DataTableGroupOption,
+    DataTableGroupSummary,
+    DataTablePagination,
+    DataTableState,
+} from '@/Components/DataTable';
 import { Clergy, PageProps, Parish } from '@/types';
-import { Users, Plus, Search, Church, Calendar, X, ShieldCheck, Award } from 'lucide-react';
+import { Users, Plus, Church, X } from 'lucide-react';
 
-interface PaginatedData<T> {
+interface PaginatedData<T> extends DataTablePagination {
     data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface Props extends PageProps {
@@ -18,10 +22,14 @@ interface Props extends PageProps {
     filters: {
         search: string;
         title: string;
+        parish_id?: string;
+        status?: string;
     };
+    tableState?: DataTableState;
+    groupSummaries?: DataTableGroupSummary[];
 }
 
-export default function Index({ auth, clergy, parishes, filters }: Props) {
+export default function Index({ clergy, parishes, filters, tableState, groupSummaries = [] }: Props) {
     const [addModalOpen, setAddModalOpen] = useState(false);
     const today = new Date().toISOString().split('T')[0];
 
@@ -38,22 +46,6 @@ export default function Index({ auth, clergy, parishes, filters }: Props) {
         assignment_role: 'parish_priest',
     });
 
-    const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            router.get('/clergy', {
-                ...filters,
-                search: (e.target as HTMLInputElement).value,
-            }, { preserveState: true, preserveScroll: true, replace: true });
-        }
-    };
-
-    const handleTitleFilter = (title: string) => {
-        router.get('/clergy', {
-            ...filters,
-            title,
-        }, { preserveState: true, preserveScroll: true, replace: true });
-    };
-
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         post('/clergy', {
@@ -64,6 +56,150 @@ export default function Index({ auth, clergy, parishes, filters }: Props) {
         });
     };
 
+    const filterFields: DataTableFilterField[] = useMemo(
+        () => [
+            {
+                key: 'title',
+                label: 'Ecclesiastical Title',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Ecclesiastical Titles',
+                options: [
+                    { value: 'archbishop', label: 'Archbishops (Most Rev.)' },
+                    { value: 'bishop', label: 'Bishops (Most Rev.)' },
+                    { value: 'monsignor', label: 'Monsignors (Msgr.)' },
+                    { value: 'father', label: 'Priests (Rev. Fr.)' },
+                    { value: 'deacon', label: 'Deacons (Rev. Mr.)' },
+                ],
+            },
+            {
+                key: 'parish_id',
+                label: 'Current Parish',
+                type: 'select',
+                placement: 'advanced',
+                allValue: '',
+                allLabel: 'All Assigned Parishes',
+                options: parishes.map((p) => ({
+                    value: String(p.id),
+                    label: `${p.name}${p.city_municipality ? ` (${p.city_municipality})` : ''}`,
+                })),
+            },
+            {
+                key: 'status',
+                label: 'Ministry Status',
+                type: 'select',
+                placement: 'advanced',
+                allValue: 'all',
+                allLabel: 'All Statuses',
+                options: [
+                    { value: 'Active Ministry', label: 'Active Ministry' },
+                    { value: 'Retired', label: 'Retired' },
+                    { value: 'Sabbatical / Leave', label: 'Sabbatical / Leave' },
+                ],
+            },
+        ],
+        [parishes]
+    );
+
+    const groupOptions: DataTableGroupOption<Clergy>[] = [
+        {
+            value: 'title',
+            label: 'Canonical Dignity',
+            getGroup: (c) => ({
+                key: c.title || 'father',
+                label: (c.title || 'Priest').toUpperCase(),
+            }),
+        },
+        {
+            value: 'parish',
+            label: 'Current Parish',
+            getGroup: (c) => {
+                const currentAssignment = c.assignments?.find((a: any) => a.is_current);
+                const name = currentAssignment?.parish?.name || 'Archdiocesan Curia';
+                return { key: name, label: name };
+            },
+        },
+        {
+            value: 'status',
+            label: 'Ministry Status',
+            getGroup: (c) => ({
+                key: c.status || 'Active Ministry',
+                label: c.status || 'Active Ministry',
+            }),
+        },
+    ];
+
+    const columns: DataTableColumn<Clergy>[] = [
+        {
+            key: 'last_name',
+            label: 'Title & Name',
+            sortable: true,
+            render: (c) => (
+                <div>
+                    <div className="font-serif font-bold text-slate-900 text-sm">
+                        {c.title
+                            ? c.title === 'archbishop' || c.title === 'bishop'
+                                ? 'Most Rev.'
+                                : c.title === 'monsignor'
+                                ? 'Msgr.'
+                                : c.title === 'deacon'
+                                ? 'Rev. Mr.'
+                                : 'Rev. Fr.'
+                            : 'Rev. Fr.'}{' '}
+                        {c.first_name} {c.middle_name ? `${c.middle_name} ` : ''}
+                        {c.last_name} {c.suffix || ''}
+                    </div>
+                    <span className="font-mono text-xs text-slate-500">#CLG-{c.id}</span>
+                </div>
+            ),
+        },
+        {
+            key: 'title',
+            label: 'Canonical Dignity',
+            sortable: true,
+            render: (c) => (
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide bg-amber-50 text-amber-900 border border-amber-200">
+                    {c.title || 'Priest'}
+                </span>
+            ),
+        },
+        {
+            key: 'parish_name',
+            label: 'Current Parish Assignment',
+            sortable: true,
+            cellClassName: 'text-slate-800',
+            render: (c) => {
+                const currentAssignment = c.assignments?.find((a: any) => a.is_current);
+                return currentAssignment?.parish?.name ? (
+                    <div>
+                        <strong className="block text-slate-900 text-sm">{currentAssignment.parish.name}</strong>
+                        <span className="text-xs text-slate-600 capitalize">{currentAssignment.role?.replace(/_/g, ' ')}</span>
+                    </div>
+                ) : (
+                    <span className="text-slate-500 italic text-xs">Archdiocesan Curia / Unassigned</span>
+                );
+            },
+        },
+        {
+            key: 'ordination_date',
+            label: 'Ordination Date',
+            sortable: true,
+            cellClassName: 'text-slate-600 font-mono text-xs whitespace-nowrap',
+            render: (c) => (c.ordination_date ? c.ordination_date.slice(0, 10) : 'Not recorded'),
+        },
+        {
+            key: 'status',
+            label: 'Status',
+            sortable: true,
+            render: (c) => (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {c.status || 'Active Ministry'}
+                </span>
+            ),
+        },
+    ];
+
     return (
         <PortalLayout
             title="Archdiocesan Clergy Directory"
@@ -73,181 +209,73 @@ export default function Index({ auth, clergy, parishes, filters }: Props) {
             <Head title="Clergy Directory - RCAL PIMS" />
 
             <div className="space-y-6">
-                {/* Top Control Bar (Crisp White) */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="relative">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                            <input
-                                type="text"
-                                defaultValue={filters.search}
-                                onKeyDown={handleSearch}
-                                placeholder="Search clergy by name..."
-                                className="pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-sm w-64 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs"
-                            />
-                        </div>
-
-                        <select
-                            value={filters.title}
-                            onChange={(e) => handleTitleFilter(e.target.value)}
-                            className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs"
-                        >
-                            <option value="all">All Ecclesiastical Titles</option>
-                            <option value="archbishop">Archbishops (Most Rev.)</option>
-                            <option value="bishop">Bishops (Most Rev.)</option>
-                            <option value="monsignor">Monsignors (Msgr.)</option>
-                            <option value="father">Priests (Rev. Fr.)</option>
-                            <option value="deacon">Deacons (Rev. Mr.)</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                        <button
-                            type="button"
-                            onClick={() => setAddModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm shadow-xs transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
-                        >
-                            <Plus className="w-4 h-4" />
-                            Inscribe Clergy Member
-                        </button>
-                    </div>
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={() => setAddModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm shadow-xs transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Inscribe Clergy Member
+                    </button>
                 </div>
 
-                {/* Clergy Listing Table */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
-                    <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
-                        <div className="flex items-center gap-2 text-slate-800 text-sm font-bold uppercase tracking-wide">
+                <DataTable<Clergy>
+                    title={
+                        <>
                             <Church className="w-4 h-4 text-amber-600" />
-                            Presbyterate of the Archdiocese of Lipa
-                        </div>
-                        <span className="text-sm text-slate-600 font-mono font-medium">
-                            Total: {clergy.total} Ordained Ministers
-                        </span>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-slate-50/90 text-slate-700 uppercase tracking-wide text-xs font-semibold border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-4 sm:px-5">Title &amp; Name</th>
-                                    <th className="py-3 px-4 sm:px-5">Canonical Dignity</th>
-                                    <th className="py-3 px-4 sm:px-5">Current Parish Assignment</th>
-                                    <th className="py-3 px-4 sm:px-5">Ordination Date</th>
-                                    <th className="py-3 px-4 sm:px-5">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 text-slate-700">
-                                {clergy.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={5} className="text-center py-12 text-slate-600">
-                                            <Users className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                                            <p className="font-medium text-slate-700 text-sm">No clergy members found.</p>
-                                            <p className="text-xs text-slate-500 mt-1">Try adjusting your search query or dignity filter.</p>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    clergy.data.map((c) => {
-                                        const currentAssignment = c.assignments?.find((assignment) => assignment.is_current);
-                                        return (
-                                            <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
-                                                <td className="py-3.5 px-4 sm:px-5">
-                                                    <div className="font-serif font-bold text-slate-900 text-sm">
-                                                        {c.title ? (c.title === 'archbishop' || c.title === 'bishop' ? 'Most Rev.' : c.title === 'monsignor' ? 'Msgr.' : c.title === 'deacon' ? 'Rev. Mr.' : 'Rev. Fr.') : 'Rev. Fr.'}{' '}
-                                                        {c.first_name} {c.middle_name ? `${c.middle_name} ` : ''}{c.last_name} {c.suffix || ''}
-                                                    </div>
-                                                    <span className="font-mono text-xs text-slate-500">
-                                                        #CLG-{c.id}
-                                                    </span>
-                                                </td>
-                                                <td className="py-3.5 px-4 sm:px-5">
-                                                    <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide bg-amber-50 text-amber-900 border border-amber-200">
-                                                        {c.title || 'Priest'}
-                                                    </span>
-                                                </td>
-                                                <td className="py-3.5 px-4 sm:px-5 text-slate-800">
-                                                    {currentAssignment?.parish?.name ? (
-                                                        <div>
-                                                            <strong className="block text-slate-900 text-sm">{currentAssignment.parish.name}</strong>
-                                                            <span className="text-xs text-slate-600 capitalize">{currentAssignment.role?.replace(/_/g, ' ')}</span>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-slate-500 italic text-xs">Archdiocesan Curia / Unassigned</span>
-                                                    )}
-                                                </td>
-                                                <td className="py-3.5 px-4 sm:px-5 text-slate-600 font-mono text-xs">
-                                                    {c.ordination_date ? c.ordination_date.slice(0, 10) : 'Not recorded'}
-                                                </td>
-                                                <td className="py-3.5 px-4 sm:px-5">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                        {c.status || 'Active Ministry'}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                {/* Pagination Controls */}
-                {clergy.links && clergy.links.length > 3 && (
-                    <div className="flex items-center justify-between mt-6 bg-white border border-slate-200 rounded-xl px-5 py-3 shadow-2xs">
-                        <div className="text-xs text-slate-600 font-medium">
-                            Showing page <span className="font-bold text-slate-900">{clergy.current_page}</span> of{' '}
-                            <span className="font-bold text-slate-900">{clergy.last_page}</span> ({clergy.total} clergy members)
-                        </div>
-                        <div className="flex items-center gap-1">
-                            {clergy.links.map((link, idx) => (
-                                <Link
-                                    key={idx}
-                                    href={link.url || '#'}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                        link.active
-                                            ? 'bg-amber-500 text-slate-950 font-bold shadow-2xs'
-                                            : link.url
-                                            ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                            : 'text-slate-300 cursor-not-allowed'
-                                    }`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                )}
+                            <span>Presbyterate of the Archdiocese of Lipa</span>
+                        </>
+                    }
+                    data={clergy.data}
+                    rowKey={(c) => c.id}
+                    columns={columns}
+                    mode="server"
+                    endpoint="/clergy"
+                    filters={filters}
+                    tableState={tableState}
+                    searchPlaceholder="Search clergy by first, middle, or last name..."
+                    filterFields={filterFields}
+                    groupOptions={groupOptions}
+                    groupSummaries={groupSummaries}
+                    pagination={clergy}
+                    itemLabel="ordained ministers"
+                    emptyIcon={<Users className="w-10 h-10 text-slate-300" />}
+                    emptyTitle="No clergy members found."
+                    emptyDescription="Try adjusting your search query, ecclesiastical title, or parish assignment filter."
+                />
             </div>
 
             {/* Modal: Inscribe New Clergy */}
             {addModalOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setAddModalOpen(false)}
                 >
                     <div
-                        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-4 animate-in zoom-in-95 duration-200"
+                        className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div className="bg-[#0b1727] px-6 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div>
-                                <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                                    <Church className="w-5 h-5 text-amber-600" />
+                                <h3 className="font-serif font-bold text-lg text-white flex items-center gap-2">
+                                    <Church className="w-5 h-5 text-amber-400" />
                                     Inscribe New Clergy Member
                                 </h3>
-                                <p className="text-sm text-slate-600 mt-0.5">
-                                    Register ordained presbyter / deacon into the official Archdiocesan directory
+                                <p className="text-xs text-slate-300 mt-0.5">
+                                    Register ordained presbyter / deacon into the Archdiocesan directory
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setAddModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+                        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-sm">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block font-semibold text-slate-700 mb-1">
@@ -393,18 +421,10 @@ export default function Index({ auth, clergy, parishes, filters }: Props) {
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-                                <button
-                                    type="button"
-                                    onClick={() => setAddModalOpen(false)}
-                                    className="px-4 py-2 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 transition font-medium"
-                                >
+                                <button type="button" onClick={() => setAddModalOpen(false)} className="btn-cancel">
                                     Cancel
                                 </button>
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl transition shadow-xs disabled:opacity-60"
-                                >
+                                <button type="submit" disabled={processing} className="btn-primary disabled:opacity-60">
                                     {processing ? 'Inscribing...' : 'Inscribe Clergy Member'}
                                 </button>
                             </div>

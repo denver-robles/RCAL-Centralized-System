@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentRequestStatusEnum;
 use App\Models\CertificateRequest;
 use App\Models\Clergy;
 use App\Models\DocumentRequest;
@@ -98,6 +99,7 @@ class PublicController extends Controller
             'parish_name' => $documentRequest->targetedParish?->name ?? 'Archdiocesan Curia Chancery',
             'submitted_at' => $documentRequest->created_at->toIso8601String(),
             'issued_at' => $documentRequest->issued_at?->toIso8601String(),
+            'rejection_reason' => $documentRequest->status === DocumentRequestStatusEnum::REJECTED ? $documentRequest->rejection_reason : null,
         ]);
     }
 

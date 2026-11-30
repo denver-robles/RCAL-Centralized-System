@@ -148,52 +148,52 @@ export default function FaceEnrollmentModal({ isOpen, onClose }: FaceEnrollmentM
     // Sealed guard: Registered parishioners cannot modify biometrics post-registration
     if (user?.role === 'parishioner' && user?.has_face_reference) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs">
                 <div
-                    className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col"
+                    className="relative w-full max-w-lg rounded-3xl bg-[#fcfaf5] shadow-2xl border border-amber-500/20 overflow-hidden flex flex-col animate-auth-step"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <div className="px-6 py-5 bg-gradient-to-r from-emerald-500/10 via-emerald-400/5 to-transparent border-b border-slate-100 flex items-center justify-between">
+                    <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-700 flex items-center justify-center shrink-0">
-                                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                            <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
+                                <ShieldCheck className="w-5 h-5 text-emerald-400" />
                             </div>
                             <div>
-                                <h3 className="font-serif font-bold text-base text-slate-900 leading-tight">
-                                    Biometric Identity Sealed
+                                <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-400">
+                                    RA 10173 Protection
+                                </span>
+                                <h3 className="font-serif text-base text-white leading-tight">
+                                    Biometric Identity <span className="italic text-amber-400">Sealed</span>
                                 </h3>
-                                <p className="text-xs text-slate-500">
-                                    Archdiocesan Canonical Record Protection
-                                </p>
                             </div>
                         </div>
                         <button
                             type="button"
                             onClick={onClose}
-                            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                            className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                         >
                             <X className="w-5 h-5" />
                         </button>
                     </div>
-                    <div className="p-6 space-y-4 text-center">
+                    <div className="p-6 sm:p-7 space-y-4 text-center">
                         <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-300 flex items-center justify-center mx-auto text-emerald-600">
                             <CheckCircle2 className="w-8 h-8" />
                         </div>
                         <div className="space-y-2">
-                            <h4 className="font-bold text-slate-900 text-sm">
+                            <h4 className="font-serif font-bold text-[#0b1727] text-lg">
                                 Your Face ID is Permanently Verified &amp; Sealed
                             </h4>
-                            <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
                                 Under Archdiocesan canonical guidelines and Republic Act No. 10173 (Data Privacy Act of 2012), your biometric face reference enrolled during registration is canonical and immutable.
                             </p>
-                            <p className="text-[11px] text-slate-500 max-w-sm mx-auto bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <p className="text-xs text-slate-600 max-w-sm mx-auto bg-white p-3.5 rounded-2xl border border-slate-200">
                                 To prevent identity spoofing and account-takeover attacks, registered biometrics cannot be modified online. If your physical appearance has changed substantially, please visit your parish chancery in person.
                             </p>
                         </div>
                         <button
                             type="button"
                             onClick={onClose}
-                            className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition"
+                            className="w-full py-3 bg-[#0b1727] hover:bg-[#14253d] text-white rounded-full text-sm font-semibold border border-amber-500/20 shadow-md transition"
                         >
                             Close
                         </button>
@@ -204,30 +204,30 @@ export default function FaceEnrollmentModal({ isOpen, onClose }: FaceEnrollmentM
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs">
             <div
-                className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]"
+                className="relative w-full max-w-lg rounded-3xl bg-[#fcfaf5] shadow-2xl border border-amber-500/20 overflow-hidden flex flex-col max-h-[90vh] animate-auth-step"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="px-6 py-5 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent border-b border-slate-100 flex items-center justify-between">
+                <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-700 flex items-center justify-center shrink-0">
-                            <ScanFace className="w-5 h-5 text-amber-600" />
+                        <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0">
+                            <ScanFace className="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 className="font-serif font-bold text-base text-slate-900 leading-tight">
-                                Face++ Reference Photo Enrollment
+                            <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-400">
+                                Biometric Enrollment
+                            </span>
+                            <h3 className="font-serif text-base text-white leading-tight">
+                                Face++ <span className="italic text-amber-400">Reference Photo</span>
                             </h3>
-                            <p className="text-xs text-slate-500">
-                                Enroll your reference face for biometric sign-in
-                            </p>
                         </div>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                        className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -369,12 +369,12 @@ export default function FaceEnrollmentModal({ isOpen, onClose }: FaceEnrollmentM
                 </div>
 
                 {/* Footer Controls */}
-                <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <div className="px-6 py-4 bg-white border-t border-slate-200/80 flex items-center justify-end gap-3 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={submitting}
-                        className="px-4 py-2 rounded-xl text-slate-700 hover:bg-slate-200/60 text-xs font-semibold transition"
+                        className="px-5 py-2.5 rounded-full text-[#0b1727] border border-slate-300 bg-white hover:bg-amber-50/70 hover:border-amber-400 text-xs font-semibold transition"
                     >
                         Cancel
                     </button>
@@ -382,16 +382,16 @@ export default function FaceEnrollmentModal({ isOpen, onClose }: FaceEnrollmentM
                         type="button"
                         onClick={handleSubmit}
                         disabled={!previewImage || submitting}
-                        className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs shadow-md transition flex items-center gap-2"
+                        className="px-6 py-2.5 rounded-full bg-[#0b1727] hover:bg-[#14253d] disabled:opacity-50 text-white font-semibold text-xs border border-amber-500/20 shadow-md transition flex items-center gap-2"
                     >
                         {submitting ? (
                             <>
-                                <Loader2 className="w-4 h-4 animate-spin text-slate-950" />
+                                <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
                                 <span>Saving Reference...</span>
                             </>
                         ) : (
                             <>
-                                <ScanFace className="w-4 h-4" />
+                                <ScanFace className="w-4 h-4 text-amber-400" />
                                 <span>Save Face Reference Photo</span>
                             </>
                         )}

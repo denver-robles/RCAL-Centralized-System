@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
+import DataTable from '@/Components/DataTable';
 import VerifyIdButton from '@/Components/VerifyIdButton';
 import FaceEnrollmentModal from '@/Components/FaceEnrollmentModal';
 import { DocumentRequest, PageProps, SacramentSchedule } from '@/types';
@@ -176,8 +177,9 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
 
             <div className="space-y-6">
                 {/* Action Welcome Banner */}
-                <div className="bg-gradient-to-r from-[#0a0f1d] via-slate-900 to-[#0d162a] border border-slate-800 rounded-2xl p-6 sm:p-7 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6 text-white relative overflow-hidden">
-                    <div className="relative z-10 space-y-2">
+                <div className="bg-[#0b1727] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6 text-white relative overflow-hidden">
+                    <div className="hidden lg:block absolute -top-20 -right-20 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="relative z-10 space-y-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold">
                                 <Church className="w-3.5 h-3.5" />
@@ -232,14 +234,14 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                     <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
                         <Link
                             href="/portal/requests/create"
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all duration-150"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-full text-xs sm:text-sm shadow-md transition-all duration-150 hover:-translate-y-0.5"
                         >
                             <Plus className="w-4 h-4" />
                             <span>File Document Claim</span>
                         </Link>
                         <Link
                             href="/portal/schedule-requests/create"
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-800/90 hover:bg-slate-700 text-white border border-slate-700 font-semibold rounded-xl text-xs sm:text-sm shadow-md transition-all duration-150"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold rounded-full text-xs sm:text-sm shadow-md transition-all duration-150"
                         >
                             <Calendar className="w-4 h-4 text-amber-400" />
                             <span>Book Ceremony</span>
@@ -248,7 +250,7 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                             <button
                                 type="button"
                                 onClick={() => setFaceModalOpen(true)}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-800/90 hover:bg-slate-700 text-white border border-slate-700 font-semibold rounded-xl text-xs sm:text-sm shadow-md transition-all duration-150 cursor-pointer"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold rounded-full text-xs sm:text-sm shadow-md transition-all duration-150 cursor-pointer"
                                 title="Enroll your Face++ reference photo for fast sign-in"
                             >
                                 <ScanFace className="w-4 h-4 text-amber-400" />
@@ -425,190 +427,235 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                 )}
 
                 {/* Section 1: Active Document Claims & Certificate Requests */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
-                    <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+                <DataTable<DocumentRequest>
+                    title={
                         <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
                                 <FileText className="w-4 h-4" />
                             </div>
-                            <div>
-                                <h3 className="font-serif text-base font-bold text-slate-900">
-                                    Document Claims &amp; Certificate Requests
-                                </h3>
-                                <p className="text-xs text-slate-500">
-                                    Official submissions requiring ledger verification &amp; seal affixing
-                                </p>
-                            </div>
+                            <span>Document Claims &amp; Certificate Requests</span>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs text-slate-600 font-medium bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-                                {documentRequests.length} Total Claims
-                            </span>
-                            <Link
-                                href="/portal/requests/create"
-                                className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs shadow-2xs transition-colors"
-                            >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>New Claim</span>
-                            </Link>
-                        </div>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50/90 text-slate-600 uppercase tracking-wider text-[11px] font-semibold border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-4">Tracking Code</th>
-                                    <th className="py-3 px-4">Sacrament</th>
-                                    <th className="py-3 px-4">Name on Inscription</th>
-                                    <th className="py-3 px-4">Parish Jurisdiction</th>
-                                    <th className="py-3 px-4">Date Filed</th>
-                                    <th className="py-3 px-4 min-w-[220px]">Workflow Progress</th>
-                                    <th className="py-3 px-4 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 text-slate-700">
-                                {documentRequests.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="text-center py-12 text-slate-500 space-y-2">
-                                            <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-                                            <p className="font-medium text-slate-600">
-                                                You have not filed any document claims yet.
-                                            </p>
-                                            <Link
-                                                href="/portal/requests/create"
-                                                className="inline-flex items-center gap-1.5 text-amber-700 font-semibold hover:underline text-xs"
+                    }
+                    subtitle="Official submissions requiring ledger verification & seal affixing"
+                    headerRight={
+                        <Link
+                            href="/portal/requests/create"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs shadow-2xs transition-colors"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>New Claim</span>
+                        </Link>
+                    }
+                    compact
+                    mode="client"
+                    data={documentRequests}
+                    rowKey={(doc) => doc.id}
+                    itemLabel="claims"
+                    searchPlaceholder="Search tracking code, sacrament, or name..."
+                    filterFields={[
+                        {
+                            key: 'sacrament_type',
+                            label: 'Sacrament',
+                            type: 'select',
+                            placement: 'inline',
+                            allValue: '',
+                            allLabel: 'All Sacraments',
+                            options: [
+                                { value: 'baptism', label: 'Baptism' },
+                                { value: 'confirmation', label: 'Confirmation' },
+                                { value: 'marriage', label: 'Marriage' },
+                                { value: 'death', label: 'Death' },
+                            ],
+                        },
+                        {
+                            key: 'status',
+                            label: 'Status',
+                            type: 'select',
+                            placement: 'inline',
+                            allValue: '',
+                            allLabel: 'All Statuses',
+                            options: [
+                                { value: 'submitted', label: 'Submitted' },
+                                { value: 'under_review', label: 'Being Verified' },
+                                { value: 'processing', label: 'Processing' },
+                                { value: 'ready', label: 'Ready for Pickup' },
+                                { value: 'completed', label: 'Completed' },
+                                { value: 'rejected', label: 'Rejected' },
+                            ],
+                        },
+                    ]}
+                    groupOptions={[
+                        {
+                            value: 'status',
+                            label: 'Status',
+                            getGroup: (doc) => ({ key: doc.status, label: doc.status.toUpperCase() }),
+                        },
+                        {
+                            value: 'sacrament_type',
+                            label: 'Sacrament',
+                            getGroup: (doc) => ({
+                                key: doc.sacrament_type || 'other',
+                                label: (doc.sacrament_type || 'other').toUpperCase(),
+                            }),
+                        },
+                    ]}
+                    emptyIcon={<FileText className="w-10 h-10 text-slate-300" />}
+                    emptyTitle="You have not filed any document claims yet."
+                    emptyAction={
+                        <Link
+                            href="/portal/requests/create"
+                            className="inline-flex items-center gap-1.5 text-amber-700 font-semibold hover:underline text-xs"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            File your first church record claim now
+                        </Link>
+                    }
+                    columns={[
+                        {
+                            key: 'tracking_code',
+                            label: 'Tracking Code',
+                            sortable: true,
+                            render: (doc) => (
+                                <div>
+                                    <div className="font-mono font-bold text-slate-900 tracking-tight text-xs">{doc.tracking_code}</div>
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                        {doc.internal_note?.toLowerCase().includes('staff') ||
+                                        doc.internal_note?.toLowerCase().includes('parish') ? (
+                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-blue-50 text-blue-700 border border-blue-200 font-medium">
+                                                Desk Filing
+                                            </span>
+                                        ) : (
+                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-600 border border-slate-200 font-medium">
+                                                Online Claim
+                                            </span>
+                                        )}
+                                        {doc.certificate_request_id && (
+                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-amber-50 text-amber-800 border border-amber-300 font-mono font-bold">
+                                                Order #{doc.certificate_request_id}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ),
+                        },
+                        {
+                            key: 'sacrament_type',
+                            label: 'Sacrament',
+                            sortable: true,
+                            cellClassName: 'capitalize font-semibold text-slate-900 text-xs',
+                            render: (doc) => (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                                    {doc.sacrament_type}
+                                </span>
+                            ),
+                        },
+                        {
+                            key: 'name_on_record',
+                            label: 'Name on Inscription',
+                            sortable: true,
+                            cellClassName: 'font-bold text-slate-900 text-xs',
+                            render: (doc) => doc.name_on_record,
+                        },
+                        {
+                            key: 'parish',
+                            label: 'Parish Jurisdiction',
+                            sortable: true,
+                            sortAccessor: (doc) => doc.targeted_parish?.name || 'Archdiocesan Curia Chancery',
+                            cellClassName: 'text-slate-600 text-xs',
+                            render: (doc) => doc.targeted_parish?.name || 'Archdiocesan Curia Chancery',
+                        },
+                        {
+                            key: 'created_at',
+                            label: 'Date Filed',
+                            sortable: true,
+                            cellClassName: 'text-slate-500 font-mono text-[11px]',
+                            render: (doc) => doc.created_at.slice(0, 10),
+                        },
+                        {
+                            key: 'status',
+                            label: 'Workflow Progress',
+                            sortable: true,
+                            headerClassName: 'min-w-[220px]',
+                            render: (doc) => {
+                                const details = getStepDetails(doc.status);
+                                const isRejected = doc.status === 'rejected';
+                                return (
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                    isRejected
+                                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                        : doc.status === 'ready'
+                                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 animate-pulse'
+                                                        : doc.status === 'completed'
+                                                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                                }`}
                                             >
-                                                <Plus className="w-3.5 h-3.5" />
-                                                File your first church record claim now
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    documentRequests.map((doc) => {
-                                        const details = getStepDetails(doc.status);
-                                        const isRejected = doc.status === 'rejected';
+                                                {isRejected ? (
+                                                    <AlertCircle className="w-3 h-3 text-rose-600" />
+                                                ) : doc.status === 'completed' || doc.status === 'ready' ? (
+                                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                                ) : (
+                                                    <Clock className="w-3 h-3 text-amber-600" />
+                                                )}
+                                                {details.label}
+                                            </span>
 
-                                        return (
-                                            <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">
-                                                <td className="py-3.5 px-4">
-                                                    <div className="font-mono font-bold text-slate-900 tracking-tight">
-                                                        {doc.tracking_code}
-                                                    </div>
-                                                    <div className="flex flex-wrap gap-1 mt-1">
-                                                        {doc.internal_note?.toLowerCase().includes('staff') ||
-                                                        doc.internal_note?.toLowerCase().includes('parish') ? (
-                                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-blue-50 text-blue-700 border border-blue-200 font-medium">
-                                                                Desk Filing
-                                                            </span>
-                                                        ) : (
-                                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-600 border border-slate-200 font-medium">
-                                                                Online Claim
-                                                            </span>
-                                                        )}
-                                                        {doc.certificate_request_id && (
-                                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-amber-50 text-amber-800 border border-amber-300 font-mono font-bold">
-                                                                Order #{doc.certificate_request_id}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </td>
+                                            {!isRejected && (
+                                                <span className="font-mono text-[10px] text-slate-500 font-semibold">
+                                                    Step {details.step}/5 ({details.percent}%)
+                                                </span>
+                                            )}
+                                        </div>
 
-                                                <td className="py-3.5 px-4 capitalize font-semibold text-slate-900">
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                                                        {doc.sacrament_type}
-                                                    </span>
-                                                </td>
+                                        {!isRejected ? (
+                                            <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full transition-all duration-300 ${
+                                                        doc.status === 'completed'
+                                                            ? 'bg-emerald-600'
+                                                            : doc.status === 'ready'
+                                                            ? 'bg-emerald-500'
+                                                            : 'bg-amber-500'
+                                                    }`}
+                                                    style={{ width: `${details.percent}%` }}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[10px] space-y-0.5">
+                                                <span className="font-bold text-rose-700 block">Disapproved / Reason:</span>
+                                                <p className="line-clamp-2" title={doc.rejection_reason || 'Verification halted by parish chancery.'}>
+                                                    {doc.rejection_reason || 'Verification halted by parish chancery.'}
+                                                </p>
+                                            </div>
+                                        )}
 
-                                                <td className="py-3.5 px-4 font-bold text-slate-900">
-                                                    {doc.name_on_record}
-                                                </td>
-
-                                                <td className="py-3.5 px-4 text-slate-600">
-                                                    {doc.targeted_parish?.name || 'Archdiocesan Curia Chancery'}
-                                                </td>
-
-                                                <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
-                                                    {doc.created_at.slice(0, 10)}
-                                                </td>
-
-                                                {/* Progressional Workflow Column */}
-                                                <td className="py-3.5 px-4">
-                                                    <div className="space-y-1.5">
-                                                        <div className="flex items-center justify-between gap-2">
-                                                            <span
-                                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                                                    isRejected
-                                                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                                                        : doc.status === 'ready'
-                                                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 animate-pulse'
-                                                                        : doc.status === 'completed'
-                                                                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
-                                                                }`}
-                                                            >
-                                                                {isRejected ? (
-                                                                    <AlertCircle className="w-3 h-3 text-rose-600" />
-                                                                ) : doc.status === 'completed' || doc.status === 'ready' ? (
-                                                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                                                ) : (
-                                                                    <Clock className="w-3 h-3 text-amber-600" />
-                                                                )}
-                                                                {details.label}
-                                                            </span>
-
-                                                            {!isRejected && (
-                                                                <span className="font-mono text-[10px] text-slate-500 font-semibold">
-                                                                    Step {details.step}/5 ({details.percent}%)
-                                                                </span>
-                                                            )}
-                                                        </div>
-
-                                                        {/* Stepper Progress Bar */}
-                                                        {!isRejected ? (
-                                                            <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                                                                <div
-                                                                    className={`h-full rounded-full transition-all duration-300 ${
-                                                                        doc.status === 'completed'
-                                                                            ? 'bg-emerald-600'
-                                                                            : doc.status === 'ready'
-                                                                            ? 'bg-emerald-500'
-                                                                            : 'bg-amber-500'
-                                                                    }`}
-                                                                    style={{ width: `${details.percent}%` }}
-                                                                />
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-[10px] text-rose-600 block">
-                                                                Verification halted
-                                                            </span>
-                                                        )}
-
-                                                        <p className="text-[10px] text-slate-500 truncate">
-                                                            {details.desc}
-                                                        </p>
-                                                    </div>
-                                                </td>
-
-                                                <td className="py-3.5 px-4 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setSelectedDoc(doc)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
-                                                    >
-                                                        <span>Track</span>
-                                                        <ArrowRight className="w-3 h-3 text-amber-400" />
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                                        <p className="text-[10px] text-slate-500 truncate">{details.desc}</p>
+                                    </div>
+                                );
+                            },
+                        },
+                        {
+                            key: 'actions',
+                            label: 'Actions',
+                            align: 'right',
+                            hideable: false,
+                            render: (doc) => (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedDoc(doc)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
+                                >
+                                    <span>Track</span>
+                                    <ArrowRight className="w-3 h-3 text-amber-400" />
+                                </button>
+                            ),
+                        },
+                    ]}
+                />
 
                 {/* Active Parish Secretariat Notices Banner */}
                 {schedulesWithNotice.length > 0 && (
@@ -643,223 +690,296 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                 )}
 
                 {/* Section 2: Scheduled Liturgical Ceremonies */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
-                    <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+                <DataTable<SacramentSchedule>
+                    title={
                         <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-700 flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-700 flex items-center justify-center shrink-0">
                                 <Calendar className="w-4 h-4" />
                             </div>
-                            <div>
-                                <h3 className="font-serif text-base font-bold text-slate-900">
-                                    Liturgical Appointments &amp; Ceremonies
-                                </h3>
-                                <p className="text-xs text-slate-500">
-                                    Confirmed schedule dates with presiding ministers &amp; venue bookings
-                                </p>
-                            </div>
+                            <span>Liturgical Appointments &amp; Ceremonies</span>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs text-slate-600 font-medium bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-                                {schedules.length} Scheduled
-                            </span>
-                            <Link
-                                href="/portal/schedule-requests/create"
-                                className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs shadow-2xs transition-colors"
-                            >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Book Ceremony</span>
-                            </Link>
-                        </div>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50/90 text-slate-600 uppercase tracking-wider text-[11px] font-semibold border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-4">Appointment</th>
-                                    <th className="py-3 px-4">Sacrament</th>
-                                    <th className="py-3 px-4">Parish &amp; Venue</th>
-                                    <th className="py-3 px-4">Date &amp; Time</th>
-                                    <th className="py-3 px-4">Presiding Minister</th>
-                                    <th className="py-3 px-4">Status &amp; Notices</th>
-                                    <th className="py-3 px-4 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 text-slate-700">
-                                {schedules.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="text-center py-12 text-slate-500 space-y-2">
-                                            <Calendar className="w-10 h-10 text-slate-300 mx-auto" />
-                                            <p className="font-medium text-slate-600">
-                                                No liturgical appointments recorded for your account.
-                                            </p>
-                                            <Link
-                                                href="/portal/schedule-requests/create"
-                                                className="inline-flex items-center gap-1.5 text-sky-700 font-semibold hover:underline text-xs"
+                    }
+                    subtitle="Confirmed schedule dates with presiding ministers & venue bookings"
+                    headerRight={
+                        <Link
+                            href="/portal/schedule-requests/create"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs shadow-2xs transition-colors"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Book Ceremony</span>
+                        </Link>
+                    }
+                    compact
+                    mode="client"
+                    data={schedules}
+                    rowKey={(s) => s.id}
+                    itemLabel="appointments"
+                    searchPlaceholder="Search appointment title, parish, or clergy..."
+                    filterFields={[
+                        {
+                            key: 'sacrament_type',
+                            label: 'Sacrament',
+                            type: 'select',
+                            placement: 'inline',
+                            allValue: '',
+                            allLabel: 'All Sacraments',
+                            options: [
+                                { value: 'baptism', label: 'Baptism' },
+                                { value: 'confirmation', label: 'Confirmation' },
+                                { value: 'wedding', label: 'Wedding' },
+                                { value: 'funeral', label: 'Funeral' },
+                                { value: 'blessing', label: 'Blessing' },
+                            ],
+                        },
+                        {
+                            key: 'status',
+                            label: 'Status',
+                            type: 'select',
+                            placement: 'inline',
+                            allValue: '',
+                            allLabel: 'All Statuses',
+                            options: [
+                                { value: 'requested', label: 'Requested' },
+                                { value: 'processing', label: 'Processing' },
+                                { value: 'scheduled', label: 'Scheduled' },
+                                { value: 'confirmed', label: 'Confirmed' },
+                                { value: 'completed', label: 'Completed' },
+                                { value: 'cancelled', label: 'Cancelled' },
+                            ],
+                        },
+                    ]}
+                    groupOptions={[
+                        {
+                            value: 'status',
+                            label: 'Status',
+                            getGroup: (s) => ({ key: s.status, label: s.status.replace(/_/g, ' ').toUpperCase() }),
+                        },
+                        {
+                            value: 'sacrament_type',
+                            label: 'Sacrament',
+                            getGroup: (s) => ({
+                                key: s.sacrament_type || 'other',
+                                label: (s.sacrament_type || 'other').toUpperCase(),
+                            }),
+                        },
+                    ]}
+                    emptyIcon={<Calendar className="w-10 h-10 text-slate-300" />}
+                    emptyTitle="No liturgical appointments recorded for your account."
+                    emptyAction={
+                        <Link
+                            href="/portal/schedule-requests/create"
+                            className="inline-flex items-center gap-1.5 text-sky-700 font-semibold hover:underline text-xs"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            Book a sacrament ceremony appointment now
+                        </Link>
+                    }
+                    columns={[
+                        {
+                            key: 'title',
+                            label: 'Appointment',
+                            sortable: true,
+                            cellClassName: 'font-bold text-slate-900 text-xs',
+                            render: (schedule) => schedule.title,
+                        },
+                        {
+                            key: 'sacrament_type',
+                            label: 'Sacrament',
+                            sortable: true,
+                            cellClassName: 'font-semibold text-slate-900 text-xs',
+                            render: (schedule) => {
+                                const scheduleAmount =
+                                    schedule.amount ??
+                                    schedule.donation_amount ??
+                                    schedule.specific_data?.amount ??
+                                    schedule.specific_data?.donation_amount;
+                                const scheduleBaptismType = schedule.baptism_type || schedule.specific_data?.baptism_type;
+                                return (
+                                    <div>
+                                        <span className="inline-flex items-center gap-1.5 capitalize">
+                                            <span className="w-2 h-2 rounded-full bg-sky-500"></span>
+                                            {schedule.sacrament_type}
+                                        </span>
+                                        {schedule.sacrament_type === 'baptism' && scheduleBaptismType && (
+                                            <span
+                                                className={`block text-[10px] font-bold mt-1 px-1.5 py-0.5 rounded border w-fit ${
+                                                    scheduleBaptismType === 'solo'
+                                                        ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                }`}
                                             >
-                                                <Plus className="w-3.5 h-3.5" />
-                                                Book a sacrament ceremony appointment now
-                                            </Link>
-                                        </td>
-                                    </tr>
+                                                {scheduleBaptismType === 'solo' ? 'Solo Baptism' : 'Regular Baptism'}
+                                            </span>
+                                        )}
+                                        {scheduleAmount !== null && scheduleAmount !== undefined && scheduleAmount !== '' && (
+                                            <span className="block text-[11px] font-bold text-amber-900 mt-1">
+                                                ₱{Number(scheduleAmount).toLocaleString()}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            },
+                        },
+                        {
+                            key: 'parish',
+                            label: 'Parish & Venue',
+                            sortable: true,
+                            sortAccessor: (s) => s.parish?.name || '',
+                            cellClassName: 'text-slate-700 text-xs',
+                            render: (schedule) => (
+                                <div>
+                                    <div className="font-medium text-slate-900">{schedule.parish?.name}</div>
+                                    {schedule.venue && (
+                                        <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                            <MapPin className="w-3 h-3 text-slate-400" />
+                                            {schedule.venue.name}
+                                        </span>
+                                    )}
+                                </div>
+                            ),
+                        },
+                        {
+                            key: 'starts_at',
+                            label: 'Date & Time',
+                            sortable: true,
+                            cellClassName: 'text-slate-700 font-medium text-xs',
+                            render: (schedule) =>
+                                schedule.starts_at ? (
+                                    <>
+                                        <div className="font-semibold text-slate-900">{formatSacramentDate(schedule.starts_at)}</div>
+                                        <span className="text-[11px] text-slate-500">{formatSacramentTime(schedule.starts_at)}</span>
+                                    </>
                                 ) : (
-                                    schedules.map((schedule) => {
-                                        const starts = schedule.starts_at ? new Date(schedule.starts_at) : null;
-                                        const neededDocs = getNeededDocuments(schedule.document_checklist);
-                                        const scheduleAmount = schedule.amount ?? schedule.donation_amount ?? schedule.specific_data?.amount ?? schedule.specific_data?.donation_amount;
-                                        const scheduleBaptismType = schedule.baptism_type || schedule.specific_data?.baptism_type;
-                                        const hasNotice = neededDocs.length > 0 || Boolean(schedule.staff_notes && schedule.staff_notes.trim()) || Boolean(scheduleAmount);
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
+                                        <Calendar className="w-3 h-3 text-amber-600" />
+                                        Pending Assignment
+                                    </span>
+                                ),
+                        },
+                        {
+                            key: 'clergy',
+                            label: 'Presiding Minister',
+                            sortable: true,
+                            sortAccessor: (s) => s.presiding_clergy?.titled_name || 'Assigned Officiant',
+                            cellClassName: 'text-slate-700 text-xs',
+                            render: (schedule) => (
+                                <div className="flex items-center gap-1.5">
+                                    <UserIcon className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>{schedule.presiding_clergy?.titled_name || 'Assigned Officiant'}</span>
+                                </div>
+                            ),
+                        },
+                        {
+                            key: 'status',
+                            label: 'Status & Notices',
+                            sortable: true,
+                            render: (schedule) => {
+                                const neededDocs = getNeededDocuments(schedule.document_checklist);
+                                const scheduleAmount =
+                                    schedule.amount ??
+                                    schedule.donation_amount ??
+                                    schedule.specific_data?.amount ??
+                                    schedule.specific_data?.donation_amount;
+                                const hasNotice =
+                                    neededDocs.length > 0 ||
+                                    Boolean(schedule.staff_notes && schedule.staff_notes.trim()) ||
+                                    Boolean(scheduleAmount);
+                                return (
+                                    <div className="flex flex-col gap-1.5 items-start">
+                                        <StatusBadge status={schedule.status} />
 
-                                        return (
-                                            <tr key={schedule.id} className="hover:bg-slate-50/70 transition-colors">
-                                                <td className="py-3.5 px-4 font-bold text-slate-900">
-                                                    {schedule.title}
-                                                </td>
-
-                                                <td className="py-3.5 px-4 font-semibold text-slate-900">
-                                                    <span className="inline-flex items-center gap-1.5 capitalize">
-                                                        <span className="w-2 h-2 rounded-full bg-sky-500"></span>
-                                                        {schedule.sacrament_type}
-                                                    </span>
-                                                    {schedule.sacrament_type === 'baptism' && scheduleBaptismType && (
-                                                        <span className={`block text-[10px] font-bold mt-1 px-1.5 py-0.5 rounded border w-fit ${
-                                                            scheduleBaptismType === 'solo'
-                                                                ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                        }`}>
-                                                            {scheduleBaptismType === 'solo' ? 'Solo Baptism' : 'Regular Baptism'}
+                                        {hasNotice && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedNoticeSchedule(schedule)}
+                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-bold text-[11px] shadow-2xs transition-colors cursor-pointer text-left"
+                                            >
+                                                <Bell className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                                                <span>
+                                                    View Parish Notice
+                                                    {neededDocs.length > 0 && (
+                                                        <span className="ml-1 bg-amber-500 text-slate-950 font-bold px-1.5 py-0.5 rounded-full text-[10px]">
+                                                            {neededDocs.length} needed
                                                         </span>
                                                     )}
-                                                    {scheduleAmount !== null && scheduleAmount !== undefined && scheduleAmount !== '' && (
-                                                        <span className="block text-[11px] font-bold text-amber-900 mt-1">
-                                                            ₱{Number(scheduleAmount).toLocaleString()}
-                                                        </span>
-                                                    )}
-                                                </td>
+                                                </span>
+                                            </button>
+                                        )}
 
-                                                <td className="py-3.5 px-4 text-slate-700">
-                                                    <div className="font-medium text-slate-900">
-                                                        {schedule.parish?.name}
-                                                    </div>
-                                                    {schedule.venue && (
-                                                        <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                                            <MapPin className="w-3 h-3 text-slate-400" />
-                                                            {schedule.venue.name}
-                                                        </span>
-                                                    )}
-                                                </td>
-
-                                                <td className="py-3.5 px-4 text-slate-700 font-medium">
-                                                    {schedule.starts_at ? (
-                                                        <>
-                                                            <div className="font-semibold text-slate-900">
-                                                                {formatSacramentDate(schedule.starts_at)}
-                                                            </div>
-                                                            <span className="text-[11px] text-slate-500">
-                                                                {formatSacramentTime(schedule.starts_at)}
-                                                            </span>
-                                                        </>
-                                                    ) : (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
-                                                            <Calendar className="w-3 h-3 text-amber-600" />
-                                                            Pending Assignment
-                                                        </span>
-                                                    )}
-                                                </td>
-
-                                                <td className="py-3.5 px-4 text-slate-700">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                                                        <span>
-                                                            {schedule.presiding_clergy?.titled_name || 'Assigned Officiant'}
-                                                        </span>
-                                                    </div>
-                                                </td>
-
-                                                <td className="py-3.5 px-4">
-                                                    <div className="flex flex-col gap-1.5 items-start">
-                                                        <StatusBadge status={schedule.status} />
-
-                                                        {hasNotice && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setSelectedNoticeSchedule(schedule)}
-                                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-bold text-[11px] shadow-2xs transition-colors cursor-pointer text-left"
-                                                            >
-                                                                <Bell className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                                                                <span>
-                                                                    View Parish Notice
-                                                                    {neededDocs.length > 0 && (
-                                                                        <span className="ml-1 bg-amber-500 text-slate-950 font-bold px-1.5 py-0.5 rounded-full text-[10px]">
-                                                                            {neededDocs.length} needed
-                                                                        </span>
-                                                                    )}
-                                                                </span>
-                                                            </button>
-                                                        )}
-
-                                                        {schedule.status === 'cancelled' &&
-                                                            schedule.cancellation_reason && (
-                                                                <span className="text-[10px] text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                                                                    <strong>Reason:</strong>{' '}
-                                                                    {schedule.cancellation_reason}
-                                                                </span>
-                                                            )}
-                                                    </div>
-                                                </td>
-
-                                                <td className="py-3.5 px-4 text-right">
-                                                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                                                        {hasNotice && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setSelectedNoticeSchedule(schedule)}
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
-                                                            >
-                                                                <Bell className="w-3 h-3 text-amber-400" />
-                                                                <span>Notice</span>
-                                                            </button>
-                                                        )}
-                                                        {schedule.status === 'confirmed' &&
-                                                            schedule.payment_status !== 'paid' &&
-                                                            schedule.payment_status !== 'pending_cash' &&
-                                                            schedule.payment_status !== 'pending_verification' && (
-                                                                <Link
-                                                                    href={`/portal/schedule-requests/${schedule.id}/payment`}
-                                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-2xs transition-colors"
-                                                                >
-                                                                    <CreditCard className="w-3.5 h-3.5" />
-                                                                    Pay Now
-                                                                </Link>
-                                                            )}
-                                                        {schedule.payment_status === 'pending_verification' && (
-                                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] uppercase">
-                                                                <Clock className="w-3 h-3 text-blue-600" />
-                                                                Verifying Receipt
-                                                            </span>
-                                                        )}
-                                                        {schedule.payment_status === 'paid' && (
-                                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px] uppercase">
-                                                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                                                Paid
-                                                            </span>
-                                                        )}
-                                                        {schedule.payment_status === 'pending_cash' && (
-                                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[10px] uppercase">
-                                                                <Clock className="w-3 h-3 text-amber-600" />
-                                                                Cash at Office
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                                        {schedule.status === 'cancelled' && schedule.cancellation_reason && (
+                                            <span className="text-[10px] text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                                                <strong>Reason:</strong> {schedule.cancellation_reason}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            },
+                        },
+                        {
+                            key: 'actions',
+                            label: 'Actions',
+                            align: 'right',
+                            hideable: false,
+                            cellClassName: 'whitespace-nowrap',
+                            render: (schedule) => {
+                                const neededDocs = getNeededDocuments(schedule.document_checklist);
+                                const scheduleAmount =
+                                    schedule.amount ??
+                                    schedule.donation_amount ??
+                                    schedule.specific_data?.amount ??
+                                    schedule.specific_data?.donation_amount;
+                                const hasNotice =
+                                    neededDocs.length > 0 ||
+                                    Boolean(schedule.staff_notes && schedule.staff_notes.trim()) ||
+                                    Boolean(scheduleAmount);
+                                return (
+                                    <div className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
+                                        {hasNotice && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedNoticeSchedule(schedule)}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
+                                            >
+                                                <Bell className="w-3 h-3 text-amber-400" />
+                                                <span>Notice</span>
+                                            </button>
+                                        )}
+                                        {schedule.status === 'confirmed' &&
+                                            schedule.payment_status !== 'paid' &&
+                                            schedule.payment_status !== 'pending_cash' &&
+                                            schedule.payment_status !== 'pending_verification' && (
+                                                <Link
+                                                    href={`/portal/schedule-requests/${schedule.id}/payment`}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-2xs transition-colors"
+                                                >
+                                                    <CreditCard className="w-3.5 h-3.5" />
+                                                    Pay Now
+                                                </Link>
+                                            )}
+                                        {schedule.payment_status === 'pending_verification' && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] uppercase">
+                                                <Clock className="w-3 h-3 text-blue-600" />
+                                                Verifying Receipt
+                                            </span>
+                                        )}
+                                        {schedule.payment_status === 'paid' && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px] uppercase">
+                                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                                Paid
+                                            </span>
+                                        )}
+                                        {schedule.payment_status === 'pending_cash' && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[10px] uppercase">
+                                                <Clock className="w-3 h-3 text-amber-600" />
+                                                Cash at Office
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            },
+                        },
+                    ]}
+                />
 
                 {/* Canonical Secretariat & Collection Notice */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -892,39 +1012,41 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                 </div>
             </div>
 
-            {/* Modal: Full 5-Step Claim & Certificate Tracking */}
+            {/* Modal: Detailed Claim Tracker Dialog */}
             {selectedDoc && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setSelectedDoc(null)}
                     role="dialog"
                     aria-modal="true"
                 >
                     <div
-                        className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto"
+                        className="w-full max-w-2xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step max-h-[90vh] flex flex-col"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div>
-                                <div className="flex items-center gap-2">
-                                    <h3 className="font-serif font-bold text-lg text-slate-900">
+                                <div className="flex items-center gap-2.5">
+                                    <h3 className="font-serif font-bold text-lg text-white">
                                         Document Claim Tracking
                                     </h3>
                                     <StatusBadge status={selectedDoc.status} />
                                 </div>
-                                <span className="font-mono text-xs text-amber-800 font-bold mt-0.5 block">
+                                <span className="font-mono text-xs text-amber-400 font-semibold mt-1 block">
                                     Tracking Code: {selectedDoc.tracking_code}
                                 </span>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setSelectedDoc(null)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 sm:p-7 space-y-5 overflow-y-auto">
 
                         {/* 5-Step Lifecycle Visual Stepper */}
                         <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-4 sm:p-5">
@@ -1029,21 +1151,27 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                         )}
 
                         {/* Rejection / Note alert if applicable */}
-                        {selectedDoc.rejection_reason && (
-                            <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
-                                <strong className="block font-bold">Reason for Disapproval:</strong>
-                                <p>{selectedDoc.rejection_reason}</p>
+                        {(selectedDoc.rejection_reason || selectedDoc.status === 'rejected') && (
+                            <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1.5">
+                                <div className="flex items-center gap-2 text-rose-700 font-bold">
+                                    <AlertCircle className="w-4 h-4 shrink-0" />
+                                    <span>Reason for Disapproval:</span>
+                                </div>
+                                <p className="leading-relaxed bg-white/70 p-2.5 rounded-lg border border-rose-200/60 font-medium">
+                                    {selectedDoc.rejection_reason || 'This claim was disapproved during canonical verification by the parish chancery.'}
+                                </p>
                             </div>
                         )}
 
-                        <div className="flex justify-end pt-2 border-t border-slate-200">
+                        <div className="flex justify-end pt-3 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setSelectedDoc(null)}
-                                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer"
+                                className="px-6 py-2.5 bg-[#0b1727] hover:bg-[#14253d] text-white rounded-full text-xs font-semibold border border-amber-500/20 shadow-md transition cursor-pointer"
                             >
                                 Close Tracker
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -1052,39 +1180,41 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
             {/* Modal: Parish Office Notice & Document Requirements */}
             {selectedNoticeSchedule && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => setSelectedNoticeSchedule(null)}
                     role="dialog"
                     aria-modal="true"
                 >
                     <div
-                        className="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto"
+                        className="w-full max-w-xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step max-h-[90vh] flex flex-col"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div className="bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white shrink-0">
                             <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                    <span className="p-1.5 rounded-lg bg-amber-500/15 text-amber-700">
+                                <div className="flex items-center gap-2.5">
+                                    <span className="p-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-400">
                                         <Bell className="w-4 h-4" />
                                     </span>
-                                    <h3 className="font-serif font-bold text-base sm:text-lg text-slate-900">
+                                    <h3 className="font-serif font-bold text-base sm:text-lg text-white">
                                         Parish Office Notice
                                     </h3>
                                     <StatusBadge status={selectedNoticeSchedule.status} />
                                 </div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-slate-300">
                                     {selectedNoticeSchedule.parish?.name || 'Parish Secretariat'} &bull; {selectedNoticeSchedule.title}
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setSelectedNoticeSchedule(null)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
+
+                        <div className="p-6 sm:p-7 space-y-5 overflow-y-auto">
 
                         {/* Section 1: Physical Documents Still Needed */}
                         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">
@@ -1231,14 +1361,15 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                         </div>
 
                         {/* Modal Actions */}
-                        <div className="flex justify-end pt-2 border-t border-slate-200">
+                        <div className="flex justify-end pt-3 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setSelectedNoticeSchedule(null)}
-                                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer"
+                                className="px-6 py-2.5 bg-[#0b1727] hover:bg-[#14253d] text-white rounded-full text-xs font-semibold border border-amber-500/20 shadow-md transition cursor-pointer"
                             >
                                 I Understand / Close
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

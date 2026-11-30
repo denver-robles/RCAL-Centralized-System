@@ -410,6 +410,36 @@ class BaptismalWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_completing_baptism_without_a_saved_amount_uses_the_recommended_fee_for_the_register(): void
+    {
+        $startsAt = Carbon::create(2027, 1, 6, 10, 0);
+        $schedule = SacramentSchedule::create([
+            'parish_id' => $this->parish->id,
+            'requester_user_id' => $this->parishioner->id,
+            'sacrament_type' => 'baptism',
+            'title' => 'Baptism - Mateo Dela Cruz',
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->copy()->addHour(),
+            'status' => ScheduleStatusEnum::SCHEDULED,
+            'presiding_clergy_id' => $this->clergy->id,
+            'specific_data' => ['child_name' => 'Mateo Dela Cruz'],
+        ]);
+
+        $response = $this->actingAs($this->parishStaff)->post("/schedules/{$schedule->id}/status", [
+            'status' => 'completed',
+            'book_number' => 1,
+            'page_number' => 1,
+            'entry_number' => 1,
+        ]);
+
+        $response->assertSessionHasNoErrors();
+
+        $schedule->refresh();
+        $this->assertSame(1500.0, $schedule->amount);
+        $this->assertSame('solo', $schedule->baptism_type);
+        $this->assertSame('1500', $schedule->record->book_data['stipendium_pesos']);
+    }
+
     public function test_staff_can_save_available_days_in_settings(): void
     {
         $response = $this->actingAs($this->parishStaff)->post('/schedules/settings', [

@@ -41,7 +41,7 @@ export const FormActions: React.FC<FormActionsProps> = ({
                 {processing ? (
                     <>
                         <svg
-                            className="animate-spin -ml-1 mr-2 h-4 w-4 text-slate-950"
+                            className="animate-spin -ml-1 mr-2 h-4 w-4 text-amber-400"
                             xmlns="http://www.w3.org/2000/svg"
                             fill="none"
                             viewBox="0 0 24 24"

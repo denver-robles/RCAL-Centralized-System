@@ -69,13 +69,16 @@ export interface User {
     home_parish_id: number | null;
     home_parish_name?: string | null;
     home_parish?: Parish | null;
-    phone?: string | null;
     is_active?: boolean;
     identity_status?: 'unverified' | 'pending' | 'verified' | 'requires_input';
     id_verified_at?: string | null;
     extracted_id_type?: string | null;
     id_number_masked?: string | null;
     has_face_reference?: boolean;
+    phone?: string | null;
+    postal_address?: string | null;
+    created_at?: string | null;
+    last_login_at?: string | null;
 }
 
 export interface Vicariate {
@@ -206,6 +209,7 @@ export interface CertificateRequest {
     rejected_by_user_id?: number | null;
     rejected_at?: string | null;
     rejection_reason?: string | null;
+    linked_document_request?: DocumentRequest | null;
     created_at: string;
 }
 
@@ -433,6 +437,9 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
         success?: string | null;
         error?: string | null;
         warning?: string | null;
+        dev_password?: string | null;
+        registered_email?: string | null;
+        registered_name?: string | null;
     };
     curia: {
         name: string;

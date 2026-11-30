@@ -27,12 +27,20 @@ enum ScheduleStatusEnum: string
 
     public function isOpen(): bool
     {
-        return in_array($this, [
-            self::REQUESTED,
-            self::ON_HOLD,
-            self::PROCESSING,
-            self::SCHEDULED,
-            self::CONFIRMED,
-        ], true);
+        return in_array($this->value, self::openValues(), true);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function openValues(): array
+    {
+        return [
+            self::REQUESTED->value,
+            self::ON_HOLD->value,
+            self::PROCESSING->value,
+            self::SCHEDULED->value,
+            self::CONFIRMED->value,
+        ];
     }
 }

@@ -33,15 +33,23 @@ enum RequestStatusEnum: string
 
     public function isOpen(): bool
     {
-        return in_array($this, [
-            self::PENDING,
-            self::VERIFIED,
-            self::APPROVED,
-            self::AWAITING_PAYMENT,
-            self::PROCESSING,
-            self::READY,
-            self::OUT_FOR_DELIVERY,
-        ], true);
+        return in_array($this->value, self::openValues(), true);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function openValues(): array
+    {
+        return [
+            self::PENDING->value,
+            self::VERIFIED->value,
+            self::APPROVED->value,
+            self::AWAITING_PAYMENT->value,
+            self::PROCESSING->value,
+            self::READY->value,
+            self::OUT_FOR_DELIVERY->value,
+        ];
     }
 
     public function isClosed(): bool

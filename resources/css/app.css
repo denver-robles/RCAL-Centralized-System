@@ -25,15 +25,25 @@
         font-size: 16px;
         scroll-behavior: smooth;
     }
+
+    @media (max-width: 1440px) {
+        html {
+            font-size: 15px;
+        }
+    }
+
+    body {
+        @apply bg-[#fcfaf5] text-[#0b1727] antialiased selection:bg-amber-400 selection:text-slate-950;
+    }
 }
 
 @layer components {
     .btn-primary {
-        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm transition-all duration-200 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-sm hover:from-amber-400 hover:to-amber-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98];
+        @apply inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full font-semibold text-sm transition-all duration-200 bg-[#0b1727] text-white border border-amber-500/25 shadow-md shadow-slate-900/15 hover:bg-[#14253d] hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fcfaf5] disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98];
     }
 
     .btn-cancel {
-        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-medium text-sm transition-all duration-200 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-white active:scale-[0.98] shadow-sm;
+        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full font-semibold text-sm transition-all duration-200 bg-white text-[#0b1727] border border-slate-300 hover:bg-amber-50/70 hover:border-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fcfaf5] active:scale-[0.98] shadow-xs;
     }
 
     .badge-marian {
@@ -68,6 +78,22 @@
 
     .dual-scroll-table::-webkit-scrollbar-thumb:hover {
         background: #64748b;
+    }
+
+    .rcal-card {
+        @apply bg-white rounded-2xl border border-slate-200/90 shadow-xs transition-all duration-200 hover:border-amber-300/80 hover:shadow-md;
+    }
+
+    .rcal-banner {
+        @apply bg-[#0b1727] text-white rounded-3xl border border-slate-800 shadow-xl relative overflow-hidden;
+    }
+
+    .rcal-modal-card {
+        @apply rounded-3xl bg-[#fcfaf5] border border-amber-500/20 overflow-hidden shadow-2xl text-[#0b1727];
+    }
+
+    .rcal-modal-header {
+        @apply bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white;
     }
 }
 
@@ -132,6 +158,19 @@
         opacity: 1;
         transform: translateY(0);
     }
+}
+
+@keyframes rcalOpacityFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.animate-page-fade {
+    animation: rcalOpacityFade 0.35s ease-out both;
 }
 
 .animate-auth-form {
@@ -223,6 +262,7 @@
     html {
         scroll-behavior: auto;
     }
+    .animate-page-fade,
     .animate-auth-form,
     .animate-auth-panel,
     .animate-auth-hero,

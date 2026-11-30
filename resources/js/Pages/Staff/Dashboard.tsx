@@ -4,6 +4,7 @@ import { PortalLayout } from '@/Layouts/PortalLayout';
 import { PageProps } from '@/types';
 import StatusBadge from '@/Components/StatusBadge';
 import FaceEnrollmentModal from '@/Components/FaceEnrollmentModal';
+import AnalyticsWorkspace, { AnalyticsDataProps } from '@/Components/AnalyticsWorkspace';
 import {
     Activity,
     BookOpen,
@@ -80,7 +81,7 @@ interface RecentRecord {
     entry_number?: number;
 }
 
-interface DashboardProps extends PageProps {
+interface DashboardProps extends PageProps, AnalyticsDataProps {
     stats: {
         open: number;
         issued: number;
@@ -109,12 +110,23 @@ interface DashboardProps extends PageProps {
 
 export default function Dashboard({
     auth,
-    stats,
     sacramentCounts,
     urgentCertificates,
     upcomingSchedules,
     recentRecords,
     kpiOverview,
+    sacraments,
+    finance,
+    allParishesComparison,
+    vicariates,
+    parishes,
+    clergyList,
+    accountsList,
+    encodersList,
+    isArchdioceseWide,
+    userHomeParish,
+    availableYears,
+    filters,
 }: DashboardProps) {
     const { user } = auth;
     const [faceModalOpen, setFaceModalOpen] = useState(false);
@@ -129,23 +141,24 @@ export default function Dashboard({
 
             <div className="space-y-7">
                 {/* Jurisdiction Scope Welcome Banner */}
-                <div className="bg-gradient-to-r from-[#0a0f1d] via-slate-900 to-[#0e172a] rounded-2xl p-6 sm:p-7 border border-slate-800 shadow-md text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="flex items-start sm:items-center gap-4">
+                <div className="bg-[#0b1727] rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl text-white flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+                    <div className="hidden md:block absolute -top-20 -right-20 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="relative z-10 flex items-start sm:items-center gap-4">
                         <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-400 p-0.5 shrink-0 shadow-md">
-                            <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
+                            <div className="w-full h-full bg-[#0b1727] rounded-[14px] flex items-center justify-center">
                                 <Church className="w-7 h-7 text-amber-400" />
                             </div>
                         </div>
                         <div>
-                            <div className="flex items-center gap-2 mb-1">
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            <div className="flex items-center gap-2 mb-1.5">
+                                <span className="px-3 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase bg-amber-400/15 text-amber-300 border border-amber-400/30">
                                     {user?.is_archdiocese_wide ? 'Archdiocesan Curia Chancery' : 'Parish Level Scope'}
                                 </span>
                                 <span className="text-sm text-slate-300 font-medium">
                                     {user?.role_label}
                                 </span>
                             </div>
-                            <h2 className="text-xl sm:text-2xl font-serif font-black text-white tracking-tight">
+                            <h2 className="text-xl sm:text-2xl font-serif font-bold text-white tracking-tight">
                                 Welcome, {user?.display_name || user?.username}
                             </h2>
                             <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
@@ -156,17 +169,17 @@ export default function Dashboard({
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
                         <Link
                             href="/records/create"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm shadow-md transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-full text-sm shadow-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
                         >
                             <PlusCircle className="w-4 h-4" />
                             <span>Inscribe Record</span>
                         </Link>
                         <Link
                             href="/certificates"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold rounded-xl text-sm border border-slate-700 transition-all duration-150 shadow-xs"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
                         >
                             <FileCheck className="w-4 h-4 text-amber-400" />
                             <span>Certificate Orders</span>
@@ -174,7 +187,7 @@ export default function Dashboard({
                         <button
                             type="button"
                             onClick={() => setFaceModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold rounded-xl text-sm border border-slate-700 transition-all duration-150 shadow-xs"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs cursor-pointer"
                             title="Enroll or update your Face++ biometric reference photo"
                         >
                             <ScanFace className="w-4 h-4 text-amber-400" />
@@ -183,84 +196,22 @@ export default function Dashboard({
                     </div>
                 </div>
 
-                {/* 4 Essential Curia KPI Summary Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                    {/* KPI 1: Inscribed Records */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs hover:border-amber-400 transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Canonical Records
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
-                                <BookOpen className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-black text-slate-900">
-                            {kpiOverview.totalRecords.toLocaleString()}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-emerald-700">Can. 535</span>
-                            <span>Permanent Inscribed Folios</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 2: Certificate Orders */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs hover:border-amber-400 transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Certificate Pipeline
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
-                                <FileCheck className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-black text-slate-900">
-                            {kpiOverview.openCertificates.toLocaleString()}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-amber-700">{stats.pending} pending</span>
-                            <span>awaiting verification / seal</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 3: Scheduled Sacraments */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs hover:border-amber-400 transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Active Sacraments
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600">
-                                <Calendar className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-black text-slate-900">
-                            {kpiOverview.activeSchedules.toLocaleString()}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-purple-700">Upcoming</span>
-                            <span>Confirmed liturgies & rites</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 4: Institutional Network */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs hover:border-amber-400 transition-all duration-200">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                                Diocesan Network
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
-                                <Church className="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div className="text-3xl font-serif font-black text-slate-900">
-                            {kpiOverview.parishesCount}
-                        </div>
-                        <p className="text-xs text-slate-600 mt-2 flex items-center gap-1.5">
-                            <span className="font-semibold text-emerald-700">{kpiOverview.clergyCount} Active Clergy</span>
-                            <span>• Lipa Curia</span>
-                        </p>
-                    </div>
-                </div>
+                {/* Full Parish & Curia Analytics Workspace (Replaces KPI Cards) */}
+                <AnalyticsWorkspace
+                    basePath="/dashboard"
+                    sacraments={sacraments}
+                    finance={finance}
+                    allParishesComparison={allParishesComparison}
+                    vicariates={vicariates}
+                    parishes={parishes}
+                    clergyList={clergyList}
+                    accountsList={accountsList}
+                    encodersList={encodersList}
+                    isArchdioceseWide={isArchdioceseWide}
+                    userHomeParish={userHomeParish}
+                    availableYears={availableYears}
+                    filters={filters}
+                />
 
                 {/* Split Main Content Area */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">
@@ -586,10 +537,10 @@ export default function Dashboard({
                         </div>
 
                         {/* Quick Command Shortcuts */}
-                        <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-800 space-y-3">
-                            <div className="flex items-center gap-2 pb-2 border-b border-slate-800 text-amber-400">
+                        <div className="bg-[#0b1727] text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800 space-y-3 relative overflow-hidden">
+                            <div className="flex items-center gap-2 pb-2.5 border-b border-white/10 text-amber-400">
                                 <Activity className="w-4 h-4" />
-                                <h3 className="font-serif font-bold text-xs uppercase tracking-wide">
+                                <h3 className="font-serif font-bold text-xs uppercase tracking-wider">
                                     Administrative Shortcuts
                                 </h3>
                             </div>
@@ -597,58 +548,58 @@ export default function Dashboard({
                             <div className="space-y-2">
                                 <Link
                                     href="/records/create"
-                                    className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-white transition text-sm group"
+                                    className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <BookOpen className="w-4 h-4 text-amber-400" />
                                         <span>Transcribe New Folio</span>
                                     </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400" />
+                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
                                 </Link>
 
                                 <Link
                                     href="/schedules/create"
-                                    className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-white transition text-sm group"
+                                    className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <Calendar className="w-4 h-4 text-amber-400" />
                                         <span>Book Sacrament Ceremony</span>
                                     </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400" />
+                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
                                 </Link>
 
                                 <Link
                                     href="/schedules/settings"
-                                    className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-white transition text-sm group"
+                                    className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <Activity className="w-4 h-4 text-amber-400" />
                                         <span>Configure Sacrament Fees</span>
                                     </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400" />
+                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
                                 </Link>
 
                                 <Link
                                     href="/clergy"
-                                    className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-white transition text-sm group"
+                                    className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <Users className="w-4 h-4 text-amber-400" />
                                         <span>Clergy Directory</span>
                                     </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400" />
+                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
                                 </Link>
 
                                 {user?.is_archdiocese_wide && (
                                     <Link
                                         href="/audit"
-                                        className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-white transition text-sm group"
+                                        className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <Shield className="w-4 h-4 text-amber-400" />
                                             <span>Curia Audit Logs (RA 10173)</span>
                                         </div>
-                                        <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400" />
+                                        <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
                                     </Link>
                                 )}
                             </div>

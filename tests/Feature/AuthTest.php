@@ -96,11 +96,52 @@ class AuthTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $response->assertSessionHasErrors('identifier');
+        $response->assertSessionHasErrors([
+            'identifier' => 'This account is deactivated. Please contact the Archdiocesan Chancery.',
+        ]);
         $this->assertGuest();
     }
 
-    public function test_invalid_credentials_logs_failed_attempt_and_fails_validation(): void
+    public function test_soft_deleted_user_cannot_authenticate_with_clear_reason(): void
+    {
+        $user = User::create([
+            'username' => 'archived_user',
+            'email' => 'archived@example.ph',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+        $user->delete();
+
+        $response = $this->post('/login', [
+            'identifier' => 'archived_user',
+            'password' => 'password123',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'identifier' => 'This account has been deactivated or removed. Please contact the Archdiocesan Chancery.',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_unknown_username_or_email_fails_with_clear_reason_and_logs_attempt(): void
+    {
+        $response = $this->post('/login', [
+            'identifier' => 'nonexistent_user',
+            'password' => 'any_password',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'identifier' => 'No account was found with that username or email address.',
+        ]);
+        $this->assertGuest();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditActionEnum::LOGIN_FAILED->value,
+        ]);
+    }
+
+    public function test_wrong_password_logs_failed_attempt_and_returns_password_error(): void
     {
         $user = User::create([
             'username' => 'valid_user',
@@ -115,12 +156,37 @@ class AuthTest extends TestCase
             'password' => 'wrong_password',
         ]);
 
-        $response->assertSessionHasErrors('identifier');
+        $response->assertSessionHasErrors([
+            'password' => 'Incorrect password. Please check your password and try again.',
+        ]);
         $this->assertGuest();
 
         $this->assertDatabaseHas('audit_logs', [
+            'subject_label' => "user #{$user->id}",
             'action' => AuditActionEnum::LOGIN_FAILED->value,
         ]);
+    }
+
+    public function test_too_many_login_attempts_returns_throttle_rejection_message(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->from('/login')->post('/login', [
+                'identifier' => 'missing_user',
+                'password' => 'wrong_password',
+            ]);
+        }
+
+        $response = $this->from('/login')->post('/login', [
+            'identifier' => 'missing_user',
+            'password' => 'wrong_password',
+        ]);
+
+        $response->assertRedirect('/login');
+        $response->assertSessionHasErrors('identifier');
+        $this->assertStringContainsString(
+            'Too many sign-in attempts.',
+            (string) session('errors')->first('identifier')
+        );
     }
 
     public function test_user_can_logout_and_session_is_invalidated(): void
@@ -222,9 +288,10 @@ class AuthTest extends TestCase
             'privacy_consent' => true,
         ]);
 
-        $response->assertRedirect('/portal/dashboard');
+        $response->assertRedirect('/register');
         $response->assertSessionHas('success');
-        $this->assertAuthenticated();
+        $response->assertSessionHas('registered_email', 'maria.santos@parishioner.ph');
+        $this->assertGuest();
 
         $this->assertDatabaseHas('users', [
             'email' => 'maria.santos@parishioner.ph',
@@ -246,6 +313,14 @@ class AuthTest extends TestCase
             'user_id' => $createdUser->id,
             'action' => AuditActionEnum::CREATE->value,
         ]);
+
+        // Verify the user can sign in with their newly created credentials
+        $loginResponse = $this->post('/login', [
+            'identifier' => 'maria.santos@parishioner.ph',
+            'password' => 'secretpassword123',
+        ]);
+        $loginResponse->assertRedirect('/portal/dashboard');
+        $this->assertAuthenticatedAs($createdUser);
     }
 
     public function test_registration_fails_with_duplicate_email(): void
@@ -261,7 +336,7 @@ class AuthTest extends TestCase
         $response = $this->post('/register', [
             'first_name' => 'Existing',
             'last_name' => 'User',
-            'email' => 'existing@example.ph',
+            'email' => 'EXISTING@EXAMPLE.PH',
             'phone' => '09187654321',
             'home_parish_id' => $this->parish->id,
             'password' => 'password123',
@@ -270,6 +345,73 @@ class AuthTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('email');
+    }
+
+    public function test_registration_fails_with_duplicate_gmail_with_dots_or_case(): void
+    {
+        User::create([
+            'username' => 'gmail_user',
+            'email' => 'juandelacruz@gmail.com',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+
+        $response = $this->post('/register', [
+            'first_name' => 'Juan',
+            'last_name' => 'Dela Cruz',
+            'email' => 'Juan.Dela.Cruz@gmail.com',
+            'phone' => '09187654321',
+            'home_parish_id' => $this->parish->id,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'privacy_consent' => true,
+        ]);
+
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_check_email_endpoint_returns_unavailable_for_existing_email(): void
+    {
+        User::create([
+            'username' => 'registered_user',
+            'email' => 'registered@gmail.com',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+
+        // Direct case-insensitive test
+        $response = $this->postJson('/register/check-email', [
+            'email' => 'Registered@gmail.com',
+        ]);
+
+        $response->assertOk();
+        $response->assertJson([
+            'available' => false,
+        ]);
+
+        // Dot-variation Gmail test
+        $dotResponse = $this->postJson('/register/check-email', [
+            'email' => 'reg.istered@gmail.com',
+        ]);
+
+        $dotResponse->assertOk();
+        $dotResponse->assertJson([
+            'available' => false,
+        ]);
+    }
+
+    public function test_check_email_endpoint_returns_available_for_new_email(): void
+    {
+        $response = $this->postJson('/register/check-email', [
+            'email' => 'brandnew.parishioner@example.ph',
+        ]);
+
+        $response->assertOk();
+        $response->assertJson([
+            'available' => true,
+        ]);
     }
 
     public function test_registration_fails_without_privacy_consent(): void
@@ -287,6 +429,7 @@ class AuthTest extends TestCase
 
         $response->assertSessionHasErrors('privacy_consent');
     }
+
     public function test_parishioner_ignores_stale_staff_intended_url_on_login(): void
     {
         $user = User::create([

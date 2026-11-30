@@ -2,58 +2,97 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Parish;
+use App\Enums\AuditActionEnum;
+use App\Services\AnalyticsReportService;
 use App\Services\AnalyticsService;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AnalyticsController extends Controller
 {
     public function __construct(
-        protected AnalyticsService $analyticsService
+        protected AnalyticsService $analyticsService,
+        protected AnalyticsReportService $reportService
     ) {}
 
     public function index(Request $request): Response
     {
+        return Inertia::render(
+            'Analytics/Index',
+            $this->analyticsService->getAnalyticsPageData($request->user(), $request)
+        );
+    }
+
+    /**
+     * Render printable / PDF-ready Archdiocesan Analytics Report view.
+     */
+    public function report(Request $request): Response
+    {
         $user = $request->user();
-        $isArchdiocese = $user->isArchdioceseWide();
+        $rawSection = (string) $request->query('section', 'all');
+        $section = in_array($rawSection, ['all', 'sacraments', 'finance'], true) ? $rawSection : 'all';
 
-        // Security enforcement: Parish staff can ONLY access their own home parish.
-        // Even if staff manually inputs ?parish_id= in the URL, force their home_parish_id.
-        $parishId = $isArchdiocese
-            ? ($request->filled('parish_id') ? $request->integer('parish_id') : null)
-            : $user->home_parish_id;
+        $pageData = $this->analyticsService->getAnalyticsPageData($user, $request);
+        $reportMeta = $this->reportService->describeScopeAndFilters($pageData);
 
-        // Parse date filter parameters (all, year, month, day)
-        $filters = [
-            'parish_id' => $parishId,
-            'period' => $request->input('period', 'all'),
-            'year' => (int) $request->input('year', date('Y')),
-            'month' => $request->input('month', date('Y-m')),
-            'date' => $request->input('date', date('Y-m-d')),
-        ];
+        AuditService::log(
+            $request,
+            AuditActionEnum::PRINT,
+            'analytics_report',
+            null,
+            "Opened printable analytics report ({$section}) for {$reportMeta['scopeLabel']}"
+        );
 
-        // Compute both analytics tabs with applied parish and date filters
-        $analytics = $this->analyticsService->getFullAnalytics($parishId, $filters);
+        return Inertia::render('Analytics/Report', [
+            ...$pageData,
+            'reportMeta' => [
+                ...$reportMeta,
+                'section' => $section,
+                'generatedAt' => now()->format('F d, Y h:i A'),
+                'generatedBy' => $user->display_name_or_username.' (@'.$user->username.')',
+            ],
+        ]);
+    }
 
-        // For archdiocese leaders, supply all parishes for selection.
-        // For parish staff, supply only their home parish so they cannot view or switch to others.
-        $parishes = $isArchdiocese
-            ? Parish::query()->orderBy('name')->get(['id', 'name'])
-            : ($user->homeParish ? collect([['id' => $user->homeParish->id, 'name' => $user->homeParish->name]]) : collect());
+    /**
+     * Stream an Excel-compatible UTF-8 CSV analytics report matching active filters.
+     */
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+        $rawSection = (string) $request->query('section', 'all');
+        $section = in_array($rawSection, ['all', 'sacraments', 'finance', 'parishes'], true) ? $rawSection : 'all';
 
-        $currentYear = (int) date('Y');
-        $availableYears = range($currentYear, $currentYear - 5);
+        $pageData = $this->analyticsService->getAnalyticsPageData($user, $request);
+        $reportMeta = $this->reportService->describeScopeAndFilters($pageData);
+        $csvRows = $this->reportService->buildCsvRows($pageData, $user, $section);
 
-        return Inertia::render('Analytics/Index', [
-            'sacraments' => $analytics['sacraments'],
-            'finance' => $analytics['finance'],
-            'parishes' => $parishes,
-            'isArchdioceseWide' => $isArchdiocese,
-            'userHomeParish' => $user->homeParish ? ['id' => $user->homeParish->id, 'name' => $user->homeParish->name] : null,
-            'availableYears' => $availableYears,
-            'filters' => $filters,
+        AuditService::log(
+            $request,
+            AuditActionEnum::EXPORT,
+            'analytics_report',
+            null,
+            "Exported analytics CSV ({$section}) for {$reportMeta['scopeLabel']} ({$reportMeta['periodLabel']})"
+        );
+
+        $filename = sprintf('rcal-pims-analytics-%s-%s.csv', $section, now()->format('Y-m-d'));
+
+        return response()->streamDownload(function () use ($csvRows): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+            // UTF-8 BOM so Microsoft Excel preserves Philippine Peso (₱) and diacritics
+            fwrite($handle, "\xEF\xBB\xBF");
+            foreach ($csvRows as $row) {
+                fputcsv($handle, $row);
+            }
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 }

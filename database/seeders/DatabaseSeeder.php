@@ -145,6 +145,13 @@ class DatabaseSeeder extends Seeder
                     'is_active' => true,
                 ]
             );
+
+            if (app()->environment('local')) {
+                $this->call([
+                    ChartOfAccountSeeder::class,
+                    AnalyticsDemoSeeder::class,
+                ]);
+            }
         }
     }
 }

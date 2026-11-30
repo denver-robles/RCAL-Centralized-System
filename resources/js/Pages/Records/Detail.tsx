@@ -14,6 +14,7 @@ import {
     FileCheck,
     Clock,
     X,
+    AlertCircle,
 } from 'lucide-react';
 
 const DEFAULT_ANNOTATION_TYPES = [
@@ -337,19 +338,19 @@ export default function Detail({
             {/* Modal: Initialize Certificate Order */}
             {orderModalOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => {
                         setOrderModalOpen(false);
                         resetOrder();
                     }}
                 >
                     <div
-                        className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl text-slate-900 space-y-4"
+                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-amber-500/20 overflow-hidden shadow-2xl text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                            <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                                <FileCheck className="w-5 h-5 text-amber-600" />
+                        <div className="bg-[#0b1727] px-6 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <h3 className="font-serif font-bold text-lg text-white flex items-center gap-2">
+                                <FileCheck className="w-5 h-5 text-amber-400" />
                                 Initialize Certificate Order
                             </h3>
                             <button
@@ -358,13 +359,25 @@ export default function Detail({
                                     setOrderModalOpen(false);
                                     resetOrder();
                                 }}
-                                className="text-slate-400 hover:text-slate-600"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={submitOrder} className="space-y-4 text-sm">
+                        <form onSubmit={submitOrder} className="p-6 space-y-4 text-sm">
+                            {((orderErrors as Record<string, string>).duplicate || orderErrors.record_id) && (
+                                <div
+                                    role="alert"
+                                    className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs"
+                                >
+                                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                    <span className="font-medium leading-relaxed">
+                                        {(orderErrors as Record<string, string>).duplicate || orderErrors.record_id}
+                                    </span>
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
                                     Registered Parishioner Account (Optional)
@@ -481,18 +494,18 @@ export default function Detail({
             {/* Modal: Append Margin Note (Canon 535 §2) */}
             {modalOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
                     onClick={() => {
                         setModalOpen(false);
                         resetAnnotation();
                     }}
                 >
                     <div
-                        className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl text-slate-900"
+                        className="w-full max-w-lg rounded-3xl bg-[#fcfaf5] border border-amber-500/20 overflow-hidden shadow-2xl text-[#0b1727] animate-auth-step"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                            <h3 className="font-serif font-bold text-lg text-slate-900">
+                        <div className="bg-[#0b1727] px-6 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <h3 className="font-serif font-bold text-lg text-white">
                                 Append Marginal Annotation (Can. 535 §2)
                             </h3>
                             <button
@@ -501,13 +514,13 @@ export default function Detail({
                                     setModalOpen(false);
                                     resetAnnotation();
                                 }}
-                                className="text-slate-400 hover:text-slate-600"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={submitAnnotation} className="space-y-4 text-sm">
+                        <form onSubmit={submitAnnotation} className="p-6 space-y-4 text-sm">
                             <div>
                                 <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
                                     Annotation Type
