@@ -8,6 +8,9 @@ use App\Enums\DocumentRequestStatusEnum;
 use App\Enums\RequestStatusEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SacramentTypeEnum;
+use App\Mail\CashPaymentReceiptMail;
+use App\Mail\CertificateReadyForPickupMail;
+use App\Mail\ScheduleBookingConfirmedMail;
 use App\Models\AuditLog;
 use App\Models\CertificateRequest;
 use App\Models\Clergy;
@@ -15,16 +18,13 @@ use App\Models\DocumentRequest;
 use App\Models\Parish;
 use App\Models\Person;
 use App\Models\SacramentalRecord;
+use App\Models\SacramentSchedule;
 use App\Models\User;
 use App\Models\Vicariate;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
-use Tests\TestCase;
-use App\Mail\CashPaymentReceiptMail;
-use App\Mail\CertificateReadyForPickupMail;
-use App\Mail\ScheduleBookingConfirmedMail;
-use App\Models\SacramentSchedule;
 use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
 
 class SystemRevisionsTest extends TestCase
 {
@@ -415,9 +415,10 @@ class SystemRevisionsTest extends TestCase
             'id' => $oldLog->id,
         ]);
     }
-        public function test_staff_can_record_cash_payment_with_or_number_and_amount(): void
+
+    public function test_staff_can_record_cash_payment_with_or_number_and_amount(): void
     {
-        $schedule = \App\Models\SacramentSchedule::create([
+        $schedule = SacramentSchedule::create([
             'parish_id' => $this->parish->id,
             'sacrament_type' => 'baptism',
             'title' => 'Baptism of Mateo',
@@ -465,7 +466,7 @@ class SystemRevisionsTest extends TestCase
         ]);
     }
 
-        public function test_cash_payment_verification_dispatches_receipt_email(): void
+    public function test_cash_payment_verification_dispatches_receipt_email(): void
     {
         Mail::fake();
 

@@ -239,7 +239,16 @@ class UserController extends Controller
         Gate::authorize('delete', $user);
 
         $deletedUsername = $user->username;
+        $deletedEmail = $user->email;
         $deletedRole = $user->role?->value ?? 'unknown';
+
+        // Free up unique username/email while retaining soft-deleted row for referential integrity
+        $suffix = '.deleted.'.$user->id.'.'.now()->timestamp;
+        $user->forceFill([
+            'username' => mb_substr($deletedUsername, 0, max(1, 80 - strlen($suffix))).$suffix,
+            'email' => mb_substr($deletedEmail, 0, max(1, 255 - strlen($suffix))).$suffix,
+            'is_active' => false,
+        ])->save();
 
         // Soft delete user to retain referential integrity with canonical annotations & audit trails
         $user->delete();
@@ -249,7 +258,7 @@ class UserController extends Controller
             AuditActionEnum::DELETE,
             'user',
             $user->id,
-            "Account {$deletedUsername} ({$deletedRole}) soft-deleted by {$actor->username}"
+            "Account {$deletedUsername} ({$deletedEmail}, {$deletedRole}) soft-deleted by {$actor->username}"
         );
 
         return redirect()->route('users.index')

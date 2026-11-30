@@ -766,7 +766,7 @@ export default function Index({
                                                     <th scope="col" className="w-48 px-4 py-3 font-bold">Parish</th>
                                                     <th scope="col" className="w-44 px-4 py-3 font-bold">Officiating clergy</th>
                                                     <th scope="col" className="w-28 px-4 py-3 font-bold">Status</th>
-                                                    <th scope="col" className="w-40 px-4 py-3 text-right font-bold">Actions</th>
+                                                    <th scope="col" className="w-56 px-4 py-3 text-right font-bold">Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-100">
@@ -799,26 +799,54 @@ export default function Index({
                                                             </span>
                                                         </td>
                                                         <td className="px-4 py-3">
-                                                            <div className="flex justify-end gap-2">
+                                                            <div className="flex justify-end gap-1.5">
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setSelectedRecord(record)}
-                                                                    className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                                                                    className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
                                                                 >
                                                                     View
                                                                 </button>
                                                                 {record.originating_parish_id && canManageParish(record.originating_parish_id) && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => {
-                                                                            if (window.confirm('Remove this record from Global Search?')) {
-                                                                                router.post(`/global-search/unshare-record/${record.id}`, {}, { preserveScroll: true });
-                                                                            }
-                                                                        }}
-                                                                        className="whitespace-nowrap rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
-                                                                    >
-                                                                        Unshare
-                                                                    </button>
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                const personName = formatName(record) || '';
+                                                                                uploadForm.setData({
+                                                                                    certificate_files: [],
+                                                                                    parishioner_name: personName,
+                                                                                    sacrament_type: record.sacrament_type || 'baptism',
+                                                                                    parish_id: String(record.originating_parish_id),
+                                                                                    sacramental_record_id: String(record.id),
+                                                                                    event_date: record.event_date ? String(record.event_date).slice(0, 10) : '',
+                                                                                    citation: record.citation || `Book ${record.book_number}, Page ${record.page_number}, Entry ${record.entry_number}`,
+                                                                                    certificate_number: '',
+                                                                                    father_name: record.person?.father_name || '',
+                                                                                    mother_name: record.person?.mother_name || '',
+                                                                                    spouse_name: record.spouse?.full_name || '',
+                                                                                    remarks: '',
+                                                                                });
+                                                                                setUploadOpen(true);
+                                                                            }}
+                                                                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#0b1727] px-2.5 py-1.5 text-xs font-bold text-amber-400 border border-amber-500/20 hover:bg-[#14253d] transition cursor-pointer"
+                                                                            title="Upload certificate file for this shared record"
+                                                                        >
+                                                                            <Upload className="h-3 w-3" />
+                                                                            <span>Upload Cert</span>
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                if (window.confirm('Remove this record from Global Search?')) {
+                                                                                    router.post(`/global-search/unshare-record/${record.id}`, {}, { preserveScroll: true });
+                                                                                }
+                                                                            }}
+                                                                            className="whitespace-nowrap rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                                                        >
+                                                                            Unshare
+                                                                        </button>
+                                                                    </>
                                                                 )}
                                                             </div>
                                                         </td>

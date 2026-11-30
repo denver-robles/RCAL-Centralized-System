@@ -36,6 +36,8 @@ class User extends Authenticatable
         'phone_verified_at',
         'is_active',
         'last_login_at',
+        'active_session_id',
+        'last_activity_at',
         'stripe_verification_session_id',
         'identity_status',
         'id_verified_at',
@@ -49,6 +51,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'face_reference_image',
+        'active_session_id',
     ];
 
     protected function casts(): array
@@ -57,6 +60,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'last_activity_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
             'role' => RoleEnum::class,
@@ -136,5 +140,43 @@ class User extends Authenticatable
     public function hasFaceReference(): bool
     {
         return ! empty($this->face_reference_image);
+    }
+
+    public function isSessionActiveElsewhere(string $currentSessionId, int $timeoutMinutes): bool
+    {
+        if (empty($this->active_session_id) || $this->active_session_id === $currentSessionId) {
+            return false;
+        }
+
+        if ($this->last_activity_at === null) {
+            return false;
+        }
+
+        return $this->last_activity_at->gt(now()->subMinutes(max(1, $timeoutMinutes)));
+    }
+
+    public function isSessionExpiredForInactivity(int $timeoutMinutes): bool
+    {
+        if ($this->last_activity_at === null) {
+            return false;
+        }
+
+        return $this->last_activity_at->lte(now()->subMinutes(max(1, $timeoutMinutes)));
+    }
+
+    public function recordActiveSession(string $sessionId): void
+    {
+        $this->forceFill([
+            'active_session_id' => $sessionId,
+            'last_activity_at' => now(),
+        ])->saveQuietly();
+    }
+
+    public function clearActiveSession(): void
+    {
+        $this->forceFill([
+            'active_session_id' => null,
+            'last_activity_at' => null,
+        ])->saveQuietly();
     }
 }

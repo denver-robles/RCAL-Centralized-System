@@ -675,6 +675,12 @@ export default function Index({
                                                             : 'Regular Baptism'}
                                                     </span>
                                                 )}
+                                            {schedule.specific_data?.is_batch &&
+                                                Array.isArray(schedule.specific_data?.batch_candidates) && (
+                                                    <span className="bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded font-bold">
+                                                        Batch ({schedule.specific_data.batch_candidates.length})
+                                                    </span>
+                                                )}
                                             {feeVal !== undefined && feeVal !== null && feeVal !== '' && (
                                                 <span className="bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-bold">
                                                     ₱{Number(feeVal).toLocaleString()}

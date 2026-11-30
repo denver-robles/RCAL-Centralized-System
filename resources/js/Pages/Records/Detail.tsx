@@ -15,6 +15,7 @@ import {
     Clock,
     X,
     AlertCircle,
+    ArrowLeft,
 } from 'lucide-react';
 
 const DEFAULT_ANNOTATION_TYPES = [
@@ -47,10 +48,8 @@ export default function Detail({
     record,
     canWrite = true,
     annotationTypes = DEFAULT_ANNOTATION_TYPES,
-    parishioners = [],
 }: DetailProps) {
     const [modalOpen, setModalOpen] = useState(false);
-    const [orderModalOpen, setOrderModalOpen] = useState(false);
 
     const safeAnnotationTypes = annotationTypes || DEFAULT_ANNOTATION_TYPES;
 
@@ -70,7 +69,6 @@ export default function Detail({
         reference_record_id: '',
     });
 
-    // Certificate Order Form
     const personName =
         record.person?.full_name ||
         [record.person?.first_name, record.person?.middle_name, record.person?.last_name, record.person?.suffix]
@@ -82,21 +80,6 @@ export default function Detail({
         record.citation ||
         `Book ${record.book_number}, Page ${record.page_number}, Entry ${record.entry_number}`;
 
-    const {
-        data: orderData,
-        setData: setOrderData,
-        post: postOrder,
-        processing: orderProcessing,
-        errors: orderErrors,
-        reset: resetOrder,
-    } = useForm({
-        record_id: record.id,
-        parishioner_id: '',
-        requester_name: record.person?.full_name || [record.person?.first_name, record.person?.last_name].filter(Boolean).join(' ') || '',
-        requester_contact: '',
-        purpose: 'Official Church Documentation',
-    });
-
     const submitAnnotation = (e: React.FormEvent) => {
         e.preventDefault();
         postAnnotation(`/records/${record.id}/annotate`, {
@@ -107,21 +90,22 @@ export default function Detail({
         });
     };
 
-    const submitOrder = (e: React.FormEvent) => {
-        e.preventDefault();
-        postOrder('/certificates', {
-            onSuccess: () => {
-                setOrderModalOpen(false);
-                resetOrder();
-            },
-        });
-    };
-
     const selectedType = safeAnnotationTypes.find((t) => t.value === annotationData.annotation_type);
 
     return (
         <PortalLayout activeTab="records" title={`Canonical Folio: ${citation}`}>
             <Head title={`${personName} (${citation}) — RCAL PIMS`} />
+
+            {/* Top Action Bar */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <Link
+                    href="/records"
+                    className="btn-cancel text-xs"
+                >
+                    <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Back to Parish Records</span>
+                </Link>
+            </div>
 
             {/* Invariant Banner */}
             <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -136,14 +120,13 @@ export default function Detail({
                 </div>
 
                 <div className="shrink-0 flex items-center gap-2 w-full sm:w-auto">
-                    <button
-                        type="button"
-                        onClick={() => setOrderModalOpen(true)}
+                    <Link
+                        href={`/certificate-templates/preview?sacrament_type=${encodeURIComponent(record.sacrament_type)}&record_id=${record.id}`}
                         className="btn-primary py-2 px-3 text-xs w-full sm:w-auto"
                     >
                         <FileCheck className="w-3.5 h-3.5" />
-                        <span>Issue Certificate</span>
-                    </button>
+                        <span>Generate Certificate</span>
+                    </Link>
                 </div>
             </div>
 
@@ -334,162 +317,6 @@ export default function Detail({
                     </div>
                 </div>
             </div>
-
-            {/* Modal: Initialize Certificate Order */}
-            {orderModalOpen && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
-                    onClick={() => {
-                        setOrderModalOpen(false);
-                        resetOrder();
-                    }}
-                >
-                    <div
-                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-amber-500/20 overflow-hidden shadow-2xl text-[#0b1727] animate-auth-step"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="bg-[#0b1727] px-6 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white">
-                            <h3 className="font-serif font-bold text-lg text-white flex items-center gap-2">
-                                <FileCheck className="w-5 h-5 text-amber-400" />
-                                Initialize Certificate Order
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setOrderModalOpen(false);
-                                    resetOrder();
-                                }}
-                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        <form onSubmit={submitOrder} className="p-6 space-y-4 text-sm">
-                            {((orderErrors as Record<string, string>).duplicate || orderErrors.record_id) && (
-                                <div
-                                    role="alert"
-                                    className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs"
-                                >
-                                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                                    <span className="font-medium leading-relaxed">
-                                        {(orderErrors as Record<string, string>).duplicate || orderErrors.record_id}
-                                    </span>
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
-                                    Registered Parishioner Account (Optional)
-                                </label>
-                                <select
-                                    value={orderData.parishioner_id}
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        const found = parishioners?.find((p) => String(p.id) === val);
-                                        setOrderData((prev) => ({
-                                            ...prev,
-                                            parishioner_id: val,
-                                            requester_name: found ? found.display_name : prev.requester_name,
-                                            requester_contact: found ? (found.phone || found.email) : prev.requester_contact,
-                                        }));
-                                    }}
-                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs text-sm"
-                                >
-                                    <option value="">Walk-in / Offline Requester (Unregistered)</option>
-                                    {parishioners?.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.display_name} ({p.email})
-                                        </option>
-                                    ))}
-                                </select>
-                                {orderData.parishioner_id && (
-                                    <p className="text-emerald-800 text-xs mt-1.5 flex items-center gap-1 font-medium bg-emerald-50 p-2.5 rounded-lg border border-emerald-200">
-                                        <span>✓ This order will automatically appear in this parishioner's portal dashboard with live tracking.</span>
-                                    </p>
-                                )}
-                            </div>
-
-                            <div>
-                                <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
-                                    Applicant / Requester Name <span className="text-rose-600">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={orderData.requester_name}
-                                    onChange={(e) => setOrderData('requester_name', e.target.value)}
-                                    placeholder="Full name of person requesting certificate"
-                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs text-sm"
-                                />
-                                {orderErrors.requester_name && (
-                                    <p className="text-rose-600 text-xs mt-1 font-medium">{orderErrors.requester_name}</p>
-                                )}
-                            </div>
-
-                            <div>
-                                <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
-                                    Requester Contact Phone (7 Digits)
-                                </label>
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    pattern="[0-9]{7}"
-                                    maxLength={7}
-                                    value={orderData.requester_contact}
-                                    onChange={(e) => {
-                                        const clean = e.target.value.replace(/\D/g, '').slice(0, 7);
-                                        setOrderData('requester_contact', clean);
-                                    }}
-                                    placeholder="e.g. 7562572"
-                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs text-sm"
-                                />
-                                <span className="text-xs text-slate-600 mt-1 block">Batangas standard: exactly 7 numeric digits.</span>
-                                {orderErrors.requester_contact && (
-                                    <p className="text-rose-600 text-xs mt-1 font-medium">{orderErrors.requester_contact}</p>
-                                )}
-                            </div>
-
-                            <div>
-                                <label className="block text-slate-700 font-semibold mb-1.5 text-sm">
-                                    Purpose of Certificate <span className="text-rose-600">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={orderData.purpose}
-                                    onChange={(e) => setOrderData('purpose', e.target.value)}
-                                    placeholder="e.g. Marriage License, School Requirement, Personal Copy"
-                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs text-sm"
-                                />
-                                {orderErrors.purpose && (
-                                    <p className="text-rose-600 text-xs mt-1 font-medium">{orderErrors.purpose}</p>
-                                )}
-                            </div>
-
-                            <div className="pt-4 flex justify-end gap-3 border-t border-slate-200">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setOrderModalOpen(false);
-                                        resetOrder();
-                                    }}
-                                    className="btn-cancel"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={orderProcessing}
-                                    className="btn-primary"
-                                >
-                                    {orderProcessing ? 'Creating Order...' : 'Create Certificate Order'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
 
             {/* Modal: Append Margin Note (Canon 535 §2) */}
             {modalOpen && (

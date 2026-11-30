@@ -3,7 +3,15 @@ import { Head, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import FormActions from '@/Components/FormActions';
 import { Clergy, PageProps, Parish, ScheduleType, Venue } from '@/types';
-import { Calendar, Clock, MapPin, User, AlertTriangle, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Calendar, Clock, MapPin, User, AlertTriangle, ShieldCheck, ShieldAlert, Users, Plus, Trash2 } from 'lucide-react';
+
+interface BatchCandidateInput {
+    candidate_name: string;
+    dob: string;
+    father_name: string;
+    mother_name: string;
+    godparents: string;
+}
 
 interface Props extends PageProps {
     parishes: Parish[];
@@ -26,6 +34,8 @@ export default function Create({ auth, parishes, venues, clergy }: Props) {
         requester_name: '',
         requester_contact: '',
         expected_attendees: '',
+        is_batch: false,
+        batch_candidates: [] as BatchCandidateInput[],
     });
 
     const [conflict, setConflict] = useState<{ has_conflict: boolean; message?: string } | null>(null);
@@ -285,6 +295,161 @@ export default function Create({ auth, parishes, venues, clergy }: Props) {
                                     className="w-full bg-white border border-slate-300 text-slate-900 rounded-lg px-3.5 py-2.5 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none shadow-2xs transition-colors"
                                 />
                             </div>
+                        </div>
+
+                        {/* Batch / Group Sacrament Mode (e.g., Community Confirmation / Kumpil, Mass Baptism) */}
+                        <div className="rounded-xl border border-amber-200 bg-[#fcfaf5] p-4 space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-start gap-2.5">
+                                    <Users className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                                    <div>
+                                        <span className="font-bold text-sm text-[#0b1727] block">
+                                            Batch / Group Ceremony (e.g., Community Kumpil / Mass Baptism)
+                                        </span>
+                                        <span className="text-xs text-slate-600">
+                                            Enable this when multiple candidates are receiving the sacrament in one scheduled ceremony.
+                                        </span>
+                                    </div>
+                                </div>
+                                <label className="inline-flex items-center gap-2 cursor-pointer select-none shrink-0">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.is_batch}
+                                        onChange={(e) => {
+                                            const checked = e.target.checked;
+                                            setData((prev) => ({
+                                                ...prev,
+                                                is_batch: checked,
+                                                batch_candidates:
+                                                    checked && prev.batch_candidates.length === 0
+                                                        ? [{ candidate_name: '', dob: '', father_name: '', mother_name: '', godparents: '' }]
+                                                        : prev.batch_candidates,
+                                            }));
+                                        }}
+                                        className="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                                    />
+                                    <span className="text-xs font-bold text-slate-800">Batch Mode</span>
+                                </label>
+                            </div>
+
+                            {data.is_batch && (
+                                <div className="space-y-3 pt-2 border-t border-amber-200/80">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                                            Candidates / Participants ({data.batch_candidates.length})
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setData('batch_candidates', [
+                                                    ...data.batch_candidates,
+                                                    { candidate_name: '', dob: '', father_name: '', mother_name: '', godparents: '' },
+                                                ])
+                                            }
+                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0b1727] text-amber-400 text-xs font-bold hover:bg-[#14253d] transition cursor-pointer"
+                                        >
+                                            <Plus className="w-3.5 h-3.5" />
+                                            <span>Add Candidate</span>
+                                        </button>
+                                    </div>
+
+                                    {errors.batch_candidates && (
+                                        <p className="text-rose-600 text-xs font-medium">{errors.batch_candidates}</p>
+                                    )}
+
+                                    <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                                        {data.batch_candidates.map((cand, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-3 rounded-xl border border-slate-200"
+                                            >
+                                                <div className="sm:col-span-3">
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        placeholder={`Candidate #${idx + 1} Full Name *`}
+                                                        value={cand.candidate_name}
+                                                        onChange={(e) => {
+                                                            const next = [...data.batch_candidates];
+                                                            next[idx] = { ...next[idx], candidate_name: e.target.value };
+                                                            setData('batch_candidates', next);
+                                                        }}
+                                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-amber-500 outline-none"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <input
+                                                        type="date"
+                                                        value={cand.dob}
+                                                        onChange={(e) => {
+                                                            const next = [...data.batch_candidates];
+                                                            next[idx] = { ...next[idx], dob: e.target.value };
+                                                            setData('batch_candidates', next);
+                                                        }}
+                                                        className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-amber-500 outline-none"
+                                                        title="Date of Birth"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Father's Name"
+                                                        value={cand.father_name}
+                                                        onChange={(e) => {
+                                                            const next = [...data.batch_candidates];
+                                                            next[idx] = { ...next[idx], father_name: e.target.value };
+                                                            setData('batch_candidates', next);
+                                                        }}
+                                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-amber-500 outline-none"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Mother's Name"
+                                                        value={cand.mother_name}
+                                                        onChange={(e) => {
+                                                            const next = [...data.batch_candidates];
+                                                            next[idx] = { ...next[idx], mother_name: e.target.value };
+                                                            setData('batch_candidates', next);
+                                                        }}
+                                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-amber-500 outline-none"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Godparents / Sponsors"
+                                                        value={cand.godparents}
+                                                        onChange={(e) => {
+                                                            const next = [...data.batch_candidates];
+                                                            next[idx] = { ...next[idx], godparents: e.target.value };
+                                                            setData('batch_candidates', next);
+                                                        }}
+                                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-amber-500 outline-none"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-1 flex justify-end">
+                                                    <button
+                                                        type="button"
+                                                        disabled={data.batch_candidates.length <= 1}
+                                                        onClick={() =>
+                                                            setData(
+                                                                'batch_candidates',
+                                                                data.batch_candidates.filter((_, i) => i !== idx)
+                                                            )
+                                                        }
+                                                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
+                                                        title="Remove candidate"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div>

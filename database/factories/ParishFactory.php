@@ -7,7 +7,7 @@ use App\Models\Vicariate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Parish>
+ * @extends Factory<Parish>
  */
 class ParishFactory extends Factory
 {

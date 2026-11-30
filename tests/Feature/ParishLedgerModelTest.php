@@ -7,6 +7,7 @@ use App\Models\Parish;
 use App\Models\Transaction;
 use App\Models\TransactionLine;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Database\Seeders\ChartOfAccountSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -156,7 +157,7 @@ class ParishLedgerModelTest extends TestCase
             'status' => 'posted',
         ]);
 
-        $this->assertInstanceOf(\Carbon\CarbonInterface::class, $transaction->transaction_date);
+        $this->assertInstanceOf(CarbonInterface::class, $transaction->transaction_date);
         $this->assertEquals('2026-11-16', $transaction->transaction_date->format('Y-m-d'));
     }
 

@@ -181,6 +181,7 @@ class SacramentSchedule extends Model
     {
         return $this->amount;
     }
+
     public function paymentRecorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'payment_recorded_by');

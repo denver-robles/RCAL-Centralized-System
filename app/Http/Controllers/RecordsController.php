@@ -594,10 +594,10 @@ class RecordsController extends Controller
     {
         $user = $request->user();
 
-        // Sacrament type: default to marriage or death
-        $sacramentType = $request->query('sacrament_type', 'marriage');
-        if (! in_array($sacramentType, ['marriage', 'death'], true)) {
-            $sacramentType = 'marriage';
+        // Sacrament type: support all 4 canonical registers
+        $sacramentType = (string) $request->query('sacrament_type', 'baptism');
+        if (! in_array($sacramentType, ['baptism', 'confirmation', 'marriage', 'death'], true)) {
+            $sacramentType = 'baptism';
         }
 
         $baseQuery = SacramentalRecord::query()->where('sacrament_type', $sacramentType);
@@ -634,12 +634,13 @@ class RecordsController extends Controller
             ? (int) $request->query('page')
             : (! empty($availablePages) ? $availablePages[0] : 1);
 
-        // Fetch records for the selected volume & page
+        // Fetch records for the selected volume & page ordered strictly by entry_number
         $records = (clone $baseQuery)
             ->with(['person', 'spouse', 'performedByClergy', 'originatingParish', 'annotations.annotatedByUser'])
             ->where('book_number', $selectedBook)
             ->where('page_number', $selectedPage)
             ->orderBy('entry_number', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         $totalInRegister = (clone $baseQuery)->count();

@@ -55,6 +55,7 @@ Route::post('/stripe/webhook', [StripeIdentityController::class, 'handleWebhook'
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/session/keep-alive', [AuthController::class, 'keepAlive'])->name('session.keep-alive');
     Route::get('/change-password', [AuthController::class, 'showChangePassword'])->name('password.change');
     Route::post('/change-password', [AuthController::class, 'updateInitialPassword'])->name('password.change.update');
     Route::post('/user/face-reference', [AuthController::class, 'updateFaceReference'])->name('user.face-reference');
@@ -139,7 +140,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::post('/records/{record}/void', [RecordsController::class, 'voidRecord'])->name('records.void');
     Route::post('/records/{record}/book', [RecordsController::class, 'updateBook'])->name('records.update-book');
 
-// Global Search & Centralized Certificate File Storage (Inter-Parish)
+    // Global Search & Centralized Certificate File Storage (Inter-Parish)
     Route::get('/global-search', [GlobalSearchController::class, 'index'])->name('global-search.index');
     Route::post('/global-search/upload-certificate', [GlobalSearchController::class, 'uploadCertificate'])->name('global-search.upload-certificate');
     Route::post('/global-search/share-record/{record}', [GlobalSearchController::class, 'shareRecord'])->name('global-search.share-record');

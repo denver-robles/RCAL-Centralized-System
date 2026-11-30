@@ -437,12 +437,36 @@ class SchedulesController extends Controller
             'requester_name' => ['nullable', 'string', 'max:255'],
             'requester_contact' => ['nullable', 'string', 'regex:/^[0-9]{7}$/'],
             'expected_attendees' => ['nullable', 'integer', 'min:1'],
+            'is_batch' => ['nullable', 'boolean'],
+            'batch_candidates' => ['nullable', 'array', 'max:200'],
+            'batch_candidates.*.candidate_name' => ['required_with:batch_candidates', 'string', 'max:160'],
+            'batch_candidates.*.dob' => ['nullable', 'date'],
+            'batch_candidates.*.father_name' => ['nullable', 'string', 'max:160'],
+            'batch_candidates.*.mother_name' => ['nullable', 'string', 'max:160'],
+            'batch_candidates.*.godparents' => ['nullable', 'string', 'max:500'],
         ], [
             'starts_at.after_or_equal' => 'Sacrament schedule date cannot be scheduled in the past.',
             'requester_contact.regex' => 'Contact number must be exactly 7 digits (e.g., 7562572).',
         ]);
 
+        $batchCandidates = array_values(array_filter(
+            $validated['batch_candidates'] ?? [],
+            fn (array $cand): bool => trim((string) ($cand['candidate_name'] ?? '')) !== ''
+        ));
+        $isBatch = (bool) ($validated['is_batch'] ?? false) && count($batchCandidates) > 0;
+
+        if ($isBatch && empty($validated['expected_attendees'])) {
+            $validated['expected_attendees'] = count($batchCandidates);
+        }
+
         $schedule = $this->scheduleService->bookSacrament($validated, $request->user());
+
+        if ($isBatch) {
+            $specificData = $schedule->specific_data ?? [];
+            $specificData['is_batch'] = true;
+            $specificData['batch_candidates'] = $batchCandidates;
+            $schedule->update(['specific_data' => $specificData]);
+        }
 
         AuditService::record(
             AuditActionEnum::CREATE,
@@ -684,6 +708,77 @@ class SchedulesController extends Controller
                 ]);
 
                 $schedule->update(['record_id' => $record->id]);
+            } elseif ($canonicalType && ! empty($schedule->specific_data['is_batch']) && ! empty($schedule->specific_data['batch_candidates']) && is_array($schedule->specific_data['batch_candidates'])) {
+                // Batch Ceremony (e.g., Community Kumpil / Mass Baptism): transcribe each candidate into consecutive canonical slots
+                $batchCandidates = $schedule->specific_data['batch_candidates'];
+                $batchRecordIds = [];
+                $slotBook = $book;
+                $slotPage = $page;
+                $slotEntry = $entry;
+
+                foreach ($batchCandidates as $idx => $cand) {
+                    $candName = trim((string) ($cand['candidate_name'] ?? ''));
+                    if ($candName === '') {
+                        continue;
+                    }
+
+                    if ($idx > 0) {
+                        $nextSlot = $this->canonService->suggestNextSlot((int) $schedule->parish_id, $canonicalType);
+                        $slotBook = $nextSlot['book_number'];
+                        $slotPage = $nextSlot['page_number'];
+                        $slotEntry = $nextSlot['entry_number'];
+                    }
+
+                    $nameParts = explode(' ', $candName);
+                    $firstName = array_shift($nameParts) ?: 'Unknown';
+                    $lastName = count($nameParts) > 0 ? implode(' ', $nameParts) : 'Unknown';
+
+                    $candPerson = Person::create([
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                        'sex' => ! empty($cand['sex']) ? $cand['sex'] : 'unknown',
+                        'date_of_birth' => ! empty($cand['dob']) ? $cand['dob'] : null,
+                        'mother_name' => ! empty($cand['mother_name']) ? $cand['mother_name'] : null,
+                        'father_name' => ! empty($cand['father_name']) ? $cand['father_name'] : null,
+                    ]);
+
+                    $candGodparents = ! empty($cand['godparents']) ? $cand['godparents'] : $godparentsVal;
+                    $ministerName = $schedule->presidingClergy?->titled_name ?? '';
+                    $candBookData = $canonicalType === 'confirmation'
+                        ? [
+                            'confirmandus' => $candName,
+                            'parentum' => trim(($cand['father_name'] ?? '').' / '.($cand['mother_name'] ?? ''), ' /'),
+                            'patrinorum' => (string) $candGodparents,
+                            'nomen_ministri' => $ministerName,
+                            'observanda' => (string) ($schedule->notes ?? ''),
+                        ]
+                        : [];
+
+                    $candRecord = SacramentalRecord::create([
+                        'person_id' => $candPerson->id,
+                        'sacrament_type' => $canonicalType,
+                        'event_date' => $eventDate,
+                        'originating_parish_id' => $schedule->parish_id,
+                        'performed_by_clergy_id' => $schedule->presiding_clergy_id,
+                        'book_number' => $slotBook,
+                        'page_number' => $slotPage,
+                        'entry_number' => $slotEntry,
+                        'godparents' => $candGodparents,
+                        'book_data' => $candBookData,
+                        'status' => 'registered',
+                    ]);
+
+                    $batchRecordIds[] = $candRecord->id;
+                }
+
+                if (! empty($batchRecordIds)) {
+                    $specificData = $schedule->specific_data ?? [];
+                    $specificData['batch_record_ids'] = $batchRecordIds;
+                    $schedule->update([
+                        'record_id' => $batchRecordIds[0],
+                        'specific_data' => $specificData,
+                    ]);
+                }
             } elseif ($canonicalType) {
                 // Baptism or Confirmation
                 $fullName = $schedule->specific_data['candidate_name']
