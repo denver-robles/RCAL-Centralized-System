@@ -69,6 +69,8 @@ export interface User {
     can_issue_certificates: boolean;
     home_parish_id: number | null;
     home_parish_name?: string | null;
+    home_parish?: Parish | null;
+    is_active?: boolean;
     identity_status?: 'unverified' | 'pending' | 'verified' | 'requires_input';
     id_verified_at?: string | null;
     extracted_id_type?: string | null;
@@ -118,6 +120,11 @@ export interface Clergy {
     ordination_date?: string | null;
     status: string;
     is_active: boolean;
+    assignments?: Array<{
+        is_current: boolean;
+        role?: string | null;
+        parish?: Parish | null;
+    }>;
 }
 
 export interface Person {
@@ -130,6 +137,7 @@ export interface Person {
     full_name: string;
     sort_name: string;
     date_of_birth?: string | null;
+    place_of_birth?: string | null;
     date_of_death?: string | null;
     father_name?: string | null;
     mother_name?: string | null;
@@ -164,6 +172,7 @@ export interface SacramentalRecord {
     event_date: string;
     book_number: number;
     page_number: number;
+    line_number?: number | null;
     entry_number: number;
     citation: string;
     originating_parish_id: number;
@@ -177,6 +186,7 @@ export interface SacramentalRecord {
     register_notes?: string | null;
     book_data?: Record<string, any> | null;
     status: 'registered' | 'annotated' | 'voided';
+    is_shared_globally?: boolean;
     created_at: string;
     annotations?: CanonicalAnnotation[];
 }
@@ -209,6 +219,7 @@ export interface DocumentRequest {
     id: number;
     tracking_code: string;
     parishioner_id: number;
+    parishioner?: User | null;
     targeted_parish_id?: number | null;
     targeted_parish?: Parish | null;
     sacrament_type: SacramentType;
@@ -393,15 +404,41 @@ export interface Transaction {
     updated_at?: string;
 }
 
+export interface ParishionerCertificate {
+    id: number;
+    sacramental_record_id?: number | null;
+    sacramental_record?: SacramentalRecord | null;
+    parish_id: number;
+    parish?: Parish | null;
+    uploaded_by_user_id: number;
+    uploaded_by?: User | null;
+    parishioner_name: string;
+    sacrament_type: string;
+    certificate_number?: string | null;
+    citation?: string | null;
+    event_date?: string | null;
+    father_name?: string | null;
+    mother_name?: string | null;
+    spouse_name?: string | null;
+    file_name: string;
+    file_size: number;
+    mime_type: string;
+    remarks?: string | null;
+    is_shared_globally: boolean;
+    formatted_file_size?: string;
+    created_at: string;
+    updated_at?: string;
+}
+
 export type PageProps<T extends Record<string, unknown> = Record<string, unknown>> = T & {
     auth: {
         user: User | null;
     };
     flash: {
+        status?: string | null;
         success?: string | null;
         error?: string | null;
         warning?: string | null;
-        status?: string | null;
         dev_password?: string | null;
         registered_email?: string | null;
         registered_name?: string | null;

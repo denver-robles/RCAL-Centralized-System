@@ -33,9 +33,11 @@ interface PortalLayoutProps {
 }
 
 export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, subtitle, activeTab }) => {
-    const { auth, flash, curia } = usePage<PageProps>().props;
+    const page = usePage<PageProps>();
+    const { auth, flash, curia } = page.props;
     const user = auth.user;
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+    const [flashVisible, setFlashVisible] = useState(Boolean(flash?.success || flash?.error));
 
     const handleLogout = (e: React.FormEvent) => {
         e.preventDefault();
@@ -60,6 +62,18 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
             window.location.replace('/login');
         }
     }, [user]);
+
+    React.useEffect(() => {
+        if (!flash?.success && !flash?.error) {
+            setFlashVisible(false);
+            return;
+        }
+
+        setFlashVisible(true);
+        const timeout = window.setTimeout(() => setFlashVisible(false), 6000);
+
+        return () => window.clearTimeout(timeout);
+    }, [flash, page.url]);
 
     const isStaff = user?.is_staff ?? false;
     const isAdmin = user?.is_admin || user?.role === 'admin';
@@ -251,7 +265,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
     };
 
     return (
-        <div className="min-h-screen bg-[#fcfaf5] text-[#0b1727] font-sans flex flex-col selection:bg-amber-400 selection:text-slate-950">
+        <div className="min-h-screen w-full overflow-x-hidden bg-[#fcfaf5] text-[#0b1727] font-sans flex flex-col selection:bg-amber-400 selection:text-slate-950">
             {/* Desktop Left Sidebar Navigation */}
             <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:z-50 bg-[#0b1727] border-r border-slate-800/90 text-white">
                 {/* Brand & Archdiocesan Seal Header */}
@@ -516,7 +530,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
             )}
 
             {/* Main Application Area (Padded on desktop for sidebar) */}
-            <div className="lg:pl-64 flex flex-col flex-1">
+            <div className="lg:pl-64 flex flex-col flex-1 min-w-0 w-full">
                 {/* Editorial Warm Ivory / Elevated Header Section */}
                 {title && (
                     <header className="bg-white/90 backdrop-blur-sm border-b border-slate-200/80 px-6 sm:px-10 py-6 sm:py-7 shadow-2xs">
@@ -551,21 +565,45 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 )}
 
                 {/* Flash Messages */}
-                {flash?.success && (
-                    <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-3.5 text-emerald-800 text-sm flex items-center justify-center gap-2 shadow-2xs animate-auth-step">
+                {flashVisible && flash?.success && (
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="relative flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-6 py-3.5 pr-14 text-sm text-emerald-800 shadow-2xs animate-auth-step"
+                    >
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span className="font-semibold">{flash.success}</span>
+                        <button
+                            type="button"
+                            onClick={() => setFlashVisible(false)}
+                            aria-label="Dismiss success notification"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-lg p-1 text-emerald-700 transition hover:bg-emerald-100"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
                     </div>
                 )}
-                {flash?.error && (
-                    <div className="bg-rose-50 border-b border-rose-200 px-6 py-3.5 text-rose-800 text-sm flex items-center justify-center gap-2 shadow-2xs animate-auth-step">
+                {flashVisible && flash?.error && (
+                    <div
+                        role="alert"
+                        aria-live="assertive"
+                        className="relative flex items-center justify-center gap-2 border-b border-rose-200 bg-rose-50 px-6 py-3.5 pr-14 text-sm text-rose-800 shadow-2xs animate-auth-step"
+                    >
                         <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         <span className="font-semibold">{flash.error}</span>
+                        <button
+                            type="button"
+                            onClick={() => setFlashVisible(false)}
+                            aria-label="Dismiss error notification"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-lg p-1 text-rose-700 transition hover:bg-rose-100"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
                     </div>
                 )}
 
                 {/* Viewport Content */}
-                <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 lg:px-10 py-8 animate-page-fade">
+                <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-8 lg:px-10 py-8 animate-page-fade">
                     {children}
                 </main>
 

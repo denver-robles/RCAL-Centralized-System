@@ -359,7 +359,7 @@ function AccountBreakdownCard({
                                     tick={{ fontSize: 11, fill: '#0f172a', fontWeight: 600 }}
                                 />
                                 <Tooltip
-                                    formatter={(value: number) => formatPeso(value)}
+                                    formatter={(value) => formatPeso(Number(value) || 0)}
                                     labelFormatter={(code) => {
                                         const match = items.find((i) => i.account_code === code);
                                         return match ? `${match.account_code} — ${match.account_name}` : String(code);
@@ -437,7 +437,7 @@ export default function AnalyticsWorkspace({
         const query = { ...buildQueryFromFilters(filters), section };
         const params = new URLSearchParams();
         Object.entries(query).forEach(([k, v]) => {
-            if (v !== undefined && v !== null && v !== '') {
+            if (v !== undefined && v !== null && String(v) !== '') {
                 params.set(k, String(v));
             }
         });
@@ -2160,7 +2160,7 @@ export default function AnalyticsWorkspace({
                                             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                                             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
                                             <YAxis tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={formatCompactPeso} width={72} />
-                                            <Tooltip formatter={(value: number) => formatPeso(value)} />
+                                            <Tooltip formatter={(value) => formatPeso(Number(value) || 0)} />
                                             <Legend itemSorter={null} />
                                             <Bar dataKey="cash_in" name="Total Cash In" fill="#10b981" maxBarSize={24} radius={[4, 4, 0, 0]} />
                                             <Bar dataKey="cash_out" name="Total Cash Out" fill="#f43f5e" maxBarSize={24} radius={[4, 4, 0, 0]} />

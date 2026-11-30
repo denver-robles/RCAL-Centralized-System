@@ -6,7 +6,7 @@
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
     <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-        
+
         <!-- Header -->
         <div style="background-color: #0b1727; padding: 28px 32px; text-align: center; border-bottom: 4px solid #f59e0b;">
             <h1 style="color: #ffffff; font-family: Georgia, serif; font-size: 20px; margin: 0; letter-spacing: 0.5px;">

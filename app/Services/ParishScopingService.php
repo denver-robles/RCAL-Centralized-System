@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DocumentRequestStatusEnum;
+use App\Enums\RequestStatusEnum;
 use App\Enums\SacramentTypeEnum;
 use App\Models\CertificateRequest;
 use App\Models\Clergy;
@@ -127,30 +128,37 @@ class ParishScopingService
             });
         }
 
-        $certs = $certQuery->get();
+        $certs = $certQuery->with('linkedDocumentRequest')->get();
         $docs = $docQuery->get();
-        $unlinkedDocs = $docs->filter(fn ($d) => ! $d->certificate_request_id);
+        $unlinkedCerts = $certs->filter(fn ($certificate) => $certificate->linkedDocumentRequest === null);
 
         $docCompleted = $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
+        $certCompleted = $unlinkedCerts->where('status', RequestStatusEnum::ISSUED)->count();
 
         $docPending = $docs->filter(function ($d) {
             $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
 
             return ! in_array($val, ['completed', 'rejected', 'cancelled'], true);
         })->count();
+        $certPending = $unlinkedCerts->filter(fn ($certificate) => $certificate->status?->isOpen())->count();
 
         $docRejected = $docs->filter(function ($d) {
             $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
 
             return in_array($val, ['rejected', 'cancelled'], true);
         })->count();
+        $certRejected = $unlinkedCerts->filter(fn ($certificate) => in_array(
+            $certificate->status,
+            [RequestStatusEnum::REJECTED, RequestStatusEnum::CANCELLED],
+            true
+        ))->count();
 
         return [
-            'open' => $docPending,
-            'issued' => $docCompleted,
-            'pending' => $docPending,
-            'rejected' => $docRejected,
-            'total' => $docs->count(),
+            'open' => $docPending + $certPending,
+            'issued' => $docCompleted + $certCompleted,
+            'pending' => $docPending + $certPending,
+            'rejected' => $docRejected + $certRejected,
+            'total' => $docs->count() + $unlinkedCerts->count(),
             'cert_total' => $certs->count(),
             'doc_total' => $docs->count(),
             'doc_completed' => $docCompleted,

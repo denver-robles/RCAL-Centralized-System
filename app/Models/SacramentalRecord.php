@@ -33,6 +33,9 @@ class SacramentalRecord extends Model
         'book_data',
         'status',
         'voided_reason',
+        'is_shared_globally',
+        'shared_at',
+        'shared_by_user_id',
     ];
 
     /**
@@ -55,7 +58,19 @@ class SacramentalRecord extends Model
             'page_number' => 'integer',
             'entry_number' => 'integer',
             'book_data' => 'array',
+            'is_shared_globally' => 'boolean',
+            'shared_at' => 'datetime',
         ];
+    }
+
+    public function parishionerCertificates(): HasMany
+    {
+        return $this->hasMany(ParishionerCertificate::class, 'sacramental_record_id');
+    }
+
+    public function sharedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'shared_by_user_id');
     }
 
     protected static function booted(): void

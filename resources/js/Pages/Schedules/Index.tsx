@@ -1739,7 +1739,7 @@ export default function Index({
                                                 <span>Sponsored Mass Stipend Received (Base ₱2,000 + Add-ons)</span>
                                             </label>
                                         </>
-                                    ) : (processingSchedule.sacrament_type === 'bone_transfer' || processingSchedule.sacrament_type === 'transfer_of_bones') ? (
+                                    ) : processingSchedule.sacrament_type === 'bone_transfer' ? (
                                         <>
                                             <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800 hover:text-slate-950">
                                                 <input

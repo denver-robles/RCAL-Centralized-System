@@ -335,7 +335,9 @@ export default function Preview({
             });
 
             const mergedPdfBytes = await mergedPdf.save();
-            const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+            const pdfArrayBuffer = new ArrayBuffer(mergedPdfBytes.byteLength);
+            new Uint8Array(pdfArrayBuffer).set(mergedPdfBytes);
+            const blob = new Blob([pdfArrayBuffer], { type: 'application/pdf' });
 
             if (batchPdfUrl) {
                 URL.revokeObjectURL(batchPdfUrl);
