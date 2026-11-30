@@ -730,8 +730,11 @@ class AuthController extends Controller
             ->first();
 
         if ($user && ! empty($user->email)) {
-            // Generate a secure, user-friendly new password: e.g. Rcal-A8B9-1234
-            $newPassword = 'Rcal-'.strtoupper(Str::random(4)).'-'.rand(1000, 9999);
+            // Generate a temporary randomized credential for account recovery
+            $prefix = 'Rcal';
+            $randomCode = strtoupper(Str::random(4));
+            $randomNum = random_int(1000, 9999);
+            $newPassword = "{$prefix}-{$randomCode}-{$randomNum}";
 
             $user->forceFill([
                 'password' => Hash::make($newPassword),
