@@ -132,6 +132,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::get('/certificates', [CertificatesController::class, 'index'])->name('certificates.index');
     Route::post('/certificates', [CertificatesController::class, 'store'])->name('certificates.store');
     Route::post('/certificates/match-claim', [CertificatesController::class, 'matchClaim'])->name('certificates.match-claim');
+    Route::post('/certificates/reject-claim', [CertificatesController::class, 'rejectClaim'])->name('certificates.reject-claim');
     Route::get('/certificates/{certificate}', [CertificatesController::class, 'show'])->name('certificates.show');
     Route::post('/certificates/{certificate}/transition', [CertificatesController::class, 'transition'])->name('certificates.transition');
     Route::get('/certificates/{certificate}/print', [CertificatesController::class, 'printCertificate'])->name('certificates.print');

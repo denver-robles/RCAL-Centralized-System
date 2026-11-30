@@ -199,6 +199,7 @@ export interface CertificateRequest {
     rejected_by_user_id?: number | null;
     rejected_at?: string | null;
     rejection_reason?: string | null;
+    linked_document_request?: DocumentRequest | null;
     created_at: string;
 }
 

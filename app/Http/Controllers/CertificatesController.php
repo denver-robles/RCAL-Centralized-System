@@ -52,7 +52,9 @@ class CertificatesController extends Controller
             $certQuery->whereHas('record', fn ($q) => $q->where('originating_parish_id', $user->home_parish_id));
         }
 
-        if ($certStatus !== 'all' && $certStatus !== '') {
+        if ($tab === 'pending') {
+            $certQuery->where('status', 'pending');
+        } elseif ($certStatus !== 'all' && $certStatus !== '') {
             $certQuery->where('status', $certStatus);
         }
 
@@ -160,8 +162,20 @@ class CertificatesController extends Controller
             });
         }
 
-        if ($docStatus !== 'all' && $docStatus !== '') {
-            $docQuery->where('status', $docStatus);
+        if ($tab === 'pending') {
+            if ($docStatus !== 'all' && $docStatus !== 'pending' && $docStatus !== '') {
+                $docQuery->where('status', $docStatus);
+            } else {
+                $docQuery->whereNotIn('status', ['completed', 'rejected', 'cancelled']);
+            }
+        } elseif ($tab === 'completed') {
+            $docQuery->where('status', 'completed');
+        } elseif ($docStatus !== 'all' && $docStatus !== '') {
+            if ($docStatus === 'pending') {
+                $docQuery->whereNotIn('status', ['completed', 'rejected', 'cancelled']);
+            } else {
+                $docQuery->where('status', $docStatus);
+            }
         }
 
         if ($docSacrament !== 'all' && $docSacrament !== '') {
@@ -527,5 +541,54 @@ class CertificatesController extends Controller
             'certificate_request_id' => $certificate->id,
             'sacrament_type' => $certificate->record?->sacrament_type?->value ?? 'baptism',
         ]);
+    }
+
+    /**
+     * Reject a parishioner document claim and prompt/record the reason.
+     */
+    public function rejectClaim(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'document_request_id' => ['required', 'integer', 'exists:document_requests,id'],
+            'reason' => ['required', 'string', 'min:3', 'max:1000'],
+        ], [
+            'reason.required' => 'A reason for rejecting this document claim is required.',
+        ]);
+
+        $user = $request->user();
+        $doc = DocumentRequest::with(['targetedParish', 'matchedRecord'])->findOrFail($validated['document_request_id']);
+
+        if (! $user->isArchdioceseWide() && $user->home_parish_id && $doc->targeted_parish_id !== $user->home_parish_id) {
+            abort(403, 'Unauthorized to reject claims outside your parish jurisdiction.');
+        }
+
+        $reason = trim($validated['reason']);
+
+        $doc->update([
+            'status' => DocumentRequestStatusEnum::REJECTED,
+            'rejection_reason' => $reason,
+        ]);
+
+        if ($doc->certificate_request_id) {
+            $certificate = CertificateRequest::find($doc->certificate_request_id);
+            if ($certificate && $certificate->status->canTransitionTo(RequestStatusEnum::REJECTED)) {
+                $certificate->update([
+                    'status' => RequestStatusEnum::REJECTED,
+                    'rejected_by_user_id' => $user->id,
+                    'rejected_at' => now(),
+                    'rejection_reason' => $reason,
+                ]);
+            }
+        }
+
+        AuditService::log(
+            $request,
+            AuditActionEnum::STATUS_CHANGE,
+            'document_request',
+            $doc->id,
+            "Claim {$doc->tracking_code} rejected by {$user->username}. Reason: {$reason}"
+        );
+
+        return redirect()->back()->with('success', "Parishioner claim {$doc->tracking_code} rejected.");
     }
 }
