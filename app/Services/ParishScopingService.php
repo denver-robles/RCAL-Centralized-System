@@ -113,7 +113,8 @@ class ParishScopingService
     }
 
     /**
-     * Combined statistics for certificate requests and public document claims.
+     * Combined statistics for certificate requests and public document claims
+     * using single grouped-by-status aggregate queries per table.
      */
     public static function combinedRequestStats(?User $user = null): array
     {
@@ -122,47 +123,76 @@ class ParishScopingService
 
         if ($user && ! $user->isArchdioceseWide()) {
             $certQuery->whereHas('record', fn ($q) => $q->where('originating_parish_id', $user->home_parish_id));
-            $docQuery->where(function ($q) use ($user) {
+            $docQuery->where(function ($q) use ($user): void {
                 $q->where('targeted_parish_id', $user->home_parish_id)
                     ->orWhereHas('matchedRecord', fn ($rq) => $rq->where('originating_parish_id', $user->home_parish_id));
             });
         }
 
-        $certs = $certQuery->with('linkedDocumentRequest')->get();
-        $docs = $docQuery->get();
-        $unlinkedCerts = $certs->filter(fn ($certificate) => $certificate->linkedDocumentRequest === null);
+        $certCounts = $certQuery
+            ->select('status', DB::raw('COUNT(*) as total'))
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->toArray();
 
-        $docCompleted = $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
-        $certCompleted = $unlinkedCerts->where('status', RequestStatusEnum::ISSUED)->count();
+        $docRows = $docQuery
+            ->select(
+                'status',
+                DB::raw('COUNT(*) as total'),
+                DB::raw('SUM(CASE WHEN certificate_request_id IS NULL THEN 1 ELSE 0 END) as unlinked_total')
+            )
+            ->groupBy('status')
+            ->get();
 
-        $docPending = $docs->filter(function ($d) {
-            $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
+        $docAllCounts = [];
+        $docUnlinkedCounts = [];
+        foreach ($docRows as $row) {
+            $statusKey = $row->status instanceof DocumentRequestStatusEnum ? $row->status->value : (string) $row->status;
+            $docAllCounts[$statusKey] = (int) $row->total;
+            $docUnlinkedCounts[$statusKey] = (int) $row->unlinked_total;
+        }
 
-            return ! in_array($val, ['completed', 'rejected', 'cancelled'], true);
-        })->count();
-        $certPending = $unlinkedCerts->filter(fn ($certificate) => $certificate->status?->isOpen())->count();
+        $sumStatuses = static function (array $counts, array $statuses): int {
+            $sum = 0;
+            foreach ($statuses as $status) {
+                $sum += (int) ($counts[$status] ?? 0);
+            }
 
-        $docRejected = $docs->filter(function ($d) {
-            $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
+            return $sum;
+        };
 
-            return in_array($val, ['rejected', 'cancelled'], true);
-        })->count();
-        $certRejected = $unlinkedCerts->filter(fn ($certificate) => in_array(
-            $certificate->status,
-            [RequestStatusEnum::REJECTED, RequestStatusEnum::CANCELLED],
-            true
-        ))->count();
+        $certOpen = $sumStatuses($certCounts, RequestStatusEnum::openValues());
+        $certIssued = $sumStatuses($certCounts, ['issued', 'released', 'completed']);
+        $certRejected = $sumStatuses($certCounts, [RequestStatusEnum::REJECTED->value, RequestStatusEnum::CANCELLED->value]);
+        $certTotal = array_sum(array_map('intval', $certCounts));
+
+        $unlinkedDocOpen = $sumStatuses($docUnlinkedCounts, DocumentRequestStatusEnum::openValues());
+        $unlinkedDocCompleted = $sumStatuses($docUnlinkedCounts, [DocumentRequestStatusEnum::COMPLETED->value]);
+        $unlinkedDocRejected = $sumStatuses($docUnlinkedCounts, [
+            DocumentRequestStatusEnum::REJECTED->value,
+            DocumentRequestStatusEnum::CANCELLED->value,
+            DocumentRequestStatusEnum::RECORD_NOT_FOUND->value,
+        ]);
+        $unlinkedDocTotal = array_sum($docUnlinkedCounts);
+
+        $docAllTotal = array_sum($docAllCounts);
+        $docAllCompleted = $sumStatuses($docAllCounts, [DocumentRequestStatusEnum::COMPLETED->value]);
+        $docAllPending = $sumStatuses($docAllCounts, DocumentRequestStatusEnum::openValues());
+
+        $open = $certOpen + $unlinkedDocOpen;
+        $issued = $certIssued + $unlinkedDocCompleted;
+        $rejected = $certRejected + $unlinkedDocRejected;
 
         return [
-            'open' => $docPending + $certPending,
-            'issued' => $docCompleted + $certCompleted,
-            'pending' => $docPending + $certPending,
-            'rejected' => $docRejected + $certRejected,
-            'total' => $docs->count() + $unlinkedCerts->count(),
-            'cert_total' => $certs->count(),
-            'doc_total' => $docs->count(),
-            'doc_completed' => $docCompleted,
-            'doc_pending' => $docPending,
+            'open' => $open,
+            'issued' => $issued,
+            'pending' => $open,
+            'rejected' => $rejected,
+            'total' => $certTotal + $unlinkedDocTotal,
+            'cert_total' => $certTotal,
+            'doc_total' => $docAllTotal,
+            'doc_completed' => $docAllCompleted,
+            'doc_pending' => $docAllPending,
         ];
     }
 }
