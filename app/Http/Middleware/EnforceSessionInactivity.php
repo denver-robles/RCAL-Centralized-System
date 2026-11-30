@@ -26,6 +26,26 @@ class EnforceSessionInactivity
             return $next($request);
         }
 
+        if (! $user->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            $message = 'This account has been deactivated. Please contact the Archdiocesan Chancery.';
+
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                return response()->json(['message' => $message], 401);
+            }
+
+            $request->session()->flash('error', $message);
+
+            if ($request->header('X-Inertia')) {
+                return Inertia::location(route('login'));
+            }
+
+            return redirect()->route('login')->with('error', $message);
+        }
+
         $timeoutMinutes = max(1, (int) config('session.inactivity_timeout', 5));
         $currentSessionId = $request->session()->getId();
 

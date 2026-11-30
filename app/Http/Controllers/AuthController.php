@@ -633,13 +633,8 @@ class AuthController extends Controller
             'last_name' => ['required', 'string', 'max:60'],
             'name_suffix' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
-<<<<<<< HEAD
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
-            'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
-=======
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
-            'phone' => ['required', 'string', 'max:30'],
->>>>>>> 251e3abb33158a6e112bce776aa17780010ca71c
+            'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
             'home_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'privacy_consent' => ['accepted'],

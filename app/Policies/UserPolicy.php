@@ -39,7 +39,29 @@ class UserPolicy
     }
 
     /**
-     * Determine whether the user can delete/deactivate an account.
+     * Determine whether the user can deactivate an active parishioner account.
+     */
+    public function deactivate(User $user, User $model): bool
+    {
+        return $user->canManageUsers()
+            && (int) $user->id !== (int) $model->id
+            && $model->isParishioner()
+            && $model->is_active;
+    }
+
+    /**
+     * Determine whether the user can activate an inactive parishioner account.
+     */
+    public function activate(User $user, User $model): bool
+    {
+        return $user->canManageUsers()
+            && (int) $user->id !== (int) $model->id
+            && $model->isParishioner()
+            && ! $model->is_active;
+    }
+
+    /**
+     * Determine whether the user can delete an account.
      * Prevents self-deletion and blocks removal of active parishioner accounts.
      */
     public function delete(User $user, User $model): bool

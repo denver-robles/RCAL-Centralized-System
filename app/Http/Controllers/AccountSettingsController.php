@@ -76,13 +76,8 @@ class AccountSettingsController extends Controller
             'middle_name' => ['nullable', 'string', 'max:60'],
             'last_name' => ['nullable', 'string', 'max:60'],
             'name_suffix' => ['nullable', 'string', 'max:20'],
-<<<<<<< HEAD
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
-=======
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
-            'phone' => ['required', 'string', 'max:30'],
->>>>>>> 251e3abb33158a6e112bce776aa17780010ca71c
+            'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
             'postal_address' => ['nullable', 'string', 'max:500'],
             'date_of_birth' => ['nullable', 'date'],
         ]);

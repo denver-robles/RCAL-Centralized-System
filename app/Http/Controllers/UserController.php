@@ -226,7 +226,65 @@ class UserController extends Controller
     }
 
     /**
-     * Delete / Deactivate a user account with audit trail and self-deletion guard.
+     * Deactivate an active parishioner account with an audit trail.
+     */
+    public function deactivate(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('deactivate', $user);
+
+        $actor = $request->user();
+        $username = $user->username;
+
+        $user->forceFill([
+            'is_active' => false,
+            'active_session_id' => null,
+            'last_activity_at' => null,
+        ])->save();
+
+        AuditService::record(
+            action: AuditActionEnum::STATUS_CHANGE,
+            subject: $user,
+            oldValues: ['is_active' => true],
+            newValues: ['is_active' => false],
+            note: "Parishioner account {$username} deactivated by {$actor->username}",
+            user: $actor
+        );
+
+        return redirect()->route('users.index')
+            ->with('success', "Account '{$username}' deactivated. It can now be removed if no longer needed.");
+    }
+
+    /**
+     * Activate an inactive parishioner account with an audit trail.
+     */
+    public function activate(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('activate', $user);
+
+        $actor = $request->user();
+        $username = $user->username;
+
+        $user->forceFill([
+            'is_active' => true,
+            'active_session_id' => null,
+            'last_activity_at' => null,
+        ])->save();
+
+        AuditService::record(
+            action: AuditActionEnum::STATUS_CHANGE,
+            subject: $user,
+            oldValues: ['is_active' => false],
+            newValues: ['is_active' => true],
+            note: "Parishioner account {$username} reactivated by {$actor->username}",
+            user: $actor
+        );
+
+        return redirect()->route('users.index')
+            ->with('success', "Account '{$username}' activated. The parishioner can sign in again.");
+    }
+
+    /**
+     * Delete a user account with an audit trail and self-deletion guard.
      */
     public function destroy(Request $request, User $user): RedirectResponse
     {

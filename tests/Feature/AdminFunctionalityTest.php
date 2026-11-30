@@ -177,7 +177,7 @@ class AdminFunctionalityTest extends TestCase
         $this->assertSoftDeleted('users', ['id' => $created->id]);
     }
 
-    public function test_admin_can_remove_inactive_parishioner_but_not_active_parishioner(): void
+    public function test_admin_can_deactivate_then_remove_active_parishioner_accounts(): void
     {
         $activeParishioner = User::create([
             'username' => 'active_parishioner',
@@ -203,13 +203,86 @@ class AdminFunctionalityTest extends TestCase
         $this->assertDatabaseHas('users', [
             'id' => $activeParishioner->id,
             'deleted_at' => null,
+            'is_active' => true,
         ]);
 
-        // Inactive parishioner can be deleted
+        $this->actingAs($this->staff)
+            ->post("/users/{$activeParishioner->id}/deactivate")
+            ->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->post("/users/{$activeParishioner->id}/deactivate")
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $activeParishioner->id,
+            'deleted_at' => null,
+            'is_active' => false,
+            'active_session_id' => null,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $this->admin->id,
+            'action' => AuditActionEnum::STATUS_CHANGE->value,
+            'subject_type' => 'User',
+            'subject_id' => $activeParishioner->id,
+        ]);
+
+        $this->actingAs($activeParishioner->fresh())
+            ->get(route('portal.dashboard'))
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Deactivated parishioner can be soft-deleted
+        $this->actingAs($this->admin)
+            ->delete("/users/{$activeParishioner->id}")
+            ->assertRedirect(route('users.index'));
+        $this->assertSoftDeleted('users', ['id' => $activeParishioner->id]);
+
+        // Already inactive parishioner can still be deleted directly
         $this->actingAs($this->admin)
             ->delete("/users/{$inactiveParishioner->id}")
             ->assertRedirect(route('users.index'));
 
         $this->assertSoftDeleted('users', ['id' => $inactiveParishioner->id]);
+    }
+
+    public function test_admin_can_activate_inactive_parishioner_accounts(): void
+    {
+        $parishioner = User::create([
+            'username' => 'inactive_parishioner',
+            'email' => 'inactive@parishioner.ph',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('password'),
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($this->staff)
+            ->post("/users/{$parishioner->id}/activate")
+            ->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->post("/users/{$parishioner->id}/activate")
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $parishioner->id,
+            'deleted_at' => null,
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $this->admin->id,
+            'action' => AuditActionEnum::STATUS_CHANGE->value,
+            'subject_type' => 'User',
+            'subject_id' => $parishioner->id,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post("/users/{$parishioner->id}/activate")
+            ->assertForbidden();
+        $this->actingAs($this->admin)
+            ->delete("/users/{$parishioner->id}")
+            ->assertForbidden();
     }
 }

@@ -181,6 +181,27 @@ export default function Dashboard({
                                     <span>Canonical Records</span>
                                 </Link>
                                 <Link
+                                    href="/schedules"
+                                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
+                                >
+                                    <Calendar className="w-4 h-4 text-amber-400" />
+                                    <span>Sacrament Schedules</span>
+                                </Link>
+                                <Link
+                                    href="/ledger"
+                                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
+                                >
+                                    <Activity className="w-4 h-4 text-amber-400" />
+                                    <span>Parish Ledger</span>
+                                </Link>
+                                <Link
+                                    href="/certificates"
+                                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
+                                >
+                                    <FileCheck className="w-4 h-4 text-amber-400" />
+                                    <span>Certificate Service</span>
+                                </Link>
+                                <Link
                                     href="/users"
                                     className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
                                 >
@@ -240,7 +261,6 @@ export default function Dashboard({
                     {/* Left Column (2/3): Urgent Certificate Queue & Recent Inscriptions */}
                     <div className="lg:col-span-2 space-y-7">
                         {/* Urgent Certificate Processing Queue */}
-                        {!isAdmin && (
                         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
                                 <div className="flex items-center gap-2.5">
@@ -331,7 +351,6 @@ export default function Dashboard({
                                 </table>
                             </div>
                         </div>
-                        )}
 
                         {/* Recent Canonical Folio Inscriptions */}
                         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
@@ -429,7 +448,6 @@ export default function Dashboard({
                     {/* Right Column (1/3): Timetable, Sacraments Breakdown & Shortcuts */}
                     <div className="space-y-7">
                         {/* Upcoming Sacrament Liturgy Timetable */}
-                        {!isAdmin && (
                         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
                             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 mb-4">
                                 <div className="flex items-center gap-2">
@@ -488,7 +506,6 @@ export default function Dashboard({
                                 )}
                             </div>
                         </div>
-                        )}
 
                         {/* Quick Command Shortcuts */}
                         <div className="bg-[#0b1727] text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800 space-y-3 relative overflow-hidden">
@@ -555,6 +572,39 @@ export default function Dashboard({
                                             <div className="flex items-center gap-2.5">
                                                 <UserCheck className="w-4 h-4 text-amber-400" />
                                                 <span>Accounts Management</span>
+                                            </div>
+                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                                        </Link>
+
+                                        <Link
+                                            href="/schedules"
+                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <Calendar className="w-4 h-4 text-amber-400" />
+                                                <span>Sacrament Schedules</span>
+                                            </div>
+                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                                        </Link>
+
+                                        <Link
+                                            href="/ledger"
+                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <Activity className="w-4 h-4 text-amber-400" />
+                                                <span>Parish Ledger</span>
+                                            </div>
+                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                                        </Link>
+
+                                        <Link
+                                            href="/certificates"
+                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <FileCheck className="w-4 h-4 text-amber-400" />
+                                                <span>Certificate Service</span>
                                             </div>
                                             <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
                                         </Link>

@@ -33,6 +33,10 @@ interface Props extends PageProps {
 export default function Index({ users, parishes = [], filters, tableState, groupSummaries = [], currentUserId }: Props) {
     const [userToDelete, setUserToDelete] = useState<User | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [userToActivate, setUserToActivate] = useState<User | null>(null);
+    const [isActivating, setIsActivating] = useState(false);
+    const [userToDeactivate, setUserToDeactivate] = useState<User | null>(null);
+    const [isDeactivating, setIsDeactivating] = useState(false);
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -71,6 +75,28 @@ export default function Index({ users, parishes = [], filters, tableState, group
             onFinish: () => {
                 setIsDeleting(false);
                 setUserToDelete(null);
+            },
+        });
+    };
+
+    const confirmDeactivate = () => {
+        if (!userToDeactivate) return;
+        setIsDeactivating(true);
+        router.post(`/users/${userToDeactivate.id}/deactivate`, {}, {
+            onFinish: () => {
+                setIsDeactivating(false);
+                setUserToDeactivate(null);
+            },
+        });
+    };
+
+    const confirmActivate = () => {
+        if (!userToActivate) return;
+        setIsActivating(true);
+        router.post(`/users/${userToActivate.id}/activate`, {}, {
+            onFinish: () => {
+                setIsActivating(false);
+                setUserToActivate(null);
             },
         });
     };
@@ -243,12 +269,45 @@ export default function Index({ users, parishes = [], filters, tableState, group
 
                 if (isActiveParishioner) {
                     return (
-                        <span
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-medium"
-                            title="Only inactive parishioner accounts can be removed"
-                        >
-                            Active Parishioner
-                        </span>
+                        <div className="inline-flex items-center justify-end gap-2">
+                            <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-medium"
+                                title="Deactivate this account before it can be removed"
+                            >
+                                Active Parishioner
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setUserToDeactivate(u)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                            >
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                Deactivate
+                            </button>
+                        </div>
+                    );
+                }
+
+                if (isInactiveParishioner) {
+                    return (
+                        <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setUserToActivate(u)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                            >
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                Activate
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setUserToDelete(u)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Remove Inactive
+                            </button>
+                        </div>
                     );
                 }
 
@@ -259,7 +318,7 @@ export default function Index({ users, parishes = [], filters, tableState, group
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
                     >
                         <Trash2 className="w-3.5 h-3.5" />
-                        {isInactiveParishioner ? 'Remove Inactive' : 'Remove Account'}
+                        Remove Account
                     </button>
                 );
             },
@@ -269,7 +328,7 @@ export default function Index({ users, parishes = [], filters, tableState, group
     return (
         <PortalLayout
             title="Accounts Management"
-            subtitle="Register parish staff accounts, manage diocesan access roles, and remove inactive parishioner accounts"
+            subtitle="Register parish staff accounts, manage access roles, deactivate active parishioner accounts, and remove inactive accounts"
             activeTab="users"
         >
             <Head title="Accounts Management - RCAL PIMS" />
@@ -280,7 +339,7 @@ export default function Index({ users, parishes = [], filters, tableState, group
                         System Accounts &amp; Parish Staff Directory
                     </h2>
                     <p className="text-sm text-slate-600 mt-0.5">
-                        Register new parish staff accounts, manage staff access, or remove inactive parishioner accounts.
+                        Register parish staff accounts, manage access, deactivate active parishioner accounts, or remove inactive accounts.
                     </p>
                 </div>
 
@@ -564,6 +623,116 @@ export default function Index({ users, parishes = [], filters, tableState, group
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Deactivate Parishioner Account */}
+            {userToDeactivate && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
+                    onClick={() => setUserToDeactivate(null)}
+                >
+                    <div
+                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                                <AlertTriangle className="w-5 h-5 text-amber-400" />
+                                Deactivate Parishioner Account
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setUserToDeactivate(null)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <p className="text-sm text-slate-700 leading-relaxed">
+                                Deactivate the account for{' '}
+                                <strong className="text-slate-900">
+                                    {userToDeactivate.display_name || userToDeactivate.username}
+                                </strong>
+                                ? They will no longer be able to sign in. Existing sacramental records and audit history will be preserved.
+                            </p>
+
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                <button
+                                    type="button"
+                                    onClick={() => setUserToDeactivate(null)}
+                                    className="btn-cancel"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={confirmDeactivate}
+                                    disabled={isDeactivating}
+                                    className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold rounded-full text-sm transition shadow-sm disabled:opacity-60"
+                                >
+                                    {isDeactivating ? 'Deactivating...' : 'Confirm Deactivation'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Activate Parishioner Account */}
+            {userToActivate && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
+                    onClick={() => setUserToActivate(null)}
+                >
+                    <div
+                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-emerald-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-emerald-500 text-white">
+                            <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                                Activate Parishioner Account
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setUserToActivate(null)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <p className="text-sm text-slate-700 leading-relaxed">
+                                Activate the account for{' '}
+                                <strong className="text-slate-900">
+                                    {userToActivate.display_name || userToActivate.username}
+                                </strong>
+                                ? The parishioner will be able to sign in again. Existing records and audit history are preserved.
+                            </p>
+
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                <button
+                                    type="button"
+                                    onClick={() => setUserToActivate(null)}
+                                    className="btn-cancel"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={confirmActivate}
+                                    disabled={isActivating}
+                                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-full text-sm transition shadow-sm disabled:opacity-60"
+                                >
+                                    {isActivating ? 'Activating...' : 'Confirm Activation'}
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}

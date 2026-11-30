@@ -197,6 +197,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::post('/clergy', [ClergyController::class, 'store'])->name('clergy.store');
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+    Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
     // Chancery Curia Audit & Analytics
