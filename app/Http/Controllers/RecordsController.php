@@ -134,6 +134,7 @@ class RecordsController extends Controller
             'groupable' => ['sacrament_type', 'year', 'parish', 'book_number', 'clergy'],
             'defaultSort' => 'event_date',
             'defaultDirection' => 'desc',
+            'defaultGroup' => $user->isAdmin() ? 'parish' : '',
             'defaultPerPage' => 20,
         ]);
 
@@ -249,6 +250,10 @@ class RecordsController extends Controller
     {
         $user = $request->user();
 
+        if ($user->isAdmin()) {
+            abort(403, 'Access denied. System administrators have view-only access to canonical records.');
+        }
+
         $parishes = $user->isArchdioceseWide()
             ? Parish::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'city_municipality'])
             : Parish::query()->where('id', $user->home_parish_id)->get(['id', 'name', 'city_municipality']);
@@ -276,6 +281,10 @@ class RecordsController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if ($request->user()->isAdmin()) {
+            abort(403, 'Access denied. System administrators have view-only access to canonical records.');
+        }
+
         $validated = $request->validate([
             'originating_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'sacrament_type' => ['required', 'string', 'in:baptism,confirmation,marriage,death'],
@@ -780,7 +789,7 @@ class RecordsController extends Controller
     {
         $user = $request->user();
 
-        if (! $user->isArchdioceseWide() && (int) $user->home_parish_id !== (int) $record->originating_parish_id) {
+        if (! ParishScopingService::canWriteRecord($user, $record)) {
             abort(403, 'Unauthorized to void record.');
         }
 

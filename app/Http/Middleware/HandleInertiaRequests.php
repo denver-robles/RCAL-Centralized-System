@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
                     'role' => $user->role?->value,
                     'role_label' => $user->role?->label(),
                     'is_staff' => $user->isStaff(),
+                    'is_admin' => $user->isAdmin(),
                     'is_parishioner' => $user->isParishioner(),
                     'is_archdiocese_wide' => $user->isArchdioceseWide(),
                     'can_issue_certificates' => $user->canIssueCertificates(),

@@ -62,7 +62,7 @@ class ParishScopingService
 
     public static function canWriteRecord(?User $user, SacramentalRecord $record): bool
     {
-        if (! $user) {
+        if (! $user || $user->isAdmin()) {
             return false;
         }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditActionEnum;
+use App\Enums\RoleEnum;
 use App\Models\Parish;
 use App\Models\User;
 use App\Services\AuditService;
@@ -11,6 +12,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -126,6 +130,99 @@ class UserController extends Controller
             'groupSummaries' => $groupSummaries,
             'currentUserId' => $user->id,
         ]);
+    }
+
+    /**
+     * Register a new parish staff or diocesan account.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', User::class);
+
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $usernameInput = trim((string) $request->input('username', ''));
+        $request->merge([
+            'email' => $email,
+            'username' => $usernameInput !== '' ? $usernameInput : null,
+        ]);
+
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:60'],
+            'middle_name' => ['nullable', 'string', 'max:60'],
+            'last_name' => ['required', 'string', 'max:60'],
+            'username' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9._-]+$/', Rule::unique('users', 'username')],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'role' => [
+                'required',
+                'string',
+                Rule::in([
+                    RoleEnum::PARISH_STAFF->value,
+                    RoleEnum::CHANCERY->value,
+                    RoleEnum::CLERGY->value,
+                    RoleEnum::VIEWER->value,
+                ]),
+            ],
+            'home_parish_id' => ['nullable', 'integer', 'exists:parishes,id', 'required_if:role,'.RoleEnum::PARISH_STAFF->value],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'home_parish_id.required_if' => 'An assigned parish is required for Parish Staff accounts.',
+        ]);
+
+        $firstName = trim($validated['first_name']);
+        $middleName = ! empty($validated['middle_name']) ? trim($validated['middle_name']) : null;
+        $lastName = trim($validated['last_name']);
+        $displayName = trim("{$firstName} ".($middleName ? "{$middleName} " : '').$lastName);
+
+        if (! empty($validated['username'])) {
+            $username = $validated['username'];
+        } else {
+            $baseUsername = Str::slug("{$firstName}.{$lastName}", '.');
+            if ($baseUsername === '') {
+                $baseUsername = explode('@', $validated['email'])[0];
+            }
+            $baseUsername = substr($baseUsername, 0, 60);
+
+            $username = $baseUsername;
+            $counter = 1;
+            while (User::withTrashed()->where('username', $username)->exists()) {
+                $username = $baseUsername.$counter;
+                $counter++;
+            }
+        }
+
+        $roleEnum = RoleEnum::from($validated['role']);
+        $parishId = $roleEnum === RoleEnum::CHANCERY
+            ? null
+            : ($validated['home_parish_id'] ?? null);
+
+        $created = User::create([
+            'username' => $username,
+            'email' => $validated['email'],
+            'display_name' => $displayName,
+            'first_name' => $firstName,
+            'middle_name' => $middleName,
+            'last_name' => $lastName,
+            'role' => $roleEnum,
+            'password' => Hash::make($validated['password']),
+            'must_change_password' => false,
+            'home_parish_id' => $parishId,
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        AuditService::log(
+            $request,
+            AuditActionEnum::CREATE,
+            'user',
+            $created->id,
+            "Account {$created->username} ({$roleEnum->value}) registered by {$request->user()->username}",
+            $created
+        );
+
+        return redirect()->route('users.index')
+            ->with('success', "Account '{$created->username}' ({$roleEnum->label()}) has been registered successfully.");
     }
 
     /**

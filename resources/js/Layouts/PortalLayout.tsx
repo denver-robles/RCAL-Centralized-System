@@ -76,6 +76,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
     }, [flash, page.url]);
 
     const isStaff = user?.is_staff ?? false;
+    const isAdmin = user?.is_admin || user?.role === 'admin';
 
     // Navigation links helper
     const renderNavLinks = (onItemClick?: () => void) => {
@@ -112,45 +113,49 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                 <span>Canonical Records</span>
                             </Link>
 
-                            <Link
-                                href="/certificate-templates"
-                                onClick={onItemClick}
-                                className={linkClass(
-                                    activeTab === 'certificate_templates' ||
-                                    activeTab === 'certificates' ||
-                                    activeTab === 'certificate_services'
-                                )}
-                            >
-                                <FileCheck className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Certificate Services</span>
-                            </Link>
+                            {!isAdmin && (
+                                <>
+                                    <Link
+                                        href="/certificate-templates"
+                                        onClick={onItemClick}
+                                        className={linkClass(
+                                            activeTab === 'certificate_templates' ||
+                                            activeTab === 'certificates' ||
+                                            activeTab === 'certificate_services'
+                                        )}
+                                    >
+                                        <FileCheck className="w-4 h-4 shrink-0 text-amber-400" />
+                                        <span>Certificate Services</span>
+                                    </Link>
 
-                            <Link
-                                href="/schedules"
-                                onClick={onItemClick}
-                                className={linkClass(activeTab === 'schedules' || activeTab === 'schedules_calendar')}
-                            >
-                                <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Sacrament Schedules</span>
-                            </Link>
+                                    <Link
+                                        href="/schedules"
+                                        onClick={onItemClick}
+                                        className={linkClass(activeTab === 'schedules' || activeTab === 'schedules_calendar')}
+                                    >
+                                        <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
+                                        <span>Sacrament Schedules</span>
+                                    </Link>
 
-                            <Link
-                                href="/schedules/settings"
-                                onClick={onItemClick}
-                                className={linkClass(activeTab === 'schedules_settings')}
-                            >
-                                <Settings className="w-4 h-4 shrink-0 text-slate-400" />
-                                <span>Sacrament Settings</span>
-                            </Link>
+                                    <Link
+                                        href="/schedules/settings"
+                                        onClick={onItemClick}
+                                        className={linkClass(activeTab === 'schedules_settings')}
+                                    >
+                                        <Settings className="w-4 h-4 shrink-0 text-slate-400" />
+                                        <span>Sacrament Settings</span>
+                                    </Link>
 
-                            <Link
-                                href="/ledger"
-                                onClick={onItemClick}
-                                className={linkClass(activeTab === 'ledger')}
-                            >
-                                <Receipt className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Parish Ledger</span>
-                            </Link>
+                                    <Link
+                                        href="/ledger"
+                                        onClick={onItemClick}
+                                        className={linkClass(activeTab === 'ledger')}
+                                    >
+                                        <Receipt className="w-4 h-4 shrink-0 text-amber-400" />
+                                        <span>Parish Ledger</span>
+                                    </Link>
+                                </>
+                            )}
                         </nav>
                     </div>
 
@@ -176,7 +181,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                         className={linkClass(activeTab === 'users')}
                                     >
                                         <UserCheck className="w-4 h-4 shrink-0 text-amber-400" />
-                                        <span>Account Directory</span>
+                                        <span>Accounts Management</span>
                                     </Link>
                                     <Link
                                         href="/audit"

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import DataTable, {
     DataTableColumn,
@@ -10,7 +10,7 @@ import DataTable, {
     DataTableState,
 } from '@/Components/DataTable';
 import { PageProps, Parish, User } from '@/types';
-import { Users as UsersIcon, Trash2, AlertTriangle, X } from 'lucide-react';
+import { Users as UsersIcon, Trash2, AlertTriangle, X, UserPlus, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 interface PaginatedData<T> extends DataTablePagination {
     data: T[];
@@ -33,6 +33,36 @@ interface Props extends PageProps {
 export default function Index({ users, parishes = [], filters, tableState, groupSummaries = [], currentUserId }: Props) {
     const [userToDelete, setUserToDelete] = useState<User | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+    const createForm = useForm({
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        username: '',
+        email: '',
+        phone: '',
+        role: 'parish_staff',
+        home_parish_id: parishes.length > 0 ? String(parishes[0].id) : '',
+        password: '',
+        password_confirmation: '',
+    });
+
+    const handleCreateSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        createForm.post('/users', {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCreateModalOpen(false);
+                createForm.reset();
+                if (parishes.length > 0) {
+                    createForm.setData('home_parish_id', String(parishes[0].id));
+                }
+            },
+        });
+    };
 
     const confirmDelete = () => {
         if (!userToDelete) return;
@@ -55,10 +85,11 @@ export default function Index({ users, parishes = [], filters, tableState, group
                 allValue: 'all',
                 allLabel: 'All Access Roles',
                 options: [
-                    { value: 'curia_admin', label: 'Curia Administrator' },
-                    { value: 'chancery_staff', label: 'Chancery Staff' },
-                    { value: 'parish_priest', label: 'Parish Priest' },
+                    { value: 'admin', label: 'System Administrator' },
+                    { value: 'chancery', label: 'Chancery Office' },
                     { value: 'parish_staff', label: 'Parish Staff' },
+                    { value: 'clergy', label: 'Clergy' },
+                    { value: 'viewer', label: 'Read-only' },
                     { value: 'parishioner', label: 'Parishioner' },
                 ],
             },
@@ -199,18 +230,36 @@ export default function Index({ users, parishes = [], filters, tableState, group
             cellClassName: 'whitespace-nowrap',
             render: (u) => {
                 const isSelf = u.id === currentUserId;
-                return isSelf ? (
-                    <span className="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200">
-                        Your Account
-                    </span>
-                ) : (
+                const isActiveParishioner = u.role === 'parishioner' && Boolean(u.is_active);
+                const isInactiveParishioner = u.role === 'parishioner' && !u.is_active;
+
+                if (isSelf) {
+                    return (
+                        <span className="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200">
+                            Your Account
+                        </span>
+                    );
+                }
+
+                if (isActiveParishioner) {
+                    return (
+                        <span
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-medium"
+                            title="Only inactive parishioner accounts can be removed"
+                        >
+                            Active Parishioner
+                        </span>
+                    );
+                }
+
+                return (
                     <button
                         type="button"
                         onClick={() => setUserToDelete(u)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
                     >
                         <Trash2 className="w-3.5 h-3.5" />
-                        Delete Account
+                        {isInactiveParishioner ? 'Remove Inactive' : 'Remove Account'}
                     </button>
                 );
             },
@@ -219,11 +268,31 @@ export default function Index({ users, parishes = [], filters, tableState, group
 
     return (
         <PortalLayout
-            title="Account Directory Management"
-            subtitle="Curia user accounts, diocesan access roles, and account lifecycle management"
+            title="Accounts Management"
+            subtitle="Register parish staff accounts, manage diocesan access roles, and remove inactive parishioner accounts"
             activeTab="users"
         >
-            <Head title="Account Directory - RCAL PIMS" />
+            <Head title="Accounts Management - RCAL PIMS" />
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0b1727]">
+                        System Accounts &amp; Parish Staff Directory
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-0.5">
+                        Register new parish staff accounts, manage staff access, or remove inactive parishioner accounts.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => setCreateModalOpen(true)}
+                    className="btn-primary inline-flex items-center gap-2 whitespace-nowrap text-sm py-2.5 px-5 cursor-pointer"
+                >
+                    <UserPlus className="w-4 h-4 text-amber-400" />
+                    <span>Register Parish Staff</span>
+                </button>
+            </div>
 
             <DataTable<User>
                 title={
@@ -248,6 +317,256 @@ export default function Index({ users, parishes = [], filters, tableState, group
                 emptyTitle="No accounts found matching current search."
                 emptyDescription="Try modifying the search query, access role, or parish filter."
             />
+
+            {/* Modal: Register Parish Staff Account */}
+            {createModalOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs overflow-y-auto"
+                    onClick={() => setCreateModalOpen(false)}
+                >
+                    <div
+                        className="w-full max-w-xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step my-auto"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                                <UserPlus className="w-5 h-5 text-amber-400" />
+                                Register Parish Staff Account
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setCreateModalOpen(false)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        First Name <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={createForm.data.first_name}
+                                        onChange={(e) => createForm.setData('first_name', e.target.value)}
+                                        placeholder="Juan"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.first_name && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.first_name}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Middle Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={createForm.data.middle_name}
+                                        onChange={(e) => createForm.setData('middle_name', e.target.value)}
+                                        placeholder="Optional"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Last Name <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={createForm.data.last_name}
+                                        onChange={(e) => createForm.setData('last_name', e.target.value)}
+                                        placeholder="Dela Cruz"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.last_name && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.last_name}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Email Address <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="email"
+                                        required
+                                        value={createForm.data.email}
+                                        onChange={(e) => createForm.setData('email', e.target.value)}
+                                        placeholder="staff@parish.rcal.ph"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.email && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.email}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Username <span className="text-slate-400 font-normal">(Auto if blank)</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={createForm.data.username}
+                                        onChange={(e) => createForm.setData('username', e.target.value)}
+                                        placeholder="juan.delacruz"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.username && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.username}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Access Role <span className="text-rose-500">*</span>
+                                    </label>
+                                    <select
+                                        value={createForm.data.role}
+                                        onChange={(e) => createForm.setData('role', e.target.value)}
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    >
+                                        <option value="parish_staff">Parish Staff</option>
+                                        <option value="chancery">Chancery Office</option>
+                                        <option value="clergy">Clergy</option>
+                                        <option value="viewer">Read-only Viewer</option>
+                                    </select>
+                                    {createForm.errors.role && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.role}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Assigned Parish {createForm.data.role === 'parish_staff' && <span className="text-rose-500">*</span>}
+                                    </label>
+                                    <select
+                                        required={createForm.data.role === 'parish_staff'}
+                                        disabled={createForm.data.role === 'chancery'}
+                                        value={createForm.data.role === 'chancery' ? '' : createForm.data.home_parish_id}
+                                        onChange={(e) => createForm.setData('home_parish_id', e.target.value)}
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-slate-100"
+                                    >
+                                        <option value="">
+                                            {createForm.data.role === 'chancery' ? 'Archdiocese Curia (All Parishes)' : 'Select assigned parish'}
+                                        </option>
+                                        {parishes.map((p) => (
+                                            <option key={p.id} value={String(p.id)}>
+                                                {p.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {createForm.errors.home_parish_id && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.home_parish_id}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Contact Number
+                                </label>
+                                <input
+                                    type="tel"
+                                    value={createForm.data.phone}
+                                    onChange={(e) => createForm.setData('phone', e.target.value)}
+                                    placeholder="0917 123 4567"
+                                    className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                />
+                                {createForm.errors.phone && (
+                                    <p className="text-rose-600 text-xs mt-1">{createForm.errors.phone}</p>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Password (min 8) <span className="text-rose-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? 'text' : 'password'}
+                                            required
+                                            minLength={8}
+                                            value={createForm.data.password}
+                                            onChange={(e) => createForm.setData('password', e.target.value)}
+                                            className="w-full rounded-xl border-slate-300 text-sm pr-9 focus:border-amber-500 focus:ring-amber-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                                        >
+                                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                    {createForm.errors.password && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.password}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Confirm Password <span className="text-rose-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showConfirmPassword ? 'text' : 'password'}
+                                            required
+                                            minLength={8}
+                                            value={createForm.data.password_confirmation}
+                                            onChange={(e) => createForm.setData('password_confirmation', e.target.value)}
+                                            className="w-full rounded-xl border-slate-300 text-sm pr-9 focus:border-amber-500 focus:ring-amber-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                                        >
+                                            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2">
+                                <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                <span>
+                                    The newly registered staff member will immediately be able to sign in with their email or username and assigned parish scope.
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateModalOpen(false)}
+                                    className="btn-cancel"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={createForm.processing}
+                                    className="btn-primary px-5 py-2.5 text-sm disabled:opacity-60 cursor-pointer"
+                                >
+                                    {createForm.processing ? 'Registering...' : 'Register Account'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Modal: Delete Account Confirmation */}
             {userToDelete && (

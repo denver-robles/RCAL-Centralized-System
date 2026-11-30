@@ -45,7 +45,7 @@ enum RoleEnum: string
 
     public function canIssueCertificates(): bool
     {
-        return in_array($this, [self::ADMIN, self::CHANCERY, self::PARISH_STAFF], true);
+        return in_array($this, [self::CHANCERY, self::PARISH_STAFF], true);
     }
 
     public function canViewRegisters(): bool
@@ -60,12 +60,12 @@ enum RoleEnum: string
 
     public function canManageSchedules(): bool
     {
-        return in_array($this, [self::ADMIN, self::CHANCERY, self::PARISH_STAFF], true);
+        return in_array($this, [self::CHANCERY, self::PARISH_STAFF], true);
     }
 
     public function canHandleRequests(): bool
     {
-        return in_array($this, [self::ADMIN, self::CHANCERY, self::PARISH_STAFF], true);
+        return in_array($this, [self::CHANCERY, self::PARISH_STAFF], true);
     }
 
     public function canViewAuditLog(): bool

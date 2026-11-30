@@ -24,6 +24,7 @@ class DataTableService
      *     groupable?: array<int, string>,
      *     defaultSort?: string,
      *     defaultDirection?: 'asc'|'desc',
+     *     defaultGroup?: string,
      *     defaultPerPage?: int,
      *     pageName?: string
      * }  $config
@@ -43,6 +44,7 @@ class DataTableService
         $groupable = $config['groupable'] ?? [];
         $defaultSort = (string) ($config['defaultSort'] ?? 'id');
         $defaultDirection = ($config['defaultDirection'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+        $defaultGroup = (string) ($config['defaultGroup'] ?? '');
         $defaultPerPage = (int) ($config['defaultPerPage'] ?? 20);
         $pageName = (string) ($config['pageName'] ?? ($prefix !== '' ? "{$prefix}page" : 'page'));
 
@@ -52,7 +54,9 @@ class DataTableService
         $rawDir = strtolower((string) $request->query("{$prefix}direction", $defaultDirection));
         $direction = $rawDir === 'asc' ? 'asc' : 'desc';
 
-        $rawGroup = (string) $request->query("{$prefix}group_by", '');
+        $rawGroup = $request->has("{$prefix}group_by")
+            ? (string) $request->query("{$prefix}group_by", '')
+            : $defaultGroup;
         $groupBy = ($rawGroup !== '' && in_array($rawGroup, $groupable, true)) ? $rawGroup : '';
 
         $rawPerPage = (int) $request->query("{$prefix}per_page", $defaultPerPage);

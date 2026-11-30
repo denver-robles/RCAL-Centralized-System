@@ -25,7 +25,7 @@ class CertificateTemplatePolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isStaff();
+        return $user->isStaff() && ! $user->isAdmin();
     }
 
     /**
@@ -34,7 +34,7 @@ class CertificateTemplatePolicy
      */
     public function view(User $user, CertificateTemplate $template): bool
     {
-        return $user->isStaff() && $this->isWithinParishScope($user, $template);
+        return $user->isStaff() && ! $user->isAdmin() && $this->isWithinParishScope($user, $template);
     }
 
     /**
