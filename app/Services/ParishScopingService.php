@@ -130,25 +130,26 @@ class ParishScopingService
 
         $certs = $certQuery->get();
         $docs = $docQuery->get();
+        $unlinkedDocs = $docs->filter(fn ($d) => ! $d->certificate_request_id);
 
         $certOpen = $certs->filter(fn ($c) => $c->isOpen)->count();
-        $docOpen = $docs->filter(fn ($d) => $d->isOpen && ! $d->certificate_request_id)->count();
+        $docOpen = $unlinkedDocs->filter(fn ($d) => $d->isOpen)->count();
 
         $issued = $certs->where('status', RequestStatusEnum::ISSUED)->count() +
-                  $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
+                  $unlinkedDocs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
 
         $pending = $certs->where('status', RequestStatusEnum::PENDING)->count() +
-                   $docs->whereIn('status', [DocumentRequestStatusEnum::SUBMITTED, DocumentRequestStatusEnum::UNDER_REVIEW])->count();
+                   $unlinkedDocs->whereIn('status', [DocumentRequestStatusEnum::SUBMITTED, DocumentRequestStatusEnum::UNDER_REVIEW])->count();
 
         $rejected = $certs->whereIn('status', [RequestStatusEnum::REJECTED, RequestStatusEnum::CANCELLED])->count() +
-                    $docs->whereIn('status', [DocumentRequestStatusEnum::REJECTED, DocumentRequestStatusEnum::CANCELLED, DocumentRequestStatusEnum::RECORD_NOT_FOUND])->count();
+                    $unlinkedDocs->whereIn('status', [DocumentRequestStatusEnum::REJECTED, DocumentRequestStatusEnum::CANCELLED, DocumentRequestStatusEnum::RECORD_NOT_FOUND])->count();
 
         return [
             'open' => $certOpen + $docOpen,
             'issued' => $issued,
             'pending' => $pending,
             'rejected' => $rejected,
-            'total' => $certs->count() + $docs->count(),
+            'total' => $certs->count() + $unlinkedDocs->count(),
             'cert_total' => $certs->count(),
             'doc_total' => $docs->count(),
         ];

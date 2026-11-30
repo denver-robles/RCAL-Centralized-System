@@ -12,7 +12,9 @@ use App\Models\SacramentSchedule;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\Canon535Service;
+use App\Services\DataTableService;
 use App\Services\ParishScopingService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,17 +23,21 @@ use Inertia\Response;
 class RecordsController extends Controller
 {
     public function __construct(
-        protected Canon535Service $canonService
+        protected Canon535Service $canonService,
+        protected DataTableService $dataTable
     ) {}
 
     /**
-     * Display a listing of sacramental records with filtering and parish scoping.
+     * Display a listing of sacramental records with filtering, sorting, grouping, and parish scoping.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $likeOp = $this->dataTable->likeOperator();
+
         $query = SacramentalRecord::query()
-            ->with(['person', 'spouse', 'performedByClergy', 'originatingParish', 'annotations']);
+            ->with(['person', 'spouse', 'performedByClergy', 'originatingParish', 'annotations'])
+            ->withCount('annotations');
 
         // Multi-tenant parish scoping
         ParishScopingService::scopeParish($query, $user, 'originating_parish_id');
@@ -46,6 +52,11 @@ class RecordsController extends Controller
             $query->where('originating_parish_id', (int) $request->query('parish_id'));
         }
 
+        // Filter by Officiating Clergy
+        if ($request->filled('clergy_id') && $request->query('clergy_id') !== 'all') {
+            $query->where('performed_by_clergy_id', (int) $request->query('clergy_id'));
+        }
+
         // Filter by Status
         if ($request->filled('status') && $request->query('status') !== 'all') {
             $query->where('status', $request->query('status'));
@@ -54,26 +65,26 @@ class RecordsController extends Controller
         // Search by subject name, spouse, citation, parish, or annotations
         $search = trim((string) ($request->query('search') ?: $request->query('name') ?: ''));
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('person', function ($pq) use ($search) {
-                    $pq->where('first_name', 'ilike', "%{$search}%")
-                        ->orWhere('last_name', 'ilike', "%{$search}%")
-                        ->orWhere('middle_name', 'ilike', "%{$search}%")
-                        ->orWhere('father_name', 'ilike', "%{$search}%")
-                        ->orWhere('mother_name', 'ilike', "%{$search}%");
-                })->orWhereHas('spouse', function ($sq) use ($search) {
-                    $sq->where('first_name', 'ilike', "%{$search}%")
-                        ->orWhere('last_name', 'ilike', "%{$search}%");
-                })->orWhereHas('originatingParish', function ($opq) use ($search) {
-                    $opq->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('address', 'ilike', "%{$search}%")
-                        ->orWhere('city_municipality', 'ilike', "%{$search}%");
-                })->orWhere('book_number', 'like', "%{$search}%")
-                    ->orWhere('page_number', 'like', "%{$search}%")
-                    ->orWhere('entry_number', 'like', "%{$search}%")
-                    ->orWhere('godparents', 'ilike', "%{$search}%")
-                    ->orWhere('place_of_event', 'ilike', "%{$search}%")
-                    ->orWhere('register_notes', 'ilike', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp): void {
+                $q->whereHas('person', function ($pq) use ($search, $likeOp): void {
+                    $pq->where('first_name', $likeOp, "%{$search}%")
+                        ->orWhere('last_name', $likeOp, "%{$search}%")
+                        ->orWhere('middle_name', $likeOp, "%{$search}%")
+                        ->orWhere('father_name', $likeOp, "%{$search}%")
+                        ->orWhere('mother_name', $likeOp, "%{$search}%");
+                })->orWhereHas('spouse', function ($sq) use ($search, $likeOp): void {
+                    $sq->where('first_name', $likeOp, "%{$search}%")
+                        ->orWhere('last_name', $likeOp, "%{$search}%");
+                })->orWhereHas('originatingParish', function ($opq) use ($search, $likeOp): void {
+                    $opq->where('name', $likeOp, "%{$search}%")
+                        ->orWhere('address', $likeOp, "%{$search}%")
+                        ->orWhere('city_municipality', $likeOp, "%{$search}%");
+                })->orWhereRaw('CAST(book_number AS TEXT) LIKE ?', ["%{$search}%"])
+                    ->orWhereRaw('CAST(page_number AS TEXT) LIKE ?', ["%{$search}%"])
+                    ->orWhereRaw('CAST(entry_number AS TEXT) LIKE ?', ["%{$search}%"])
+                    ->orWhere('godparents', $likeOp, "%{$search}%")
+                    ->orWhere('place_of_event', $likeOp, "%{$search}%")
+                    ->orWhere('register_notes', $likeOp, "%{$search}%");
             });
         }
 
@@ -81,19 +92,90 @@ class RecordsController extends Controller
         if ($request->filled('book')) {
             $query->where('book_number', (int) $request->query('book'));
         }
-        if ($request->filled('page')) {
-            $query->where('page_number', (int) $request->query('page'));
+        if ($request->filled('page_number')) {
+            $query->where('page_number', (int) $request->query('page_number'));
         }
         if ($request->filled('entry')) {
             $query->where('entry_number', (int) $request->query('entry'));
         }
 
-        // Filter by Year of sacrament event
+        // Filter by Year / Date Range of sacrament event
         if ($request->filled('year')) {
             $query->whereYear('event_date', (int) $request->query('year'));
         }
+        if ($request->filled('date_from')) {
+            $query->whereDate('event_date', '>=', (string) $request->query('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('event_date', '<=', (string) $request->query('date_to'));
+        }
 
-        $records = $query->orderByDesc('event_date')->orderByDesc('id')->paginate(20)->withQueryString();
+        $tableState = $this->dataTable->resolveState($request, [
+            'sortable' => ['person_name', 'sacrament_type', 'citation', 'event_date', 'parish_name', 'annotations_count', 'status'],
+            'groupable' => ['sacrament_type', 'year', 'parish', 'book_number', 'clergy'],
+            'defaultSort' => 'event_date',
+            'defaultDirection' => 'desc',
+            'defaultPerPage' => 20,
+        ]);
+
+        $yearExpr = $this->dataTable->yearExpression('sacramental_records.event_date');
+
+        $groupSummaries = $this->dataTable->summarizeGroups($query, $tableState['group_by'], [
+            'sacrament_type' => [
+                'select' => 'sacramental_records.sacrament_type',
+                'label' => fn (?string $k): string => $k ? ucfirst($k) : 'Uncategorized',
+            ],
+            'year' => [
+                'select' => $yearExpr,
+                'label' => fn (?string $k): string => $k ? "Year {$k}" : 'Undated',
+            ],
+            'parish' => [
+                'select' => "COALESCE(parishes.name, 'Unknown Parish')",
+                'joins' => fn (Builder $q) => $q->leftJoin('parishes', 'sacramental_records.originating_parish_id', '=', 'parishes.id'),
+            ],
+            'book_number' => [
+                'select' => 'sacramental_records.book_number',
+                'label' => fn (?string $k): string => $k ? "Register Book #{$k}" : 'Unassigned Book',
+            ],
+            'clergy' => [
+                'select' => "COALESCE(clergy.last_name || ', ' || clergy.first_name, 'Unassigned Clergy')",
+                'joins' => fn (Builder $q) => $q->leftJoin('clergy', 'sacramental_records.performed_by_clergy_id', '=', 'clergy.id'),
+            ],
+        ]);
+
+        $this->dataTable->apply(
+            $query,
+            $tableState,
+            sortableMap: [
+                'person_name' => fn (Builder $q, string $dir) => $q->orderByRaw(
+                    "(SELECT COALESCE(last_name, '') || ' ' || COALESCE(first_name, '') FROM persons WHERE persons.id = sacramental_records.person_id) {$dir}"
+                ),
+                'sacrament_type' => 'sacramental_records.sacrament_type',
+                'citation' => fn (Builder $q, string $dir) => $q
+                    ->orderBy('sacramental_records.book_number', $dir)
+                    ->orderBy('sacramental_records.page_number', $dir)
+                    ->orderBy('sacramental_records.entry_number', $dir),
+                'event_date' => 'sacramental_records.event_date',
+                'parish_name' => fn (Builder $q, string $dir) => $q->orderByRaw(
+                    "(SELECT COALESCE(name, '') FROM parishes WHERE parishes.id = sacramental_records.originating_parish_id) {$dir}"
+                ),
+                'annotations_count' => 'annotations_count',
+                'status' => 'sacramental_records.status',
+            ],
+            groupableMap: [
+                'sacrament_type' => fn (Builder $q) => $q->orderBy('sacramental_records.sacrament_type', 'asc'),
+                'year' => fn (Builder $q) => $q->orderByRaw("{$yearExpr} DESC"),
+                'parish' => fn (Builder $q) => $q->orderByRaw(
+                    "(SELECT COALESCE(name, '') FROM parishes WHERE parishes.id = sacramental_records.originating_parish_id) ASC"
+                ),
+                'book_number' => fn (Builder $q) => $q->orderBy('sacramental_records.book_number', 'asc'),
+                'clergy' => fn (Builder $q) => $q->orderByRaw(
+                    "(SELECT COALESCE(last_name, '') || ' ' || COALESCE(first_name, '') FROM clergy WHERE clergy.id = sacramental_records.performed_by_clergy_id) ASC"
+                ),
+            ]
+        );
+
+        $records = $query->paginate($tableState['per_page'])->withQueryString();
 
         $ledgerQuery = SacramentalRecord::query()
             ->with(['person', 'spouse', 'performedByClergy', 'originatingParish']);
@@ -124,12 +206,17 @@ class RecordsController extends Controller
                 'name' => $search,
                 'sacrament_type' => (string) $request->query('sacrament_type', ''),
                 'parish_id' => (string) $request->query('parish_id', ''),
+                'clergy_id' => (string) $request->query('clergy_id', ''),
                 'status' => (string) $request->query('status', ''),
                 'year' => (string) $request->query('year', ''),
+                'date_from' => (string) $request->query('date_from', ''),
+                'date_to' => (string) $request->query('date_to', ''),
                 'book' => (string) $request->query('book', ''),
-                'page' => (string) $request->query('page', ''),
+                'page_number' => (string) $request->query('page_number', ''),
                 'entry' => (string) $request->query('entry', ''),
             ],
+            'tableState' => $tableState,
+            'groupSummaries' => $groupSummaries,
             'stats' => $stats,
             'scopedParish' => $scopedParish,
         ]);

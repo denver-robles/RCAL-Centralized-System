@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import FormActions from '@/Components/FormActions';
 import { PageProps, Parish, SacramentType } from '@/types';
-import { FileText, ShieldCheck } from 'lucide-react';
+import { FileText, ShieldCheck, AlertCircle } from 'lucide-react';
 
 interface Props extends PageProps {
     parishes: Parish[];
@@ -42,6 +42,19 @@ export default function RequestCreate({ parishes }: Props) {
             <Head title="File Document Claim - RCAL PIMS" />
 
             <div className="max-w-3xl mx-auto space-y-6">
+                {(errors as Record<string, string>).duplicate && (
+                    <div
+                        role="alert"
+                        className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm shadow-xs"
+                    >
+                        <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                        <div>
+                            <p className="font-bold text-rose-900">Duplicate Open Request Blocked</p>
+                            <p className="mt-0.5 leading-relaxed">{(errors as Record<string, string>).duplicate}</p>
+                        </div>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Step 1: Target Parish & Sacrament */}
                     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">

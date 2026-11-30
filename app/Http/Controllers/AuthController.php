@@ -53,6 +53,9 @@ class AuthController extends Controller
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
             'remember' => ['sometimes', 'boolean'],
+        ], [
+            'identifier.required' => 'Please enter your username or email address.',
+            'password.required' => 'Please enter your password.',
         ]);
 
         $identifier = trim($validated['identifier']);
@@ -60,22 +63,52 @@ class AuthController extends Controller
         $remember = (bool) ($validated['remember'] ?? false);
 
         /** @var User|null $user */
-        $user = User::query()
-            ->where('username', $identifier)
-            ->orWhere('email', $identifier)
+        $user = User::withTrashed()
+            ->where(function ($query) use ($identifier): void {
+                $query->where('username', $identifier)
+                    ->orWhereRaw('LOWER(email) = ?', [strtolower($identifier)]);
+            })
             ->first();
 
-        if (! $user || ! Hash::check($password, $user->password)) {
+        if (! $user) {
             AuditService::log(
                 $request,
                 AuditActionEnum::LOGIN_FAILED,
                 'user',
-                $user?->id,
-                "Failed authentication attempt for identifier: {$identifier}"
+                null,
+                "Failed authentication attempt: account not found for identifier {$identifier}"
             );
 
             throw ValidationException::withMessages([
-                'identifier' => ['The provided credentials do not match our canonical records.'],
+                'identifier' => ['No account was found with that username or email address.'],
+            ]);
+        }
+
+        if ($user->trashed()) {
+            AuditService::log(
+                $request,
+                AuditActionEnum::LOGIN_FAILED,
+                'user',
+                $user->id,
+                "Authentication attempt rejected: Account is archived/deleted ({$user->username})"
+            );
+
+            throw ValidationException::withMessages([
+                'identifier' => ['This account has been deactivated or removed. Please contact the Archdiocesan Chancery.'],
+            ]);
+        }
+
+        if (! Hash::check($password, $user->password)) {
+            AuditService::log(
+                $request,
+                AuditActionEnum::LOGIN_FAILED,
+                'user',
+                $user->id,
+                "Failed authentication attempt: incorrect password for user {$user->username}"
+            );
+
+            throw ValidationException::withMessages([
+                'password' => ['Incorrect password. Please check your password and try again.'],
             ]);
         }
 
@@ -148,9 +181,11 @@ class AuthController extends Controller
         $identifier = trim($validated['email']);
 
         /** @var User|null $user */
-        $user = User::query()
-            ->where('email', $identifier)
-            ->orWhere('username', $identifier)
+        $user = User::withTrashed()
+            ->where(function ($query) use ($identifier): void {
+                $query->where('username', $identifier)
+                    ->orWhereRaw('LOWER(email) = ?', [strtolower($identifier)]);
+            })
             ->first();
 
         if (! $user) {
@@ -163,8 +198,23 @@ class AuthController extends Controller
             );
 
             return back()->withErrors([
-                'email' => 'The provided email or username does not match our records.',
-                'captured_image' => 'The provided email or username does not match our records.',
+                'email' => 'No account was found with that username or email address.',
+                'captured_image' => 'No account was found with that username or email address.',
+            ]);
+        }
+
+        if ($user->trashed()) {
+            AuditService::log(
+                $request,
+                AuditActionEnum::LOGIN_FAILED,
+                'user',
+                $user->id,
+                "Face authentication rejected: Account is archived/deleted ({$user->username})"
+            );
+
+            return back()->withErrors([
+                'email' => 'This account has been deactivated or removed. Please contact the Archdiocesan Chancery.',
+                'captured_image' => 'This account has been deactivated or removed. Please contact the Archdiocesan Chancery.',
             ]);
         }
 

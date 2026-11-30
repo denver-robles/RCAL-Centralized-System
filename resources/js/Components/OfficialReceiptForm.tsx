@@ -68,6 +68,9 @@ export interface LineItem {
 interface Props {
     accounts: ChartOfAccount[];
     initialReferenceNo?: string;
+    initialContactName?: string;
+    initialDescription?: string;
+    initialAmount?: string | number;
     submitUrl?: string;
     onCancel?: () => void;
     onSuccess?: () => void;
@@ -77,6 +80,9 @@ interface Props {
 export default function OfficialReceiptForm({
     accounts = [],
     initialReferenceNo = '',
+    initialContactName = '',
+    initialDescription = '',
+    initialAmount = '',
     submitUrl = '/ledger/transactions',
     onCancel,
     onSuccess,
@@ -114,8 +120,8 @@ export default function OfficialReceiptForm({
     const { data, setData, post, processing, errors, transform, clearErrors } = useForm({
         reference_no: initialReferenceNo,
         transaction_date: new Date().toISOString().split('T')[0],
-        contact_name: '',
-        description: '',
+        contact_name: initialContactName,
+        description: initialDescription,
         type: 'receipt' as const,
         status: 'posted' as const,
     });
@@ -133,8 +139,13 @@ export default function OfficialReceiptForm({
     }, [defaultCashAccountId]);
 
     // 3. Revenue Items Grid (In Payment Of - Credits)
+    const parsedInitialAmount =
+        initialAmount !== '' && initialAmount !== undefined && !Number.isNaN(Number(initialAmount)) && Number(initialAmount) > 0
+            ? Number(initialAmount)
+            : '';
+
     const [revenueLines, setRevenueLines] = useState<LineItem[]>([
-        { id: generateUniqueId(), account_id: defaultRevenueAccountId, amount: '', notes: '' },
+        { id: generateUniqueId(), account_id: defaultRevenueAccountId, amount: parsedInitialAmount, notes: initialDescription || '' },
     ]);
 
     // Optional Split Payment Grid (Debits) for advanced multi-tender

@@ -75,21 +75,21 @@ export default function SchedulesSettings({ settings }: Props) {
             <Head title="Sacrament Settings - RCAL PIMS" />
 
             <div className="py-2 max-w-5xl mx-auto space-y-6">
-                {/* Sub-Navigation Tabs */}
-                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                {/* Sub-Navigation Tabs: Calendar View first, then Appointments List */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
                     <Link
                         href="/schedules"
                         className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
                     >
-                        <FileText className="w-4 h-4 text-slate-500" />
-                        <span>List View</span>
-                    </Link>
-                    <Link
-                        href="/schedules/calendar"
-                        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                    >
                         <CalendarDays className="w-4 h-4 text-amber-600" />
                         <span>Calendar View</span>
+                    </Link>
+                    <Link
+                        href="/schedules?tab=list"
+                        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                    >
+                        <FileText className="w-4 h-4 text-slate-500" />
+                        <span>Appointments List</span>
                     </Link>
                     <Link
                         href="/schedules/settings"
