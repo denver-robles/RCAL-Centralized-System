@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
+import TableRowActions from '@/Components/TableRowActions';
+import type { TableRowOverflowItem } from '@/Components/TableRowActions';
 import {
     DataTableColumn,
     DataTableFilterField,
@@ -185,6 +187,68 @@ export default function Index({ certificateRequests, documentRequests, available
                     ))}
                 </div>
             </div>
+        );
+    };
+
+    const renderDocActions = (doc: DocumentRequest) => {
+        const actions: TableRowOverflowItem[] = [];
+
+        if (doc.certificate_request_id) {
+            actions.push({
+                key: 'view-claim',
+                label: 'View Claim',
+                icon: <FileText className="w-3.5 h-3.5 text-slate-500" />,
+                onClick: () => router.visit(`/certificates/${doc.certificate_request_id}`),
+            });
+
+            if (doc.matched_record_id) {
+                actions.push({
+                    key: 'generate-cert',
+                    label: 'Generate Cert',
+                    icon: <Award className="w-3.5 h-3.5 text-amber-600" />,
+                    tone: 'warning',
+                    onClick: () =>
+                        window.open(
+                            `/certificate-templates/preview?record_id=${doc.matched_record_id}&document_request_id=${doc.id}&sacrament_type=${doc.sacrament_type}`,
+                            '_blank',
+                            'noopener,noreferrer'
+                        ),
+                });
+            }
+        } else {
+            actions.push({
+                key: 'match-record',
+                label: 'Match to Record',
+                icon: <LinkIcon className="w-3.5 h-3.5 text-amber-600" />,
+                tone: 'warning',
+                onClick: () => {
+                    setMatchModalDoc(doc);
+                    setSelectedRecordId('');
+                    setRecordSearch(doc.name_on_record || '');
+                },
+            });
+        }
+
+        if (!['completed', 'rejected', 'cancelled'].includes(doc.status)) {
+            actions.push({
+                key: 'reject',
+                label: 'Reject Claim',
+                icon: <XCircle className="w-3.5 h-3.5 text-rose-600" />,
+                tone: 'danger',
+                onClick: () => {
+                    setRejectModalDoc(doc);
+                    setRejectReason('');
+                },
+            });
+        }
+
+        return (
+            <TableRowActions
+                overflowItems={actions}
+                overflowLabel={`Actions for claim ${doc.reference_number || doc.id}`}
+            >
+                <span className="sr-only">Actions</span>
+            </TableRowActions>
         );
     };
 
@@ -448,41 +512,7 @@ export default function Index({ certificateRequests, documentRequests, available
             align: 'right',
             hideable: false,
             cellClassName: 'whitespace-nowrap',
-            render: (doc) =>
-                doc.certificate_request_id ? (
-                    <div className="flex items-center gap-2 justify-end">
-                        <Link
-                            href={`/certificates/${doc.certificate_request_id}`}
-                            className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors border border-slate-200 shadow-2xs"
-                        >
-                            View Order
-                        </Link>
-                        {doc.matched_record_id && (
-                            <Link
-                                href={`/certificate-templates/preview?record_id=${doc.matched_record_id}&document_request_id=${doc.id}&sacrament_type=${doc.sacrament_type}`}
-                                target="_blank"
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold transition-colors shadow-2xs"
-                                title="Generate official certificate with parish template"
-                            >
-                                <Award className="w-3.5 h-3.5" />
-                                Generate Cert
-                            </Link>
-                        )}
-                    </div>
-                ) : (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMatchModalDoc(doc);
-                            setSelectedRecordId('');
-                            setRecordSearch(doc.name_on_record || '');
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs transition shadow-2xs cursor-pointer"
-                    >
-                        <LinkIcon className="w-3.5 h-3.5 text-slate-950" />
-                        Match &amp; Order
-                    </button>
-                ),
+            render: (doc) => renderDocActions(doc),
         },
     ];
 
@@ -719,57 +749,7 @@ export default function Index({ certificateRequests, documentRequests, available
                                             {renderWorkflowProgress(doc.status, doc.rejection_reason)}
                                         </td>
                                         <td className="py-3 px-5 text-right whitespace-nowrap">
-                                            <div className="flex items-center gap-2 justify-end">
-                                                {doc.certificate_request_id ? (
-                                                    <>
-                                                        <Link
-                                                            href={`/certificates/${doc.certificate_request_id}`}
-                                                            className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors border border-slate-200 shadow-2xs"
-                                                        >
-                                                            View Claim
-                                                        </Link>
-                                                        {doc.matched_record_id && (
-                                                            <Link
-                                                                href={`/certificate-templates/preview?record_id=${doc.matched_record_id}&document_request_id=${doc.id}&sacrament_type=${doc.sacrament_type}`}
-                                                                target="_blank"
-                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold transition-colors shadow-2xs"
-                                                                title="Generate official certificate with St. Joseph parish template"
-                                                            >
-                                                                <Award className="w-3.5 h-3.5" />
-                                                                Generate Cert
-                                                            </Link>
-                                                        )}
-                                                    </>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setMatchModalDoc(doc);
-                                                            setSelectedRecordId('');
-                                                            setRecordSearch(doc.name_on_record || '');
-                                                        }}
-                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs transition shadow-2xs cursor-pointer"
-                                                    >
-                                                        <LinkIcon className="w-3.5 h-3.5 text-slate-950" />
-                                                        Match to Record
-                                                    </button>
-                                                )}
-
-                                                {!['completed', 'rejected', 'cancelled'].includes(doc.status) && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setRejectModalDoc(doc);
-                                                            setRejectReason('');
-                                                        }}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 text-xs font-semibold transition shadow-2xs cursor-pointer"
-                                                        title="Reject this document claim"
-                                                    >
-                                                        <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                                        <span>Reject</span>
-                                                    </button>
-                                                )}
-                                            </div>
+                                            {renderDocActions(doc)}
                                         </td>
                                     </tr>
                                 ))
