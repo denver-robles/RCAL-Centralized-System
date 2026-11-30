@@ -581,9 +581,12 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                                                                 />
                                                             </div>
                                                         ) : (
-                                                            <span className="text-[10px] text-rose-600 block">
-                                                                Verification halted
-                                                            </span>
+                                                            <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-2xs space-y-0.5">
+                                                                <span className="font-bold text-rose-700 block">Disapproved / Reason:</span>
+                                                                <p className="line-clamp-2" title={doc.rejection_reason || 'Verification halted by parish chancery.'}>
+                                                                    {doc.rejection_reason || 'Verification halted by parish chancery.'}
+                                                                </p>
+                                                            </div>
                                                         )}
 
                                                         <p className="text-[10px] text-slate-500 truncate">
@@ -1032,10 +1035,15 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                         )}
 
                         {/* Rejection / Note alert if applicable */}
-                        {selectedDoc.rejection_reason && (
-                            <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
-                                <strong className="block font-bold">Reason for Disapproval:</strong>
-                                <p>{selectedDoc.rejection_reason}</p>
+                        {(selectedDoc.rejection_reason || selectedDoc.status === 'rejected') && (
+                            <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1.5">
+                                <div className="flex items-center gap-2 text-rose-700 font-bold">
+                                    <AlertCircle className="w-4 h-4 shrink-0" />
+                                    <span>Reason for Disapproval:</span>
+                                </div>
+                                <p className="leading-relaxed bg-white/70 p-2.5 rounded-lg border border-rose-200/60 font-medium">
+                                    {selectedDoc.rejection_reason || 'This claim was disapproved during canonical verification by the parish chancery.'}
+                                </p>
                             </div>
                         )}
 

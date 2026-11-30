@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\DocumentRequestStatusEnum;
-use App\Enums\RequestStatusEnum;
 use App\Enums\SacramentTypeEnum;
 use App\Models\CertificateRequest;
 use App\Models\Clergy;
@@ -131,26 +130,30 @@ class ParishScopingService
         $certs = $certQuery->get();
         $docs = $docQuery->get();
 
-        $certOpen = $certs->filter(fn ($c) => $c->isOpen)->count();
-        $docOpen = $docs->filter(fn ($d) => $d->isOpen && ! $d->certificate_request_id)->count();
+        $docCompleted = $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
 
-        $issued = $certs->where('status', RequestStatusEnum::ISSUED)->count() +
-                  $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
+        $docPending = $docs->filter(function ($d) {
+            $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
 
-        $pending = $certs->where('status', RequestStatusEnum::PENDING)->count() +
-                   $docs->whereIn('status', [DocumentRequestStatusEnum::SUBMITTED, DocumentRequestStatusEnum::UNDER_REVIEW])->count();
+            return ! in_array($val, ['completed', 'rejected', 'cancelled'], true);
+        })->count();
 
-        $rejected = $certs->whereIn('status', [RequestStatusEnum::REJECTED, RequestStatusEnum::CANCELLED])->count() +
-                    $docs->whereIn('status', [DocumentRequestStatusEnum::REJECTED, DocumentRequestStatusEnum::CANCELLED, DocumentRequestStatusEnum::RECORD_NOT_FOUND])->count();
+        $docRejected = $docs->filter(function ($d) {
+            $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
+
+            return in_array($val, ['rejected', 'cancelled'], true);
+        })->count();
 
         return [
-            'open' => $certOpen + $docOpen,
-            'issued' => $issued,
-            'pending' => $pending,
-            'rejected' => $rejected,
-            'total' => $certs->count() + $docs->count(),
+            'open' => $docPending,
+            'issued' => $docCompleted,
+            'pending' => $docPending,
+            'rejected' => $docRejected,
+            'total' => $docs->count(),
             'cert_total' => $certs->count(),
             'doc_total' => $docs->count(),
+            'doc_completed' => $docCompleted,
+            'doc_pending' => $docPending,
         ];
     }
 }

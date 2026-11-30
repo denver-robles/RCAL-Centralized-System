@@ -13,6 +13,8 @@ import {
     XCircle,
     UserCheck,
     AlertTriangle,
+    ArrowLeft,
+    FileCheck,
 } from 'lucide-react';
 
 interface Props extends PageProps {
@@ -89,17 +91,56 @@ export default function Detail({ auth, certificate }: Props) {
 
     return (
         <PortalLayout
-            title={`Certificate Order #${certificate.id}`}
+            title={
+                certificate.linked_document_request
+                    ? `Claim #${certificate.linked_document_request.tracking_code}`
+                    : `Claim Processing #${certificate.id}`
+            }
             subtitle={
-                certificate.certificate_number
-                    ? `Official Certificate Series ${certificate.certificate_number}`
-                    : 'Canonical Certificate Processing & Issuance Pipeline'
+                certificate.linked_document_request
+                    ? `Public portal document claim for ${certificate.requester_name} • ${certificate.record?.sacrament_type?.toUpperCase()} Certificate`
+                    : 'Canonical Certificate Processing & Verification Pipeline'
             }
             activeTab="certificates"
         >
-            <Head title={`Order #${certificate.id} - RCAL PIMS`} />
+            <Head title={`Claim #${certificate.linked_document_request?.tracking_code || certificate.id} — RCAL PIMS`} />
 
             <div className="space-y-6">
+                {/* Certificate Services Navigation Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 shadow-xs">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <Link
+                            href="/certificates"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200 transition-colors"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>Back to Claims Queue</span>
+                        </Link>
+
+                        <span className="text-slate-300 hidden sm:inline">|</span>
+
+                        <Link
+                            href="/certificate-templates"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100/80 border border-amber-200 transition-colors"
+                        >
+                            <FileCheck className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Certificate Services &amp; Generator</span>
+                        </Link>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href={`/certificate-templates/preview?record_id=${certificate.record_id}&certificate_request_id=${certificate.id}&sacrament_type=${certificate.record?.sacrament_type || 'baptism'}`}
+                            target="_blank"
+                            className="btn-cancel text-xs !py-1.5 !px-3.5"
+                            title="Open Certificate Generator for this record"
+                        >
+                            <Printer className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Open in Generator</span>
+                        </Link>
+                    </div>
+                </div>
+
                 {/* 5-Step Progress Tracker (Crisp White) */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
                     <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">

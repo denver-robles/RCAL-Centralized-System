@@ -39,6 +39,7 @@ interface TrackResult {
     parish_name: string;
     submitted_at: string;
     issued_at?: string | null;
+    rejection_reason?: string | null;
 }
 
 /**
@@ -514,6 +515,12 @@ export default function Index({ stats }: IndexProps) {
                                             </span>
                                         </div>
                                     </div>
+                                    {searchResult.rejection_reason && (
+                                        <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+                                            <span className="font-bold text-rose-700 block">Reason for Disapproval:</span>
+                                            <p>{searchResult.rejection_reason}</p>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 

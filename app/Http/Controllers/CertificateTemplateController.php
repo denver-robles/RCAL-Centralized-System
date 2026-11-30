@@ -53,8 +53,12 @@ class CertificateTemplateController extends Controller
             ->orderByRaw("CASE WHEN sacrament_type = 'baptism' THEN 1 ELSE 2 END")
             ->get();
 
+        $stats = ParishScopingService::combinedRequestStats($user);
+
         return Inertia::render('CertificateTemplates/Index', [
             'templates' => $templates,
+            'pendingRequestsCount' => $stats['pending'] ?? 0,
+            'stats' => $stats,
         ]);
     }
 

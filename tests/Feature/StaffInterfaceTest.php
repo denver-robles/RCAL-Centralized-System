@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DocumentRequestStatusEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SacramentTypeEnum;
+use App\Models\DocumentRequest;
 use App\Models\Parish;
 use App\Models\Person;
 use App\Models\SacramentalRecord;
@@ -102,6 +104,32 @@ class StaffInterfaceTest extends TestCase
         );
     }
 
+    public function test_staff_can_filter_certificate_queue_by_pending_tab(): void
+    {
+        $response = $this->actingAs($this->staff)->get('/certificates?tab=pending');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Certificates/Index')
+            ->has('certificateRequests')
+            ->has('documentRequests')
+            ->where('filters.tab', 'pending')
+        );
+    }
+
+    public function test_staff_can_load_certificate_services_landing_interface(): void
+    {
+        $response = $this->actingAs($this->staff)->get('/certificate-templates');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('CertificateTemplates/Index')
+            ->has('templates')
+            ->has('pendingRequestsCount')
+            ->has('stats')
+        );
+    }
+
     public function test_staff_can_load_schedules_interface(): void
     {
         $response = $this->actingAs($this->staff)->get('/schedules');
@@ -141,6 +169,105 @@ class StaffInterfaceTest extends TestCase
             ->has('parishes')
             ->has('filters')
             ->where('isArchdioceseWide', true)
+        );
+    }
+
+    public function test_staff_can_reject_document_claim_with_reason(): void
+    {
+        $doc = DocumentRequest::create([
+            'tracking_code' => 'RCAL-TEST-REJECT-01',
+            'parishioner_id' => $this->staff->id,
+            'targeted_parish_id' => $this->parish->id,
+            'sacrament_type' => SacramentTypeEnum::BAPTISM,
+            'name_on_record' => 'Maria Santos',
+            'date_of_birth' => '2000-01-01',
+            'status' => DocumentRequestStatusEnum::UNDER_REVIEW,
+            'consent_given_at' => now(),
+            'consent_version' => '1.0',
+        ]);
+
+        $response = $this->actingAs($this->staff)->post('/certificates/reject-claim', [
+            'document_request_id' => $doc->id,
+            'reason' => 'Record does not match entries in St. Sebastian register.',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('document_requests', [
+            'id' => $doc->id,
+            'status' => DocumentRequestStatusEnum::REJECTED->value,
+            'rejection_reason' => 'Record does not match entries in St. Sebastian register.',
+        ]);
+    }
+
+    public function test_rejection_reason_is_mandatory_when_rejecting_claim(): void
+    {
+        $doc = DocumentRequest::create([
+            'tracking_code' => 'RCAL-TEST-REJECT-02',
+            'parishioner_id' => $this->staff->id,
+            'targeted_parish_id' => $this->parish->id,
+            'sacrament_type' => SacramentTypeEnum::BAPTISM,
+            'name_on_record' => 'Pedro Penduko',
+            'date_of_birth' => '2000-01-01',
+            'status' => DocumentRequestStatusEnum::SUBMITTED,
+            'consent_given_at' => now(),
+            'consent_version' => '1.0',
+        ]);
+
+        $response = $this->actingAs($this->staff)->post('/certificates/reject-claim', [
+            'document_request_id' => $doc->id,
+            'reason' => '',
+        ]);
+
+        $response->assertSessionHasErrors('reason');
+    }
+
+    public function test_document_claim_pending_tab_filters_non_terminal_claims(): void
+    {
+        $pendingDoc = DocumentRequest::create([
+            'tracking_code' => 'RCAL-TEST-PENDING-01',
+            'parishioner_id' => $this->staff->id,
+            'targeted_parish_id' => $this->parish->id,
+            'sacrament_type' => SacramentTypeEnum::BAPTISM,
+            'name_on_record' => 'Pending Subject',
+            'date_of_birth' => '2000-01-01',
+            'status' => DocumentRequestStatusEnum::PROCESSING,
+            'consent_given_at' => now(),
+            'consent_version' => '1.0',
+        ]);
+
+        $completedDoc = DocumentRequest::create([
+            'tracking_code' => 'RCAL-TEST-COMPLETED-01',
+            'parishioner_id' => $this->staff->id,
+            'targeted_parish_id' => $this->parish->id,
+            'sacrament_type' => SacramentTypeEnum::BAPTISM,
+            'name_on_record' => 'Completed Subject',
+            'date_of_birth' => '2000-01-01',
+            'status' => DocumentRequestStatusEnum::COMPLETED,
+            'consent_given_at' => now(),
+            'consent_version' => '1.0',
+        ]);
+
+        $rejectedDoc = DocumentRequest::create([
+            'tracking_code' => 'RCAL-TEST-REJECTED-01',
+            'parishioner_id' => $this->staff->id,
+            'targeted_parish_id' => $this->parish->id,
+            'sacrament_type' => SacramentTypeEnum::BAPTISM,
+            'name_on_record' => 'Rejected Subject',
+            'date_of_birth' => '2000-01-01',
+            'status' => DocumentRequestStatusEnum::REJECTED,
+            'consent_given_at' => now(),
+            'consent_version' => '1.0',
+        ]);
+
+        $response = $this->actingAs($this->staff)->get('/certificates?tab=pending');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Certificates/Index')
+            ->where('documentRequests.data', fn ($docs) => collect($docs)->contains('id', $pendingDoc->id) &&
+                ! collect($docs)->contains('id', $completedDoc->id) &&
+                ! collect($docs)->contains('id', $rejectedDoc->id)
+            )
         );
     }
 }

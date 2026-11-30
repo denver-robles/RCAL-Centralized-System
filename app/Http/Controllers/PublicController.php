@@ -98,6 +98,7 @@ class PublicController extends Controller
             'parish_name' => $documentRequest->targetedParish?->name ?? 'Archdiocesan Curia Chancery',
             'submitted_at' => $documentRequest->created_at->toIso8601String(),
             'issued_at' => $documentRequest->issued_at?->toIso8601String(),
+            'rejection_reason' => $documentRequest->status === DocumentRequestStatusEnum::REJECTED ? $documentRequest->rejection_reason : null,
         ]);
     }
 
