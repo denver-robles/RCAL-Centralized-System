@@ -885,17 +885,14 @@ export default function Index({
     );
 
     return (
-        <PortalLayout activeTab="records" title="Parish Records">
+        <PortalLayout
+            activeTab="records"
+            title="Parish Records"
+            subtitle="Manage sacramental register folios and choose which records to share with Global Search."
+        >
             <Head title="Parish Records — RCAL PIMS" />
 
-            <div className="mb-6 space-y-3">
-                <div>
-                    <h2 className="font-serif text-xl font-bold text-slate-900 sm:text-2xl">Parish Records</h2>
-                    <p className="mt-0.5 text-sm text-slate-600">
-                        Manage sacramental register folios and choose which records to share with Global Search.
-                    </p>
-                </div>
-
+            <div className="mb-6">
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                         <div className="inline-flex max-w-full items-center rounded-full border border-slate-300/90 bg-white p-1 shadow-2xs">
