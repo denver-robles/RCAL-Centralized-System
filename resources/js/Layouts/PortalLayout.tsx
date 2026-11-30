@@ -7,7 +7,6 @@ import {
     FileCheck,
     Calendar,
     Shield,
-    BarChart3,
     LogOut,
     User as UserIcon,
     Users,
@@ -153,18 +152,6 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                 <Receipt className="w-4 h-4 shrink-0 text-amber-400" />
                                 <span>Parish Ledger</span>
                             </Link>
-    
-                            {/* Show Parish Analytics only for Parish Staff */}
-                            {!user?.is_archdiocese_wide && (
-                                <Link
-                                    href="/analytics"
-                                    onClick={onItemClick}
-                                    className={linkClass(activeTab === 'analytics')}
-                                >
-                                    <BarChart3 className="w-4 h-4 shrink-0 text-amber-400" />
-                                    <span>Parish Analytics</span>
-                                </Link>
-                            )}
                         </nav>
                     </div>
 
@@ -199,15 +186,6 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                     >
                                         <Shield className="w-4 h-4 shrink-0 text-amber-400" />
                                         <span>Audit Trail (RA 10173)</span>
-                                    </Link>
-                                    {/* Curia Analytics only for Chancery / Admin */}
-                                    <Link
-                                        href="/analytics"
-                                        onClick={onItemClick}
-                                        className={linkClass(activeTab === 'analytics')}
-                                    >
-                                        <BarChart3 className="w-4 h-4 shrink-0 text-amber-400" />
-                                        <span>Curia Analytics</span>
                                     </Link>
                                 </>
                             )}

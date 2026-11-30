@@ -31,13 +31,21 @@ enum DocumentRequestStatusEnum: string
 
     public function isOpen(): bool
     {
-        return in_array($this, [
-            self::SUBMITTED,
-            self::UNDER_REVIEW,
-            self::PROCESSING,
-            self::READY,
-            self::OUT_FOR_DELIVERY,
-        ], true);
+        return in_array($this->value, self::openValues(), true);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function openValues(): array
+    {
+        return [
+            self::SUBMITTED->value,
+            self::UNDER_REVIEW->value,
+            self::PROCESSING->value,
+            self::READY->value,
+            self::OUT_FOR_DELIVERY->value,
+        ];
     }
 
     public function isClosed(): bool

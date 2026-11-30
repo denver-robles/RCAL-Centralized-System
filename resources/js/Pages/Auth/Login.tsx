@@ -38,11 +38,23 @@ export default function Login() {
     });
 
     // Main Login Form
-    const { data, setData, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
         identifier: prefilledIdentifier,
         password: '',
         remember: false,
     });
+
+    const loginRejectionMessages = Array.from(
+        new Set(
+            [
+                errors.identifier,
+                errors.password,
+                ...Object.entries(errors)
+                    .filter(([key]) => key !== 'identifier' && key !== 'password')
+                    .map(([, message]) => message),
+            ].filter((message): message is string => Boolean(message))
+        )
+    );
 
     // In-Modal Self-Service Password Reset Form
     const forgotForm = useForm({
@@ -84,15 +96,13 @@ export default function Login() {
                     onFinish: () => {
                         setFaceProcessing(false);
                     },
-                    onError: (pageErrors: any) => {
+                    onError: (pageErrors: Record<string, string>) => {
                         setFaceProcessing(false);
-                        if (pageErrors.captured_image) {
-                            setCameraError(pageErrors.captured_image);
-                        } else if (pageErrors.email) {
-                            setCameraError(pageErrors.email);
-                        } else {
-                            setCameraError('Face biometric authentication failed.');
-                        }
+                        const firstError =
+                            pageErrors.captured_image ||
+                            pageErrors.email ||
+                            Object.values(pageErrors)[0];
+                        setCameraError(firstError || 'Face biometric authentication failed.');
                     },
                 }
             );
@@ -118,7 +128,8 @@ export default function Login() {
             return;
         }
         setTermsError(false);
-        router.post('/login', data, {
+        clearErrors();
+        post('/login', {
             replace: true,
             onFinish: () => reset('password'),
         });
@@ -206,10 +217,20 @@ export default function Login() {
                             {flash.error}
                         </div>
                     )}
-                    {errors.identifier && (
-                        <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-sm">
-                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                            <span>{errors.identifier}</span>
+                    {loginMode === 'password' && loginRejectionMessages.length > 0 && (
+                        <div
+                            role="alert"
+                            className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-700 text-sm"
+                        >
+                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                            <div className="space-y-1">
+                                <p className="font-semibold text-rose-800">Sign-in rejected</p>
+                                {loginRejectionMessages.map((message, index) => (
+                                    <p key={index} className="leading-snug">
+                                        {message}
+                                    </p>
+                                ))}
+                            </div>
                         </div>
                     )}
 
@@ -219,14 +240,26 @@ export default function Login() {
                         <form onSubmit={submit} className="space-y-6">
                             {/* Underline Identifier Input */}
                             <div>
-                                <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                                <div
+                                    className={`relative flex items-center border-b transition-colors ${
+                                        errors.identifier
+                                            ? 'border-rose-500 focus-within:border-rose-600'
+                                            : 'border-slate-300 focus-within:border-amber-600'
+                                    }`}
+                                >
                                     <input
                                         type="text"
                                         required
                                         value={data.identifier}
-                                        onChange={(e) => setData('identifier', e.target.value)}
+                                        onChange={(e) => {
+                                            setData('identifier', e.target.value);
+                                            if (errors.identifier) {
+                                                clearErrors('identifier');
+                                            }
+                                        }}
                                         placeholder="Username or email"
                                         aria-label="Username or email"
+                                        aria-invalid={Boolean(errors.identifier)}
                                         className="w-full bg-transparent border-0 px-0 py-3 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                     />
                                     <User className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
@@ -235,14 +268,26 @@ export default function Login() {
 
                             {/* Underline Password Input */}
                             <div>
-                                <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
+                                <div
+                                    className={`relative flex items-center border-b transition-colors ${
+                                        errors.password
+                                            ? 'border-rose-500 focus-within:border-rose-600'
+                                            : 'border-slate-300 focus-within:border-amber-600'
+                                    }`}
+                                >
                                     <input
                                         type={showPassword ? 'text' : 'password'}
                                         required
                                         value={data.password}
-                                        onChange={(e) => setData('password', e.target.value)}
+                                        onChange={(e) => {
+                                            setData('password', e.target.value);
+                                            if (errors.password) {
+                                                clearErrors('password');
+                                            }
+                                        }}
                                         placeholder="Password"
                                         aria-label="Password"
+                                        aria-invalid={Boolean(errors.password)}
                                         className="w-full bg-transparent border-0 px-0 py-3 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                     />
                                     <button
@@ -259,11 +304,6 @@ export default function Login() {
                                         )}
                                     </button>
                                 </div>
-                                {errors.password && (
-                                    <p className="text-rose-600 text-sm mt-1.5 font-medium">
-                                        {errors.password}
-                                    </p>
-                                )}
                             </div>
 
                             {/* Keep me signed in + Forgot password */}
@@ -340,6 +380,7 @@ export default function Login() {
                                 <button
                                     type="button"
                                     onClick={() => {
+                                        clearErrors();
                                         setLoginMode('face');
                                         if (data.identifier) setFaceIdentifier(data.identifier);
                                     }}
@@ -371,7 +412,10 @@ export default function Login() {
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={() => setLoginMode('password')}
+                                    onClick={() => {
+                                        setCameraError(null);
+                                        setLoginMode('password');
+                                    }}
                                     className="text-sm font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
                                 >
                                     Use password instead

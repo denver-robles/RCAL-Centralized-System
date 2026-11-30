@@ -1,27 +1,48 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
-import { CertificateRequest, DocumentRequest, PageProps, SacramentalRecord } from '@/types';
-import { Award, FileText, CheckCircle2, Clock, AlertCircle, Search, Filter, X, Link as LinkIcon, ArrowRight, Church, Calendar, User } from 'lucide-react';
+import DataTable, {
+    DataTableColumn,
+    DataTableFilterField,
+    DataTableGroupOption,
+    DataTableGroupSummary,
+    DataTablePagination,
+    DataTableState,
+} from '@/Components/DataTable';
+import { CertificateRequest, DocumentRequest, PageProps, Parish, SacramentalRecord } from '@/types';
+import { Award, FileText, CheckCircle2, Clock, AlertCircle, Search, X, Link as LinkIcon } from 'lucide-react';
 
-interface PaginatedData<T> {
+interface PaginatedData<T> extends DataTablePagination {
     data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface Props extends PageProps {
     certificateRequests: PaginatedData<CertificateRequest>;
     documentRequests: PaginatedData<DocumentRequest>;
     availableRecords?: SacramentalRecord[];
+    parishes?: Parish[];
     filters: {
         tab: string;
+        cert_search?: string;
+        cert_status?: string;
+        cert_sacrament_type?: string;
+        cert_parish_id?: string;
+        cert_date_from?: string;
+        cert_date_to?: string;
+        doc_search?: string;
+        doc_status?: string;
+        doc_sacrament_type?: string;
+        doc_parish_id?: string;
+        doc_date_from?: string;
+        doc_date_to?: string;
         status: string;
         search: string;
     };
+    certTableState?: DataTableState;
+    docTableState?: DataTableState;
+    certGroupSummaries?: DataTableGroupSummary[];
+    docGroupSummaries?: DataTableGroupSummary[];
     stats: {
         open: number;
         issued: number;
@@ -33,7 +54,18 @@ interface Props extends PageProps {
     };
 }
 
-export default function Index({ certificateRequests, documentRequests, availableRecords = [], filters, stats }: Props) {
+export default function Index({
+    certificateRequests,
+    documentRequests,
+    availableRecords = [],
+    parishes = [],
+    filters,
+    certTableState,
+    docTableState,
+    certGroupSummaries = [],
+    docGroupSummaries = [],
+    stats,
+}: Props) {
     const [currentTab, setCurrentTab] = useState<'all' | 'internal' | 'parishioner'>(
         (filters.tab as any) || 'all'
     );
@@ -42,24 +74,24 @@ export default function Index({ certificateRequests, documentRequests, available
     const [recordSearch, setRecordSearch] = useState<string>('');
     const [isMatching, setIsMatching] = useState(false);
 
-    const handleFilter = (updates: Partial<typeof filters>) => {
-        router.get('/certificates', { ...filters, tab: currentTab, ...updates }, { preserveState: true, preserveScroll: true, replace: true });
-    };
-
     const handleMatchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!matchModalDoc || !selectedRecordId) return;
 
         setIsMatching(true);
-        router.post('/certificates/match-claim', {
-            document_request_id: matchModalDoc.id,
-            record_id: parseInt(selectedRecordId),
-        }, {
-            onFinish: () => {
-                setIsMatching(false);
-                setMatchModalDoc(null);
+        router.post(
+            '/certificates/match-claim',
+            {
+                document_request_id: matchModalDoc.id,
+                record_id: parseInt(selectedRecordId),
             },
-        });
+            {
+                onFinish: () => {
+                    setIsMatching(false);
+                    setMatchModalDoc(null);
+                },
+            }
+        );
     };
 
     const renderWorkflowProgress = (status: string) => {
@@ -77,9 +109,7 @@ export default function Index({ certificateRequests, documentRequests, available
             <div className="space-y-1">
                 <div className="flex items-center gap-1.5">
                     <StatusBadge status={status} />
-                    <span className="text-xs font-mono font-bold text-slate-600">
-                        ({currentStep}/5)
-                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-600">({currentStep}/5)</span>
                 </div>
                 <div className="flex items-center gap-1 w-20">
                     {[1, 2, 3, 4, 5].map((step) => (
@@ -100,6 +130,357 @@ export default function Index({ certificateRequests, documentRequests, available
         );
     };
 
+    const statusOptions = [
+        { value: 'pending', label: 'Pending' },
+        { value: 'verified', label: 'Verified' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'processing', label: 'Processing' },
+        { value: 'ready', label: 'Ready' },
+        { value: 'issued', label: 'Issued' },
+        { value: 'rejected', label: 'Rejected' },
+    ];
+
+    const sacramentOptions = [
+        { value: 'baptism', label: 'Baptism' },
+        { value: 'confirmation', label: 'Confirmation' },
+        { value: 'marriage', label: 'Marriage' },
+        { value: 'death', label: 'Death / Burial' },
+    ];
+
+    const certFilterFields: DataTableFilterField[] = useMemo(() => {
+        const fields: DataTableFilterField[] = [
+            {
+                key: 'cert_status',
+                label: 'Status',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Statuses',
+                options: statusOptions,
+            },
+            {
+                key: 'cert_sacrament_type',
+                label: 'Sacrament',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Sacraments',
+                options: sacramentOptions,
+            },
+            {
+                key: 'cert_date_from',
+                label: 'From',
+                type: 'date',
+                placement: 'advanced',
+                groupKey: 'cert_date_range',
+                groupLabel: 'Date Filed',
+            },
+            {
+                key: 'cert_date_to',
+                label: 'To',
+                type: 'date',
+                placement: 'advanced',
+                groupKey: 'cert_date_range',
+                groupLabel: 'Date Filed',
+            },
+        ];
+
+        if (parishes.length > 0) {
+            fields.push({
+                key: 'cert_parish_id',
+                label: 'Parish Jurisdiction',
+                type: 'select',
+                placement: 'advanced',
+                allValue: '',
+                allLabel: 'All Parishes',
+                options: parishes.map((p) => ({ value: String(p.id), label: p.name })),
+            });
+        }
+
+        return fields;
+    }, [parishes]);
+
+    const docStatusOptions = [
+        { value: 'submitted', label: 'Submitted' },
+        { value: 'under_review', label: 'Being Verified' },
+        { value: 'processing', label: 'Processing' },
+        { value: 'ready', label: 'Ready for Pickup' },
+        { value: 'completed', label: 'Completed' },
+        { value: 'rejected', label: 'Rejected' },
+        { value: 'cancelled', label: 'Cancelled' },
+    ];
+
+    const docFilterFields: DataTableFilterField[] = useMemo(() => {
+        const fields: DataTableFilterField[] = [
+            {
+                key: 'doc_status',
+                label: 'Status',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Statuses',
+                options: docStatusOptions,
+            },
+            {
+                key: 'doc_sacrament_type',
+                label: 'Sacrament',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Sacraments',
+                options: sacramentOptions,
+            },
+            {
+                key: 'doc_date_from',
+                label: 'From',
+                type: 'date',
+                placement: 'advanced',
+                groupKey: 'doc_date_range',
+                groupLabel: 'Date Filed',
+            },
+            {
+                key: 'doc_date_to',
+                label: 'To',
+                type: 'date',
+                placement: 'advanced',
+                groupKey: 'doc_date_range',
+                groupLabel: 'Date Filed',
+            },
+        ];
+
+        if (parishes.length > 0) {
+            fields.push({
+                key: 'doc_parish_id',
+                label: 'Target Parish',
+                type: 'select',
+                placement: 'advanced',
+                allValue: '',
+                allLabel: 'All Parishes',
+                options: parishes.map((p) => ({ value: String(p.id), label: p.name })),
+            });
+        }
+
+        return fields;
+    }, [parishes]);
+
+    const certColumns: DataTableColumn<CertificateRequest>[] = [
+        {
+            key: 'certificate_number',
+            label: 'Cert / Order #',
+            sortable: true,
+            cellClassName: 'font-mono font-bold text-amber-800 text-xs whitespace-nowrap',
+            render: (cert) => cert.certificate_number || `#ORD-${cert.id}`,
+        },
+        {
+            key: 'person_name',
+            label: 'Subject Person',
+            sortable: true,
+            cellClassName: 'font-bold text-slate-900 text-sm',
+            render: (cert) => cert.record?.person?.full_name || 'N/A',
+        },
+        {
+            key: 'sacrament_type',
+            label: 'Sacrament',
+            sortable: true,
+            render: (cert) => (
+                <span className="inline-block capitalize px-2 py-0.5 rounded text-2xs font-semibold bg-slate-100 border border-slate-200 text-slate-700">
+                    {cert.record?.sacrament_type || 'N/A'}
+                </span>
+            ),
+        },
+        {
+            key: 'requester_name',
+            label: 'Requester',
+            sortable: true,
+            cellClassName: 'text-xs text-slate-700',
+            render: (cert) => cert.requester_name,
+        },
+        {
+            key: 'parish_name',
+            label: 'Parish Jurisdiction',
+            sortable: true,
+            cellClassName: 'text-xs text-slate-700 max-w-[200px] truncate',
+            render: (cert) => (
+                <span title={cert.record?.originating_parish?.name}>{cert.record?.originating_parish?.name || 'N/A'}</span>
+            ),
+        },
+        {
+            key: 'created_at',
+            label: 'Ordered Date',
+            sortable: true,
+            defaultVisible: false,
+            cellClassName: 'text-xs text-slate-600 whitespace-nowrap font-mono',
+            render: (cert) => (cert.created_at ? cert.created_at.slice(0, 10) : '—'),
+        },
+        {
+            key: 'status',
+            label: 'Status',
+            sortable: true,
+            cellClassName: 'whitespace-nowrap',
+            render: (cert) => <StatusBadge status={cert.status} />,
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            align: 'right',
+            hideable: false,
+            cellClassName: 'whitespace-nowrap',
+            render: (cert) => (
+                <Link
+                    href={`/certificates/${cert.id}`}
+                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-400 hover:text-slate-950 text-slate-800 text-xs font-bold transition-colors border border-slate-200 shadow-2xs"
+                >
+                    Inspect
+                </Link>
+            ),
+        },
+    ];
+
+    const docColumns: DataTableColumn<DocumentRequest>[] = [
+        {
+            key: 'tracking_code',
+            label: 'Tracking Code',
+            sortable: true,
+            cellClassName: 'font-mono font-bold text-amber-800 text-xs whitespace-nowrap',
+            render: (doc) => doc.tracking_code,
+        },
+        {
+            key: 'name_on_record',
+            label: 'Name on Record',
+            sortable: true,
+            cellClassName: 'font-bold text-slate-900 text-sm',
+            render: (doc) => doc.name_on_record,
+        },
+        {
+            key: 'sacrament_type',
+            label: 'Sacrament',
+            sortable: true,
+            render: (doc) => (
+                <span className="inline-block capitalize px-2 py-0.5 rounded text-2xs font-semibold bg-slate-100 border border-slate-200 text-slate-700">
+                    {doc.sacrament_type}
+                </span>
+            ),
+        },
+        {
+            key: 'parish_name',
+            label: 'Target Parish',
+            sortable: true,
+            cellClassName: 'text-xs text-slate-700 max-w-[200px] truncate',
+            render: (doc) => (
+                <span title={doc.targeted_parish?.name}>{doc.targeted_parish?.name || 'Curia Chancery'}</span>
+            ),
+        },
+        {
+            key: 'created_at',
+            label: 'Date Filed',
+            sortable: true,
+            cellClassName: 'text-xs text-slate-600 whitespace-nowrap font-mono',
+            render: (doc) => doc.created_at.slice(0, 10),
+        },
+        {
+            key: 'status',
+            label: 'Status',
+            sortable: true,
+            cellClassName: 'whitespace-nowrap',
+            render: (doc) => renderWorkflowProgress(doc.status),
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            align: 'right',
+            hideable: false,
+            cellClassName: 'whitespace-nowrap',
+            render: (doc) =>
+                doc.certificate_request_id ? (
+                    <div className="flex items-center gap-2 justify-end">
+                        <Link
+                            href={`/certificates/${doc.certificate_request_id}`}
+                            className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors border border-slate-200 shadow-2xs"
+                        >
+                            View Order
+                        </Link>
+                        {doc.matched_record_id && (
+                            <Link
+                                href={`/certificate-templates/preview?record_id=${doc.matched_record_id}&document_request_id=${doc.id}&sacrament_type=${doc.sacrament_type}`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold transition-colors shadow-2xs"
+                                title="Generate official certificate with parish template"
+                            >
+                                <Award className="w-3.5 h-3.5" />
+                                Generate Cert
+                            </Link>
+                        )}
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMatchModalDoc(doc);
+                            setSelectedRecordId('');
+                            setRecordSearch(doc.name_on_record || '');
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs transition shadow-2xs cursor-pointer"
+                    >
+                        <LinkIcon className="w-3.5 h-3.5 text-slate-950" />
+                        Match &amp; Order
+                    </button>
+                ),
+        },
+    ];
+
+    const certGroupOptions: DataTableGroupOption<CertificateRequest>[] = [
+        {
+            value: 'status',
+            label: 'Workflow Status',
+            getGroup: (c) => ({ key: c.status, label: c.status.toUpperCase() }),
+        },
+        {
+            value: 'sacrament_type',
+            label: 'Sacrament',
+            getGroup: (c) => {
+                const st = c.record?.sacrament_type || 'unknown';
+                return { key: st, label: st.toUpperCase() };
+            },
+        },
+        {
+            value: 'parish',
+            label: 'Parish Jurisdiction',
+            getGroup: (c) => {
+                const p = c.record?.originating_parish?.name || 'Unknown Parish';
+                return { key: p, label: p };
+            },
+        },
+    ];
+
+    const docGroupOptions: DataTableGroupOption<DocumentRequest>[] = [
+        {
+            value: 'status',
+            label: 'Claim Status',
+            getGroup: (d) => ({ key: d.status, label: d.status.toUpperCase() }),
+        },
+        {
+            value: 'sacrament_type',
+            label: 'Sacrament',
+            getGroup: (d) => ({ key: d.sacrament_type || 'unknown', label: (d.sacrament_type || 'unknown').toUpperCase() }),
+        },
+        {
+            value: 'parish',
+            label: 'Target Parish',
+            getGroup: (d) => {
+                const p = d.targeted_parish?.name || 'Curia Chancery';
+                return { key: p, label: p };
+            },
+        },
+        {
+            value: 'month',
+            label: 'Month Filed',
+            getGroup: (d) => {
+                const m = d.created_at ? d.created_at.slice(0, 7) : '__none__';
+                return { key: m, label: m === '__none__' ? 'Undated' : m };
+            },
+        },
+    ];
+
     return (
         <PortalLayout
             title="Certificate Orders & Document Claims"
@@ -108,7 +489,7 @@ export default function Index({ certificateRequests, documentRequests, available
         >
             <Head title="Certificate Orders & Claims - RCAL PIMS" />
 
-            {/* Metric KPI Cards (Crisp White) */}
+            {/* Metric KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center gap-3.5 shadow-xs">
                     <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
@@ -151,248 +532,110 @@ export default function Index({ certificateRequests, documentRequests, available
                 </div>
             </div>
 
-            {/* Filter controls and Instant Client-side Tabs */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 shadow-xs space-y-4">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    {/* Instant Tabs */}
-                    <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
-                        <button
-                            type="button"
-                            onClick={() => setCurrentTab('all')}
-                            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                                currentTab === 'all'
-                                    ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
-                                    : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            All Orders ({stats.total})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setCurrentTab('internal')}
-                            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                                currentTab === 'internal'
-                                    ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
-                                    : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            Staff Orders ({stats.cert_total})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setCurrentTab('parishioner')}
-                            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                                currentTab === 'parishioner'
-                                    ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
-                                    : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            Parishioner Claims ({stats.doc_total})
-                        </button>
-                    </div>
-
-                    {/* Search, Filter & View Toggle */}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="relative">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                            <input
-                                type="text"
-                                placeholder="Search by name or tracking #..."
-                                defaultValue={filters.search}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                        handleFilter({ search: (e.target as HTMLInputElement).value });
-                                    }
-                                }}
-                                className="bg-white border border-slate-300 text-slate-900 rounded-lg pl-9 pr-3 py-2 text-sm w-64 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition-colors"
-                            />
-                        </div>
-
-                        <select
-                            value={filters.status}
-                            onChange={(e) => handleFilter({ status: e.target.value })}
-                            className="bg-white border border-slate-300 text-slate-800 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition-colors"
-                        >
-                            <option value="all">All Statuses</option>
-                            <option value="pending">Pending</option>
-                            <option value="verified">Verified</option>
-                            <option value="approved">Approved</option>
-                            <option value="processing">Processing</option>
-                            <option value="ready">Ready</option>
-                            <option value="issued">Issued</option>
-                            <option value="rejected">Rejected</option>
-                        </select>
-                    </div>
+            {/* Instant Queue Tabs */}
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+                    <button
+                        type="button"
+                        onClick={() => setCurrentTab('all')}
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                            currentTab === 'all'
+                                ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        All Orders ({stats.total})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setCurrentTab('internal')}
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                            currentTab === 'internal'
+                                ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        Staff Orders ({stats.cert_total})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setCurrentTab('parishioner')}
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                            currentTab === 'parishioner'
+                                ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        Parishioner Claims ({stats.doc_total})
+                    </button>
                 </div>
             </div>
 
-            {/* List Table: Staff Certificate Orders */}
-            {(currentTab === 'all' || currentTab === 'internal') && (
-                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs mb-6">
-                    <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
-                        <div className="flex items-center gap-2 text-slate-800 text-xs font-bold uppercase tracking-wide">
-                            <Award className="w-4 h-4 text-amber-600" />
-                            Official Certificate Orders (Staff Queue)
-                        </div>
-                        <span className="text-xs text-slate-600 font-semibold">Total: {certificateRequests.total}</span>
-                    </div>
+            <div className="space-y-8">
+                {/* Staff Certificate Orders Table */}
+                {(currentTab === 'all' || currentTab === 'internal') && (
+                    <DataTable<CertificateRequest>
+                        title={
+                            <>
+                                <Award className="w-4 h-4 text-amber-600" />
+                                <span>Official Certificate Orders (Staff Queue)</span>
+                            </>
+                        }
+                        data={certificateRequests.data}
+                        rowKey={(c) => c.id}
+                        columns={certColumns}
+                        mode="server"
+                        endpoint="/certificates"
+                        paramPrefix="cert_"
+                        pageName="cert_page"
+                        searchKey="cert_search"
+                        filters={filters}
+                        tableState={certTableState}
+                        extraParams={{ tab: currentTab }}
+                        searchPlaceholder="Search order #, requester, or subject name..."
+                        filterFields={certFilterFields}
+                        groupOptions={certGroupOptions}
+                        groupSummaries={certGroupSummaries}
+                        pagination={certificateRequests}
+                        perPageOptions={[15, 25, 50, 100]}
+                        itemLabel="orders"
+                        emptyIcon={<Award className="w-9 h-9 text-slate-300" />}
+                        emptyTitle="No certificate orders matching current filters."
+                    />
+                )}
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-slate-50/90 text-2xs uppercase tracking-wider font-bold text-slate-500 border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-5">Cert / Order #</th>
-                                    <th className="py-3 px-4">Subject Person</th>
-                                    <th className="py-3 px-4">Sacrament</th>
-                                    <th className="py-3 px-4">Requester</th>
-                                    <th className="py-3 px-4">Parish Jurisdiction</th>
-                                    <th className="py-3 px-4">Status</th>
-                                    <th className="py-3 px-5 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {certificateRequests.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="text-center py-8 text-slate-500 text-sm">
-                                            No certificate orders matching current filters.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    certificateRequests.data.map((cert) => (
-                                        <tr key={cert.id} className="hover:bg-amber-50/20 transition-colors">
-                                            <td className="py-3 px-5 font-mono font-bold text-amber-800 text-xs">
-                                                {cert.certificate_number || `#ORD-${cert.id}`}
-                                            </td>
-                                            <td className="py-3 px-4 font-bold text-slate-900 text-sm">
-                                                {cert.record?.person?.full_name || 'N/A'}
-                                            </td>
-                                            <td className="py-3 px-4 capitalize text-slate-700 text-xs">
-                                                <span className="inline-block px-2 py-0.5 rounded text-2xs font-semibold bg-slate-100 border border-slate-200">
-                                                    {cert.record?.sacrament_type || 'N/A'}
-                                                </span>
-                                            </td>
-                                            <td className="py-3 px-4 text-xs text-slate-700">
-                                                {cert.requester_name}
-                                            </td>
-                                            <td className="py-3 px-4 text-xs text-slate-700 max-w-[200px] truncate" title={cert.record?.originating_parish?.name}>
-                                                {cert.record?.originating_parish?.name || 'N/A'}
-                                            </td>
-                                            <td className="py-3 px-4 whitespace-nowrap">
-                                                <StatusBadge status={cert.status} />
-                                            </td>
-                                            <td className="py-3 px-5 text-right whitespace-nowrap">
-                                                <Link
-                                                    href={`/certificates/${cert.id}`}
-                                                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-400 hover:text-slate-950 text-slate-800 text-xs font-bold transition-colors border border-slate-200 shadow-2xs"
-                                                >
-                                                    Inspect
-                                                </Link>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
-
-            {/* List Table: Public Parishioner Document Claims */}
-            {(currentTab === 'all' || currentTab === 'parishioner') && (
-                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs mb-6">
-                    <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
-                        <div className="flex items-center gap-2 text-slate-800 text-xs font-bold uppercase tracking-wide">
-                            <FileText className="w-4 h-4 text-blue-600" />
-                            Parishioner Document Claims (Public Portal)
-                        </div>
-                        <span className="text-xs text-slate-600 font-semibold">Total: {documentRequests.total}</span>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-slate-50/90 text-2xs uppercase tracking-wider font-bold text-slate-500 border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-5">Tracking Code</th>
-                                    <th className="py-3 px-4">Name on Record</th>
-                                    <th className="py-3 px-4">Sacrament</th>
-                                    <th className="py-3 px-4">Target Parish</th>
-                                    <th className="py-3 px-4">Date Filed</th>
-                                    <th className="py-3 px-4">Status</th>
-                                    <th className="py-3 px-5 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {documentRequests.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="text-center py-8 text-slate-500 text-sm">
-                                            No parishioner claims matching current filters.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    documentRequests.data.map((doc) => (
-                                        <tr key={doc.id} className="hover:bg-amber-50/20 transition-colors">
-                                            <td className="py-3 px-5 font-mono font-bold text-amber-800 text-xs">
-                                                {doc.tracking_code}
-                                            </td>
-                                            <td className="py-3 px-4 font-bold text-slate-900 text-sm">{doc.name_on_record}</td>
-                                            <td className="py-3 px-4 capitalize text-slate-700 text-xs">
-                                                <span className="inline-block px-2 py-0.5 rounded text-2xs font-semibold bg-slate-100 border border-slate-200">
-                                                    {doc.sacrament_type}
-                                                </span>
-                                            </td>
-                                            <td className="py-3 px-4 text-xs text-slate-700 max-w-[200px] truncate" title={doc.targeted_parish?.name}>
-                                                {doc.targeted_parish?.name || 'Curia Chancery'}
-                                            </td>
-                                            <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                                                {doc.created_at.slice(0, 10)}
-                                            </td>
-                                            <td className="py-3 px-4 whitespace-nowrap">
-                                                {renderWorkflowProgress(doc.status)}
-                                            </td>
-                                            <td className="py-3 px-5 text-right whitespace-nowrap">
-                                                {doc.certificate_request_id ? (
-                                                    <div className="flex items-center gap-2 justify-end">
-                                                        <Link
-                                                            href={`/certificates/${doc.certificate_request_id}`}
-                                                            className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors border border-slate-200 shadow-2xs"
-                                                        >
-                                                            View Order
-                                                        </Link>
-                                                        {doc.matched_record_id && (
-                                                            <Link
-                                                                href={`/certificate-templates/preview?record_id=${doc.matched_record_id}&document_request_id=${doc.id}&sacrament_type=${doc.sacrament_type}`}
-                                                                target="_blank"
-                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold transition-colors shadow-2xs"
-                                                                title="Generate official certificate with St. Joseph parish template"
-                                                            >
-                                                                <Award className="w-3.5 h-3.5" />
-                                                                Generate Cert
-                                                            </Link>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setMatchModalDoc(doc);
-                                                            setSelectedRecordId('');
-                                                            setRecordSearch(doc.name_on_record || '');
-                                                        }}
-                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs transition shadow-2xs cursor-pointer"
-                                                    >
-                                                        <LinkIcon className="w-3.5 h-3.5 text-slate-950" />
-                                                        Match &amp; Order
-                                                    </button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
+                {/* Parishioner Document Claims Table */}
+                {(currentTab === 'all' || currentTab === 'parishioner') && (
+                    <DataTable<DocumentRequest>
+                        title={
+                            <>
+                                <FileText className="w-4 h-4 text-blue-600" />
+                                <span>Parishioner Document Claims (Public Portal)</span>
+                            </>
+                        }
+                        data={documentRequests.data}
+                        rowKey={(d) => d.id}
+                        columns={docColumns}
+                        mode="server"
+                        endpoint="/certificates"
+                        paramPrefix="doc_"
+                        pageName="doc_page"
+                        searchKey="doc_search"
+                        filters={filters}
+                        tableState={docTableState}
+                        extraParams={{ tab: currentTab }}
+                        searchPlaceholder="Search tracking code or name on record..."
+                        filterFields={docFilterFields}
+                        groupOptions={docGroupOptions}
+                        groupSummaries={docGroupSummaries}
+                        pagination={documentRequests}
+                        perPageOptions={[15, 25, 50, 100]}
+                        itemLabel="claims"
+                        emptyIcon={<FileText className="w-9 h-9 text-slate-300" />}
+                        emptyTitle="No parishioner claims matching current filters."
+                    />
+                )}
+            </div>
 
             {/* Modal: Match Parishioner Claim to Canonical Record */}
             {matchModalDoc && (
@@ -427,90 +670,86 @@ export default function Index({ certificateRequests, documentRequests, available
                         </div>
 
                         <div className="p-6 sm:p-7 space-y-5">
-
-                        {/* Claim Summary */}
-                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-2 gap-3 text-sm">
-                            <div>
-                                <span className="text-slate-600 block text-xs font-medium">Subject Name:</span>
-                                <strong className="text-slate-900 text-sm">{matchModalDoc.name_on_record}</strong>
-                            </div>
-                            <div>
-                                <span className="text-slate-600 block text-xs font-medium">Sacrament:</span>
-                                <strong className="text-slate-900 capitalize text-sm">{matchModalDoc.sacrament_type}</strong>
-                            </div>
-                            <div>
-                                <span className="text-slate-600 block text-xs font-medium">Date of Birth:</span>
-                                <span className="text-slate-800 text-sm">{matchModalDoc.date_of_birth || 'Not specified'}</span>
-                            </div>
-                            <div>
-                                <span className="text-slate-600 block text-xs font-medium">Parishioner User:</span>
-                                <span className="text-slate-800 text-sm">{matchModalDoc.parishioner?.display_name || matchModalDoc.parishioner?.username || 'Guest'}</span>
-                            </div>
-                        </div>
-
-                        {/* Select or Search Canonical Register Record */}
-                        <form onSubmit={handleMatchSubmit} className="space-y-4 text-sm">
-                            <div>
-                                <label className="block font-semibold text-slate-700 mb-1.5 text-sm">
-                                    Select Canonical Register Entry to Link <span className="text-rose-600">*</span>
-                                </label>
-                                <div className="space-y-2.5">
-                                    <div className="relative">
-                                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                                        <input
-                                            type="text"
-                                            value={recordSearch}
-                                            onChange={(e) => setRecordSearch(e.target.value)}
-                                            placeholder="Filter candidate records by person name or citation..."
-                                            className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs text-sm"
-                                        />
-                                    </div>
-
-                                    <select
-                                        required
-                                        size={5}
-                                        value={selectedRecordId}
-                                        onChange={(e) => setSelectedRecordId(e.target.value)}
-                                        className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs font-mono text-xs"
-                                    >
-                                        <option value="" disabled>-- Select matching ledger record below --</option>
-                                        {availableRecords
-                                            .filter((r) => {
-                                                if (!recordSearch) return true;
-                                                const s = recordSearch.toLowerCase();
-                                                const name = (r.person?.full_name || `${r.person?.first_name} ${r.person?.last_name}`).toLowerCase();
-                                                const citation = `book ${r.book_number} page ${r.page_number} entry ${r.entry_number}`.toLowerCase();
-                                                return name.includes(s) || citation.includes(s);
-                                            })
-                                            .map((r) => (
-                                                <option key={r.id} value={r.id}>
-                                                    #{r.id} • {r.person?.first_name} {r.person?.last_name} — {r.sacrament_type?.toUpperCase()} (Bk {r.book_number}, Pg {r.page_number}, Entry {r.entry_number})
-                                                </option>
-                                            ))}
-                                    </select>
+                            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-2 gap-3 text-sm">
+                                <div>
+                                    <span className="text-slate-600 block text-xs font-medium">Subject Name:</span>
+                                    <strong className="text-slate-900 text-sm">{matchModalDoc.name_on_record}</strong>
                                 </div>
-                                <span className="text-xs text-slate-600 mt-1.5 block">
-                                    Matching links this claim directly to the canonical inscription and generates an active Certificate Order in the staff pipeline.
-                                </span>
+                                <div>
+                                    <span className="text-slate-600 block text-xs font-medium">Sacrament:</span>
+                                    <strong className="text-slate-900 capitalize text-sm">{matchModalDoc.sacrament_type}</strong>
+                                </div>
+                                <div>
+                                    <span className="text-slate-600 block text-xs font-medium">Date of Birth:</span>
+                                    <span className="text-slate-800 text-sm">{matchModalDoc.date_of_birth || 'Not specified'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-slate-600 block text-xs font-medium">Parishioner User:</span>
+                                    <span className="text-slate-800 text-sm">
+                                        {matchModalDoc.parishioner?.display_name || matchModalDoc.parishioner?.username || 'Guest'}
+                                    </span>
+                                </div>
                             </div>
 
-                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                                <button
-                                    type="button"
-                                    onClick={() => setMatchModalDoc(null)}
-                                    className="btn-cancel"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={!selectedRecordId || isMatching}
-                                    className="btn-primary disabled:opacity-50"
-                                >
-                                    {isMatching ? 'Linking Order...' : 'Confirm Match & Initialize Certificate'}
-                                </button>
-                            </div>
-                        </form>
+                            <form onSubmit={handleMatchSubmit} className="space-y-4 text-sm">
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1.5 text-sm">
+                                        Select Canonical Register Entry to Link <span className="text-rose-600">*</span>
+                                    </label>
+                                    <div className="space-y-2.5">
+                                        <div className="relative">
+                                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                                            <input
+                                                type="text"
+                                                value={recordSearch}
+                                                onChange={(e) => setRecordSearch(e.target.value)}
+                                                placeholder="Filter candidate records by person name or citation..."
+                                                className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs text-sm"
+                                            />
+                                        </div>
+
+                                        <select
+                                            required
+                                            size={5}
+                                            value={selectedRecordId}
+                                            onChange={(e) => setSelectedRecordId(e.target.value)}
+                                            className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs font-mono text-xs"
+                                        >
+                                            <option value="" disabled>
+                                                -- Select matching ledger record below --
+                                            </option>
+                                            {availableRecords
+                                                .filter((r) => {
+                                                    if (!recordSearch) return true;
+                                                    const s = recordSearch.toLowerCase();
+                                                    const name = (
+                                                        r.person?.full_name || `${r.person?.first_name} ${r.person?.last_name}`
+                                                    ).toLowerCase();
+                                                    const citation = `book ${r.book_number} page ${r.page_number} entry ${r.entry_number}`.toLowerCase();
+                                                    return name.includes(s) || citation.includes(s);
+                                                })
+                                                .map((r) => (
+                                                    <option key={r.id} value={r.id}>
+                                                        #{r.id} • {r.person?.first_name} {r.person?.last_name} — {r.sacrament_type?.toUpperCase()} (Bk{' '}
+                                                        {r.book_number}, Pg {r.page_number}, Entry {r.entry_number})
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                    <span className="text-xs text-slate-600 mt-1.5 block">
+                                        Matching links this claim directly to the canonical inscription and generates an active Certificate Order in the staff pipeline.
+                                    </span>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                    <button type="button" onClick={() => setMatchModalDoc(null)} className="btn-cancel">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" disabled={!selectedRecordId || isMatching} className="btn-primary disabled:opacity-50">
+                                        {isMatching ? 'Linking Order...' : 'Confirm Match & Initialize Certificate'}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
                 </div>

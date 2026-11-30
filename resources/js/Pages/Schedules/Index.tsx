@@ -2,6 +2,14 @@ import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
+import DataTable, {
+    DataTableColumn,
+    DataTableFilterField,
+    DataTableGroupOption,
+    DataTableGroupSummary,
+    DataTablePagination,
+    DataTableState,
+} from '@/Components/DataTable';
 import { Clergy, PageProps, SacramentSchedule, ScheduleStatus, Venue } from '@/types';
 import RecordCashPaymentModal from '@/Components/RecordCashPaymentModal';
 import {
@@ -38,12 +46,8 @@ import {
     Receipt,
 } from 'lucide-react';
 
-interface PaginatedData<T> {
+interface PaginatedData<T> extends DataTablePagination {
     data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface Props extends PageProps {
@@ -52,10 +56,17 @@ interface Props extends PageProps {
     clergy: Clergy[];
     nextOrNumber?: string;
     filters: {
+        search?: string;
         status?: string;
         sacrament_type?: string;
+        clergy_id?: string;
+        payment_status?: string;
         date?: string;
+        date_from?: string;
+        date_to?: string;
     };
+    tableState?: DataTableState;
+    groupSummaries?: DataTableGroupSummary[];
 }
 
 // Helper to extract uppercase initials, e.g. "St. Joseph the Worker Parish" -> "SJWP"
@@ -70,7 +81,16 @@ function getParishInitials(name?: string | null): string {
     return initials || name.substring(0, 3).toUpperCase();
 }
 
-export default function Index({ schedules, venues, clergy, filters, nextOrNumber }: Props) {
+export default function Index({
+    auth,
+    schedules,
+    venues,
+    clergy,
+    filters,
+    tableState,
+    groupSummaries = [],
+    nextOrNumber,
+}: Props) {
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelReason, setCancelReason] = useState('');
     const [viewingSchedule, setViewingSchedule] = useState<SacramentSchedule | null>(null);
@@ -369,380 +389,542 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
                 </Link>
             </div>
 
-                        {activeTab === 'payments' ? (
+            {activeTab === 'payments' ? (
                 <div className="space-y-5">
-                    {/* Filter by Sacrament & Summary Metric */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mr-1">
-                                Filter by Sacrament:
-                            </span>
-                            {['all', 'baptism', 'confirmation', 'marriage', 'funeral', 'blessing'].map((sac) => (
-                                <button
-                                    key={sac}
-                                    type="button"
-                                    onClick={() => setSelectedPaymentSacrament(sac)}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition ${
-                                        selectedPaymentSacrament === sac
-                                            ? 'bg-slate-900 text-white shadow-xs'
-                                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                    }`}
-                                >
-                                    {sac}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Quick Total KPI */}
-                        <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl">
-                            <span className="text-xs text-emerald-800 font-semibold uppercase">Total Recorded:</span>
-                            <span className="font-serif font-bold text-emerald-900 text-lg">
-                                ₱
-                                {schedules.data
-                                    .filter((s) => s.payment_status === 'paid')
-                                    .filter((s) => selectedPaymentSacrament === 'all' || s.sacrament_type === selectedPaymentSacrament)
-                                    .reduce((acc, curr) => acc + Number(curr.payment_amount || 0), 0)
-                                    .toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Payment Records Ledger Table */}
-                    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-slate-50 text-slate-700 text-xs font-bold uppercase tracking-wide border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-4">OR / Ref No.</th>
-                                    <th className="py-3 px-4">Sacrament</th>
-                                    <th className="py-3 px-4">Requester / Candidate</th>
-                                    <th className="py-3 px-4">Amount Paid</th>
-                                    <th className="py-3 px-4">Payment Date</th>
-                                    <th className="py-3 px-4">Cashier / Staff</th>
-                                    <th className="py-3 px-4 text-center">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 text-slate-800">
-                                {schedules.data
-                                    .filter((s) => selectedPaymentSacrament === 'all' || s.sacrament_type === selectedPaymentSacrament)
-                                    .filter((s) => s.payment_status === 'paid' || s.payment_reference)
-                                    .map((s) => (
-                                        <tr key={s.id} className="hover:bg-slate-50/60 transition">
-                                            <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                                                {s.payment_reference || 'N/A'}
-                                            </td>
-                                            <td className="py-3 px-4 capitalize font-semibold">
-                                                <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold">
-                                                    {s.sacrament_type}
-                                                </span>
-                                            </td>
-                                            <td className="py-3 px-4 font-medium">{s.requester_name || s.title}</td>
-                                            <td className="py-3 px-4 font-bold text-emerald-700">
-                                                ₱{Number(s.payment_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                            </td>
-                                            <td className="py-3 px-4 text-xs text-slate-600">
-                                                {s.paid_at || new Date(s.created_at).toLocaleDateString()}
-                                            </td>
-                                            <td className="py-3 px-4 text-xs text-slate-700">
-                                                {(() => {
-                                                    // Extract manually entered receiver if present in notes, otherwise use account name
-                                                    const match = s.payment_notes?.match(/Received by: ([^•]+)/);
-                                                    const receiver = match ? match[1].trim() : (s.payment_recorder?.display_name || s.payment_recorder?.username || 'Parish Staff');
-                                                    const initials = getParishInitials(s.parish?.name || auth.user?.home_parish_name);
-                                                    return (
-                                                        <span>
-                                                            <strong className="text-slate-900">{receiver}</strong> -{' '}
-                                                            <span className="font-bold text-amber-800">{initials}</span>
-                                                        </span>
-                                                    );
-                                                })()}
-                                            </td>
-                                                                                        <td className="py-3 px-4 text-center">
-                                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                                                    Paid (Cash)
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <DataTable<SacramentSchedule>
+                        title={
+                            <>
+                                <Receipt className="w-4 h-4 text-emerald-600" />
+                                <span>Cash Payment Records Ledger</span>
+                            </>
+                        }
+                        headerRight={
+                            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
+                                <span className="text-[11px] text-emerald-800 font-semibold uppercase">Total Recorded:</span>
+                                <span className="font-serif font-bold text-emerald-900 text-sm">
+                                    ₱
+                                    {schedules.data
+                                        .filter((s) => s.payment_status === 'paid')
+                                        .filter((s) => selectedPaymentSacrament === 'all' || s.sacrament_type === selectedPaymentSacrament)
+                                        .reduce((acc, curr) => acc + Number(curr.payment_amount || 0), 0)
+                                        .toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </span>
+                            </div>
+                        }
+                        toolbarTopSlot={
+                            <div className="flex items-center gap-2 flex-wrap pb-2 border-b border-slate-100">
+                                <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mr-1">
+                                    Filter by Sacrament:
+                                </span>
+                                {['all', 'baptism', 'confirmation', 'marriage', 'funeral', 'blessing'].map((sac) => (
+                                    <button
+                                        key={sac}
+                                        type="button"
+                                        onClick={() => setSelectedPaymentSacrament(sac)}
+                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition cursor-pointer ${
+                                            selectedPaymentSacrament === sac
+                                                ? 'bg-slate-900 text-white shadow-xs'
+                                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                        }`}
+                                    >
+                                        {sac}
+                                    </button>
+                                ))}
+                            </div>
+                        }
+                        mode="client"
+                        data={schedules.data
+                            .filter((s) => selectedPaymentSacrament === 'all' || s.sacrament_type === selectedPaymentSacrament)
+                            .filter((s) => s.payment_status === 'paid' || Boolean(s.payment_reference))}
+                        rowKey={(s) => s.id}
+                        searchPlaceholder="Search OR #, candidate, receiver..."
+                        itemLabel="payments"
+                        groupOptions={[
+                            {
+                                value: 'sacrament_type',
+                                label: 'Sacrament',
+                                getGroup: (s) => ({
+                                    key: s.sacrament_type || 'other',
+                                    label: (s.sacrament_type || 'Other').toUpperCase(),
+                                }),
+                            },
+                            {
+                                value: 'paid_at',
+                                label: 'Payment Date',
+                                getGroup: (s) => {
+                                    const d = (s.paid_at || s.created_at || '').slice(0, 10);
+                                    return { key: d || '__none__', label: d || 'Undated' };
+                                },
+                            },
+                        ]}
+                        renderGroupMetrics={(_, groupRows) => {
+                            const sum = groupRows.reduce((acc, s) => acc + Number(s.payment_amount || 0), 0);
+                            return (
+                                <span className="font-mono text-emerald-700 font-bold">
+                                    Total: ₱{sum.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </span>
+                            );
+                        }}
+                        columns={[
+                            {
+                                key: 'payment_reference',
+                                label: 'OR / Ref No.',
+                                sortable: true,
+                                cellClassName: 'font-mono font-bold text-slate-900',
+                                render: (s) => s.payment_reference || 'N/A',
+                            },
+                            {
+                                key: 'sacrament_type',
+                                label: 'Sacrament',
+                                sortable: true,
+                                render: (s) => (
+                                    <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold capitalize">
+                                        {s.sacrament_type}
+                                    </span>
+                                ),
+                            },
+                            {
+                                key: 'requester_name',
+                                label: 'Requester / Candidate',
+                                sortable: true,
+                                cellClassName: 'font-medium',
+                                sortAccessor: (s) => s.requester_name || s.title,
+                                render: (s) => s.requester_name || s.title,
+                            },
+                            {
+                                key: 'payment_amount',
+                                label: 'Amount Paid',
+                                sortable: true,
+                                align: 'right',
+                                cellClassName: 'font-bold text-emerald-700 font-mono',
+                                sortAccessor: (s) => Number(s.payment_amount || 0),
+                                render: (s) =>
+                                    `₱${Number(s.payment_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                            },
+                            {
+                                key: 'paid_at',
+                                label: 'Payment Date',
+                                sortable: true,
+                                cellClassName: 'text-xs text-slate-600',
+                                sortAccessor: (s) => s.paid_at || s.created_at,
+                                render: (s) => s.paid_at || new Date(s.created_at).toLocaleDateString(),
+                            },
+                            {
+                                key: 'cashier',
+                                label: 'Cashier / Staff',
+                                cellClassName: 'text-xs text-slate-700',
+                                render: (s) => {
+                                    const match = s.payment_notes?.match(/Received by: ([^•]+)/);
+                                    const receiver = match
+                                        ? match[1].trim()
+                                        : s.payment_recorder?.display_name || s.payment_recorder?.username || 'Parish Staff';
+                                    const initials = getParishInitials(s.parish?.name || auth?.user?.home_parish_name);
+                                    return (
+                                        <span>
+                                            <strong className="text-slate-900">{receiver}</strong> -{' '}
+                                            <span className="font-bold text-amber-800">{initials}</span>
+                                        </span>
+                                    );
+                                },
+                            },
+                            {
+                                key: 'payment_status',
+                                label: 'Status',
+                                align: 'center',
+                                render: () => (
+                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                                        Paid (Cash)
+                                    </span>
+                                ),
+                            },
+                        ]}
+                    />
                 </div>
             ) : (
-                <>
-
-            {/* Filter Bar */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4 shadow-xs">
-                <div className="flex flex-wrap items-center gap-3">
-                    <select
-                        value={filters.status || 'all'}
-                        onChange={(e) => handleFilter({ status: e.target.value })}
-                        className="bg-white border border-slate-300 text-slate-800 rounded-lg px-3 py-1.5 text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition-colors"
-                    >
-                        <option value="all">All Statuses</option>
-                        <option value="requested">Requested (Pending Approval)</option>
-                        <option value="on_hold">On Hold</option>
-                        <option value="processing">Processing</option>
-                        <option value="scheduled">Scheduled</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
-                    </select>
-
-                    <select
-                        value={filters.sacrament_type || 'all'}
-                        onChange={(e) => handleFilter({ sacrament_type: e.target.value })}
-                        className="bg-white border border-slate-300 text-slate-800 rounded-lg px-3 py-1.5 text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition-colors"
-                    >
-                        <option value="all">All Sacrament Types</option>
-                        <option value="baptism">Baptism</option>
-                        <option value="confirmation">Confirmation</option>
-                        <option value="wedding">Wedding / Matrimony</option>
-                        <option value="funeral">Mass / Blessing for Departed</option>
-                        <option value="blessing">Blessing</option>
-                        <option value="sponsored_mass">Sponsored Mass</option>
-                        <option value="bone_transfer">Bone / Ash Transfer</option>
-                        <option value="reconciliation">Reconciliation / Confession</option>
-                    </select>
-
-                    <input
-                        type="date"
-                        value={filters.date || ''}
-                        onChange={(e) => handleFilter({ date: e.target.value })}
-                        className="bg-white border border-slate-300 text-slate-800 rounded-lg px-3 py-1.5 text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition-colors"
-                    />
-
-                    {(filters.status || filters.sacrament_type || filters.date) && (
-                        <button
-                            onClick={() => router.get('/schedules')}
-                            className="text-xs text-amber-600 hover:text-amber-700 font-medium"
-                        >
-                            Reset Filters
-                        </button>
-                    )}
-                </div>
-
-                <div className="text-xs text-slate-500 font-medium">Total Appointments: {schedules.total}</div>
-            </div>
-
-            {/* Schedules Table */}
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider border-b border-slate-200 font-semibold">
-                            <tr>
-                                <th className="py-3 px-4">Date & Time</th>
-                                <th className="py-3 px-4">Sacrament / Ceremony</th>
-                                <th className="py-3 px-4">Officiating Clergy</th>
-                                <th className="py-3 px-4">Requester / Subject</th>
-                                <th className="py-3 px-4">Documents & Notes</th>
-                                <th className="py-3 px-4">Status</th>
-                                <th className="py-3 px-4 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {schedules.data.length === 0 ? (
-                                <tr>
-                                    <td colSpan={7} className="text-center py-10 text-slate-400">
-                                        No sacrament appointments found for the selected criteria.
-                                    </td>
-                                </tr>
-                            ) : (
-                                schedules.data.map((schedule) => {
-                                    const starts = schedule.starts_at ? new Date(schedule.starts_at) : null;
-                                    const ends = schedule.ends_at ? new Date(schedule.ends_at) : null;
-                                    const hasAttachments = (schedule.attachments || []).length > 0;
-                                    const isCompletedWithoutRecord = schedule.status === 'completed' && !schedule.record_id;
-
-                                    return (
-                                        <tr key={schedule.id} className="hover:bg-slate-50/80 transition-colors">
-                                            {/* Date */}
-                                            <td className="py-3 px-4">
-                                                {schedule.starts_at ? (
-                                                    <>
-                                                        <div className="font-semibold text-slate-900">
-                                                            {formatSacramentDate(schedule.starts_at)}
-                                                        </div>
-                                                        <div className="text-slate-500 text-[11px] flex items-center gap-1 mt-0.5">
-                                                            <Clock className="w-3 h-3 text-amber-600" />
-                                                            {schedule.formatted_time || formatSacramentTimeRange(schedule.starts_at, schedule.ends_at)}
-                                                        </div>
-                                                    </>
-                                                ) : (
-                                                    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-medium">
-                                                        <Calendar className="w-3 h-3 text-amber-600 shrink-0" />
-                                                        <span>Pending Assignment</span>
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Sacrament */}
-                                            <td className="py-3 px-4">
-                                                <div className="font-semibold text-slate-900 capitalize">
-                                                    {schedule.title}
-                                                </div>
-                                                <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
-                                                    <span className="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded capitalize font-medium">
-                                                        {schedule.sacrament_type}
-                                                    </span>
-                                                    {schedule.certificate_submission_mode && (
-                                                        <span className={`px-2 py-0.5 rounded border font-medium ${
-                                                            schedule.certificate_submission_mode === 'online'
-                                                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                                                        }`}>
-                                                            {schedule.certificate_submission_mode === 'online' ? 'Online Docs' : 'In-Person Submission'}
-                                                        </span>
-                                                    )}
-                                                    {schedule.sacrament_type === 'baptism' && (schedule.baptism_type || schedule.specific_data?.baptism_type) && (
-                                                        <span className={`px-2 py-0.5 rounded border font-bold ${
+                <DataTable<SacramentSchedule>
+                    title={
+                        <>
+                            <Calendar className="w-4 h-4 text-amber-600" />
+                            <span>Sacrament Schedule &amp; Appointment Queue</span>
+                        </>
+                    }
+                    compact
+                    data={schedules.data}
+                    rowKey={(s) => s.id}
+                    mode="server"
+                    endpoint="/schedules"
+                    filters={filters}
+                    tableState={tableState}
+                    searchPlaceholder="Search ceremony, requester, OR #, staff notes..."
+                    filterFields={[
+                        {
+                            key: 'status',
+                            label: 'Status',
+                            type: 'select',
+                            placement: 'inline',
+                            allValue: 'all',
+                            allLabel: 'All Statuses',
+                            options: [
+                                { value: 'requested', label: 'Requested (Pending Approval)' },
+                                { value: 'on_hold', label: 'On Hold' },
+                                { value: 'processing', label: 'Processing' },
+                                { value: 'scheduled', label: 'Scheduled' },
+                                { value: 'confirmed', label: 'Confirmed' },
+                                { value: 'completed', label: 'Completed' },
+                                { value: 'cancelled', label: 'Cancelled' },
+                            ],
+                        },
+                        {
+                            key: 'sacrament_type',
+                            label: 'Sacrament',
+                            type: 'select',
+                            placement: 'inline',
+                            allValue: 'all',
+                            allLabel: 'All Sacrament Types',
+                            options: [
+                                { value: 'baptism', label: 'Baptism' },
+                                { value: 'confirmation', label: 'Confirmation' },
+                                { value: 'wedding', label: 'Wedding / Matrimony' },
+                                { value: 'funeral', label: 'Mass / Blessing for Departed' },
+                                { value: 'blessing', label: 'Blessing' },
+                                { value: 'sponsored_mass', label: 'Sponsored Mass' },
+                                { value: 'bone_transfer', label: 'Bone / Ash Transfer' },
+                                { value: 'reconciliation', label: 'Reconciliation / Confession' },
+                            ],
+                        },
+                        {
+                            key: 'clergy_id',
+                            label: 'Officiating Clergy',
+                            type: 'select',
+                            placement: 'advanced',
+                            allValue: '',
+                            allLabel: 'All Clergy',
+                            options: clergy.map((c) => ({
+                                value: String(c.id),
+                                label: c.titled_name || `${c.first_name} ${c.last_name}`,
+                            })),
+                        },
+                        {
+                            key: 'payment_status',
+                            label: 'Payment Status',
+                            type: 'select',
+                            placement: 'advanced',
+                            allValue: 'all',
+                            allLabel: 'All Payment States',
+                            options: [
+                                { value: 'paid', label: 'Paid' },
+                                { value: 'unpaid', label: 'Unpaid / Pending' },
+                            ],
+                        },
+                        {
+                            key: 'date',
+                            label: 'Exact Date',
+                            type: 'date',
+                            placement: 'advanced',
+                            groupKey: 'schedule_date',
+                            groupLabel: 'Date & Range',
+                        },
+                        {
+                            key: 'date_from',
+                            label: 'From',
+                            type: 'date',
+                            placement: 'advanced',
+                            groupKey: 'schedule_date',
+                            groupLabel: 'Date & Range',
+                        },
+                        {
+                            key: 'date_to',
+                            label: 'To',
+                            type: 'date',
+                            placement: 'advanced',
+                            groupKey: 'schedule_date',
+                            groupLabel: 'Date & Range',
+                        },
+                    ]}
+                    groupOptions={[
+                        {
+                            value: 'date',
+                            label: 'Ceremony Date',
+                            getGroup: (s) => {
+                                const d = s.starts_at ? String(s.starts_at).slice(0, 10) : 'Pending Date';
+                                return { key: d, label: d === 'Pending Date' ? 'Pending Assignment' : formatSacramentDate(s.starts_at!) };
+                            },
+                        },
+                        {
+                            value: 'month',
+                            label: 'Month',
+                            getGroup: (s) => {
+                                const m = s.starts_at ? String(s.starts_at).slice(0, 7) : 'Pending Date';
+                                return { key: m, label: m };
+                            },
+                        },
+                        {
+                            value: 'sacrament_type',
+                            label: 'Sacrament Type',
+                            getGroup: (s) => ({
+                                key: s.sacrament_type || 'other',
+                                label: (s.sacrament_type || 'other').replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+                            }),
+                        },
+                        {
+                            value: 'status',
+                            label: 'Workflow Status',
+                            getGroup: (s) => ({
+                                key: s.status,
+                                label: s.status.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+                            }),
+                        },
+                        {
+                            value: 'clergy',
+                            label: 'Officiating Clergy',
+                            getGroup: (s) => {
+                                const c = s.presiding_clergy;
+                                if (!c) {
+                                    return { key: 'Unassigned Clergy', label: 'Unassigned Clergy' };
+                                }
+                                return { key: `${c.last_name}, ${c.first_name}`, label: c.titled_name || `${c.first_name} ${c.last_name}` };
+                            },
+                        },
+                    ]}
+                    groupSummaries={groupSummaries}
+                    renderGroupMetrics={(summary) =>
+                        summary?.metrics?.paid_total !== undefined && summary.metrics.paid_total > 0 ? (
+                            <span className="font-mono text-emerald-700 font-bold">
+                                Paid: ₱{summary.metrics.paid_total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </span>
+                        ) : null
+                    }
+                    pagination={schedules}
+                    itemLabel="appointments"
+                    emptyTitle="No sacrament appointments found for the selected criteria."
+                    onResetAll={() => router.get('/schedules', {}, { preserveState: true, replace: true })}
+                    columns={[
+                        {
+                            key: 'starts_at',
+                            label: 'Date & Time',
+                            sortable: true,
+                            render: (schedule) =>
+                                schedule.starts_at ? (
+                                    <>
+                                        <div className="font-semibold text-slate-900 text-xs">{formatSacramentDate(schedule.starts_at)}</div>
+                                        <div className="text-slate-500 text-[11px] flex items-center gap-1 mt-0.5">
+                                            <Clock className="w-3 h-3 text-amber-600" />
+                                            {schedule.formatted_time || formatSacramentTimeRange(schedule.starts_at, schedule.ends_at)}
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-medium">
+                                        <Calendar className="w-3 h-3 text-amber-600 shrink-0" />
+                                        <span>Pending Assignment</span>
+                                    </div>
+                                ),
+                        },
+                        {
+                            key: 'sacrament_type',
+                            label: 'Sacrament / Ceremony',
+                            sortable: true,
+                            render: (schedule) => {
+                                const feeVal =
+                                    schedule.amount ??
+                                    schedule.donation_amount ??
+                                    schedule.specific_data?.amount ??
+                                    schedule.specific_data?.donation_amount;
+                                return (
+                                    <div>
+                                        <div className="font-semibold text-slate-900 capitalize text-xs">{schedule.title}</div>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
+                                            <span className="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded capitalize font-medium">
+                                                {schedule.sacrament_type}
+                                            </span>
+                                            {schedule.certificate_submission_mode && (
+                                                <span
+                                                    className={`px-2 py-0.5 rounded border font-medium ${
+                                                        schedule.certificate_submission_mode === 'online'
+                                                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                                                    }`}
+                                                >
+                                                    {schedule.certificate_submission_mode === 'online' ? 'Online Docs' : 'In-Person Submission'}
+                                                </span>
+                                            )}
+                                            {schedule.sacrament_type === 'baptism' &&
+                                                (schedule.baptism_type || schedule.specific_data?.baptism_type) && (
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded border font-bold ${
                                                             (schedule.baptism_type || schedule.specific_data?.baptism_type) === 'solo'
                                                                 ? 'bg-purple-50 text-purple-700 border-purple-200'
                                                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                        }`}>
-                                                            {(schedule.baptism_type || schedule.specific_data?.baptism_type) === 'solo' ? 'Solo Baptism' : 'Regular Baptism'}
-                                                        </span>
-                                                    )}
-                                                    {(schedule.amount ?? schedule.donation_amount ?? schedule.specific_data?.amount ?? schedule.specific_data?.donation_amount) !== undefined &&
-                                                     (schedule.amount ?? schedule.donation_amount ?? schedule.specific_data?.amount ?? schedule.specific_data?.donation_amount) !== null &&
-                                                     (schedule.amount ?? schedule.donation_amount ?? schedule.specific_data?.amount ?? schedule.specific_data?.donation_amount) !== '' && (
-                                                        <span className="bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-bold">
-                                                            ₱{Number(schedule.amount ?? schedule.donation_amount ?? schedule.specific_data?.amount ?? schedule.specific_data?.donation_amount).toLocaleString()}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </td>
-
-                                            {/* Clergy */}
-                                            <td className="py-3 px-4 text-slate-700">
-                                                {schedule.presiding_clergy ? (
-                                                    <div className="flex items-center gap-1 text-[11px] font-medium text-slate-900">
-                                                        <User className="w-3.5 h-3.5 text-amber-600" />
-                                                        {schedule.presiding_clergy.titled_name}
-                                                    </div>
-                                                ) : schedule.specific_data?.guest_priest_name ? (
-                                                    <div className="flex items-center gap-1 text-[11px] text-blue-700">
-                                                        <User className="w-3.5 h-3.5 text-blue-600" />
-                                                        {schedule.specific_data.guest_priest_name} (Guest)
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-slate-400 italic text-[11px]">Unassigned</span>
-                                                )}
-
-                                                {schedule.requested_clergy && !schedule.presiding_clergy && (
-                                                    <div className="text-[10px] text-amber-700 mt-0.5">
-                                                        Requested: {schedule.requested_clergy.titled_name}
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Requester */}
-                                            <td className="py-3 px-4 text-slate-700">
-                                                <div className="font-semibold text-slate-900">
-                                                    {schedule.specific_data?.groom_name && schedule.specific_data?.bride_name
-                                                        ? `${schedule.specific_data.groom_name} & ${schedule.specific_data.bride_name}`
-                                                        : (schedule.specific_data?.candidate_name || schedule.specific_data?.child_name || schedule.requester_name || 'N/A')}
-                                                </div>
-                                                <div className="text-[11px] text-slate-500">
-                                                    By: {schedule.requester_name} ({schedule.requester_relationship || 'Applicant'})
-                                                </div>
-                                                {schedule.requester_contact && (
-                                                    <div className="text-[10px] text-slate-400 font-mono">
-                                                        {schedule.requester_contact}
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Documents & Notes */}
-                                            <td className="py-3 px-4">
-                                                <div className="flex flex-col gap-1 text-[11px]">
-                                                    {hasAttachments ? (
-                                                        <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                                                            <CheckSquare className="w-3 h-3 text-emerald-600" />
-                                                            {schedule.attachments?.length} files uploaded
-                                                        </span>
-                                                    ) : (
-                                                        <span className="inline-flex items-center gap-1 text-slate-400">
-                                                            <Square className="w-3 h-3" /> No digital files
-                                                        </span>
-                                                    )}
-
-                                                    {schedule.staff_notes && (
-                                                        <span className="inline-flex items-center gap-1 text-amber-700 text-[10px] truncate max-w-[150px]" title={schedule.staff_notes}>
-                                                            <MessageSquare className="w-3 h-3 text-amber-600 shrink-0" />
-                                                            {schedule.staff_notes}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </td>
-
-                                            {/* Status */}
-                                            <td className="py-3 px-4">
-                                                <StatusBadge status={schedule.status} />
-                                            </td>
-
-                                            {/* Actions */}
-                                            <td className="py-3 px-4 text-right">
-                                                <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                                                    {/* View Details */}
-                                                    <button
-                                                        onClick={() => setViewingSchedule(schedule)}
-                                                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium transition-colors"
+                                                        }`}
                                                     >
-                                                        View
-                                                    </button>
+                                                        {(schedule.baptism_type || schedule.specific_data?.baptism_type) === 'solo'
+                                                            ? 'Solo Baptism'
+                                                            : 'Regular Baptism'}
+                                                    </span>
+                                                )}
+                                            {feeVal !== undefined && feeVal !== null && feeVal !== '' && (
+                                                <span className="bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-bold">
+                                                    ₱{Number(feeVal).toLocaleString()}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            },
+                        },
+                        {
+                            key: 'clergy_name',
+                            label: 'Officiating Clergy',
+                            sortable: true,
+                            cellClassName: 'text-slate-700',
+                            render: (schedule) => (
+                                <>
+                                    {schedule.presiding_clergy ? (
+                                        <div className="flex items-center gap-1 text-[11px] font-medium text-slate-900">
+                                            <User className="w-3.5 h-3.5 text-amber-600" />
+                                            {schedule.presiding_clergy.titled_name}
+                                        </div>
+                                    ) : schedule.specific_data?.guest_priest_name ? (
+                                        <div className="flex items-center gap-1 text-[11px] text-blue-700">
+                                            <User className="w-3.5 h-3.5 text-blue-600" />
+                                            {schedule.specific_data.guest_priest_name} (Guest)
+                                        </div>
+                                    ) : (
+                                        <span className="text-slate-400 italic text-[11px]">Unassigned</span>
+                                    )}
 
-                                                    {/* Process Request (Stage & Checklist) */}
-                                                    {schedule.status !== 'completed' && schedule.status !== 'cancelled' && (
-                                                        <button
-                                                            onClick={() => openProcessModal(schedule)}
-                                                            className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] transition-colors shadow-2xs"
-                                                        >
-                                                            Process
-                                                        </button>
-                                                    )}
+                                    {schedule.requested_clergy && !schedule.presiding_clergy && (
+                                        <div className="text-[10px] text-amber-700 mt-0.5">
+                                            Requested: {schedule.requested_clergy.titled_name}
+                                        </div>
+                                    )}
+                                </>
+                            ),
+                        },
+                        {
+                            key: 'requester_name',
+                            label: 'Requester / Subject',
+                            sortable: true,
+                            cellClassName: 'text-slate-700',
+                            render: (schedule) => (
+                                <>
+                                    <div className="font-semibold text-slate-900 text-xs">
+                                        {schedule.specific_data?.groom_name && schedule.specific_data?.bride_name
+                                            ? `${schedule.specific_data.groom_name} & ${schedule.specific_data.bride_name}`
+                                            : schedule.specific_data?.candidate_name ||
+                                              schedule.specific_data?.child_name ||
+                                              schedule.requester_name ||
+                                              'N/A'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500">
+                                        By: {schedule.requester_name} ({schedule.requester_relationship || 'Applicant'})
+                                    </div>
+                                    {schedule.requester_contact && (
+                                        <div className="text-[10px] text-slate-400 font-mono">{schedule.requester_contact}</div>
+                                    )}
+                                </>
+                            ),
+                        },
+                        {
+                            key: 'documents',
+                            label: 'Documents & Notes',
+                            render: (schedule) => {
+                                const hasAttachments = (schedule.attachments || []).length > 0;
+                                return (
+                                    <div className="flex flex-col gap-1 text-[11px]">
+                                        {hasAttachments ? (
+                                            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                                                <CheckSquare className="w-3 h-3 text-emerald-600" />
+                                                {schedule.attachments?.length} files uploaded
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1 text-slate-400">
+                                                <Square className="w-3 h-3" /> No digital files
+                                            </span>
+                                        )}
 
-                                                    {/* Complete Request (Handwritten prompt) */}
-                                                    {(schedule.status === 'scheduled' || schedule.status === 'confirmed') && (
-                                                        <button
-                                                            onClick={() => openCompleteModal(schedule)}
-                                                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-[11px] transition-colors shadow-2xs flex items-center gap-1"
-                                                        >
-                                                            <BookOpen className="w-3 h-3" />
-                                                            Complete
-                                                        </button>
-                                                    )}
+                                        {schedule.staff_notes && (
+                                            <span
+                                                className="inline-flex items-center gap-1 text-amber-700 text-[10px] truncate max-w-[150px]"
+                                                title={schedule.staff_notes}
+                                            >
+                                                <MessageSquare className="w-3 h-3 text-amber-600 shrink-0" />
+                                                {schedule.staff_notes}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            },
+                        },
+                        {
+                            key: 'status',
+                            label: 'Status',
+                            sortable: true,
+                            render: (schedule) => <StatusBadge status={schedule.status} />,
+                        },
+                        {
+                            key: 'actions',
+                            label: 'Actions',
+                            align: 'right',
+                            hideable: false,
+                            render: (schedule) => {
+                                const isCompletedWithoutRecord = schedule.status === 'completed' && !schedule.record_id;
+                                return (
+                                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewingSchedule(schedule)}
+                                            className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                                        >
+                                            View
+                                        </button>
 
-                                                    {/* Fallback transcribe if already completed without record */}
-                                                    {isCompletedWithoutRecord && (
-                                                        <button
-                                                            onClick={() => openCompleteModal(schedule)}
-                                                            className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-medium"
-                                                        >
-                                                            Transcribe
-                                                        </button>
-                                                    )}
+                                        {schedule.status !== 'completed' && schedule.status !== 'cancelled' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openProcessModal(schedule)}
+                                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] transition-colors shadow-2xs cursor-pointer"
+                                            >
+                                                Process
+                                            </button>
+                                        )}
 
-                                                    {/* Cancel / Reject */}
-                                                    {schedule.status !== 'cancelled' && schedule.status !== 'completed' && (
-                                                        <button
-                                                            onClick={() => setCancellingId(schedule.id)}
-                                                            className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[11px] transition-colors"
-                                                        >
-                                                            {schedule.status === 'requested' ? 'Reject' : 'Cancel'}
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            </>
-        )}
+                                        {(schedule.status === 'scheduled' || schedule.status === 'confirmed') && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openCompleteModal(schedule)}
+                                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-[11px] transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+                                            >
+                                                <BookOpen className="w-3 h-3" />
+                                                Complete
+                                            </button>
+                                        )}
+
+                                        {isCompletedWithoutRecord && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openCompleteModal(schedule)}
+                                                className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-medium cursor-pointer"
+                                            >
+                                                Transcribe
+                                            </button>
+                                        )}
+
+                                        {schedule.status !== 'cancelled' && schedule.status !== 'completed' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setCancellingId(schedule.id)}
+                                                className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[11px] transition-colors cursor-pointer"
+                                            >
+                                                {schedule.status === 'requested' ? 'Reject' : 'Cancel'}
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            },
+                        },
+                    ]}
+                />
+            )}
 
             {/* Modal 1: View Full Details & Uploaded Files */}
             {viewingSchedule && (

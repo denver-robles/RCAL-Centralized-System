@@ -96,11 +96,52 @@ class AuthTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $response->assertSessionHasErrors('identifier');
+        $response->assertSessionHasErrors([
+            'identifier' => 'This account is deactivated. Please contact the Archdiocesan Chancery.',
+        ]);
         $this->assertGuest();
     }
 
-    public function test_invalid_credentials_logs_failed_attempt_and_fails_validation(): void
+    public function test_soft_deleted_user_cannot_authenticate_with_clear_reason(): void
+    {
+        $user = User::create([
+            'username' => 'archived_user',
+            'email' => 'archived@example.ph',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+        $user->delete();
+
+        $response = $this->post('/login', [
+            'identifier' => 'archived_user',
+            'password' => 'password123',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'identifier' => 'This account has been deactivated or removed. Please contact the Archdiocesan Chancery.',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_unknown_username_or_email_fails_with_clear_reason_and_logs_attempt(): void
+    {
+        $response = $this->post('/login', [
+            'identifier' => 'nonexistent_user',
+            'password' => 'any_password',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'identifier' => 'No account was found with that username or email address.',
+        ]);
+        $this->assertGuest();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => AuditActionEnum::LOGIN_FAILED->value,
+        ]);
+    }
+
+    public function test_wrong_password_logs_failed_attempt_and_returns_password_error(): void
     {
         $user = User::create([
             'username' => 'valid_user',
@@ -115,12 +156,37 @@ class AuthTest extends TestCase
             'password' => 'wrong_password',
         ]);
 
-        $response->assertSessionHasErrors('identifier');
+        $response->assertSessionHasErrors([
+            'password' => 'Incorrect password. Please check your password and try again.',
+        ]);
         $this->assertGuest();
 
         $this->assertDatabaseHas('audit_logs', [
+            'subject_label' => "user #{$user->id}",
             'action' => AuditActionEnum::LOGIN_FAILED->value,
         ]);
+    }
+
+    public function test_too_many_login_attempts_returns_throttle_rejection_message(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->from('/login')->post('/login', [
+                'identifier' => 'missing_user',
+                'password' => 'wrong_password',
+            ]);
+        }
+
+        $response = $this->from('/login')->post('/login', [
+            'identifier' => 'missing_user',
+            'password' => 'wrong_password',
+        ]);
+
+        $response->assertRedirect('/login');
+        $response->assertSessionHasErrors('identifier');
+        $this->assertStringContainsString(
+            'Too many sign-in attempts.',
+            (string) session('errors')->first('identifier')
+        );
     }
 
     public function test_user_can_logout_and_session_is_invalidated(): void
