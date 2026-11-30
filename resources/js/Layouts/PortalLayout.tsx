@@ -108,6 +108,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                 <span>Certificate Requests</span>
                             </Link>
 
+<<<<<<< Updated upstream
                             <Link
                                 href="/schedules"
                                 onClick={onItemClick}
@@ -133,6 +134,26 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             >
                                 <Settings className="w-4 h-4 shrink-0 text-slate-400" />
                                 <span>Sacrament Settings</span>
+=======
+                                    <Link
+                                        href="/schedules"
+                                        onClick={onItemClick}
+                                        className={linkClass(activeTab === 'schedules' || activeTab === 'schedules_calendar' || activeTab === 'schedules_settings')}
+                                    >
+                                        <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
+                                        <span>Sacrament Schedules</span>
+                                    </Link>
+                                </>
+                            )}
+
+                            <Link
+                                href="/ledger"
+                                onClick={onItemClick}
+                                className={linkClass(activeTab === 'ledger')}
+                            >
+                                <Receipt className="w-4 h-4 shrink-0 text-amber-400" />
+                                <span>Parish Ledger</span>
+>>>>>>> Stashed changes
                             </Link>
                         </nav>
                     </div>

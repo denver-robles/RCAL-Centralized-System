@@ -361,6 +361,7 @@ class AuthController extends Controller
             'first_name' => ['required', 'string', 'max:60'],
             'middle_name' => ['nullable', 'string', 'max:60'],
             'last_name' => ['required', 'string', 'max:60'],
+            'date_of_birth' => ['nullable', 'date'],
             'ocr_text' => ['nullable', 'string'],
         ]);
 
@@ -370,7 +371,8 @@ class AuthController extends Controller
             $validated['first_name'],
             $validated['middle_name'] ?? null,
             $validated['last_name'],
-            $validated['ocr_text'] ?? null
+            $validated['ocr_text'] ?? null,
+            $validated['date_of_birth'] ?? null
         );
 
         if (! $result['success']) {
@@ -435,7 +437,11 @@ class AuthController extends Controller
             'last_name' => ['required', 'string', 'max:60'],
             'name_suffix' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
+<<<<<<< Updated upstream
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+=======
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
+>>>>>>> Stashed changes
             'phone' => ['required', 'string', 'max:30'],
             'home_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -471,7 +477,8 @@ class AuthController extends Controller
                 $validated['first_name'],
                 $validated['middle_name'] ?? null,
                 $validated['last_name'],
-                $validated['ocr_text'] ?? null
+                $validated['ocr_text'] ?? null,
+                $validated['date_of_birth'] ?? null
             );
 
         if (! $idResult['success']) {

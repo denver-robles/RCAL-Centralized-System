@@ -14,6 +14,11 @@ import {
     FileCheck,
     Clock,
     X,
+<<<<<<< Updated upstream
+=======
+    AlertCircle,
+    ArrowLeft,
+>>>>>>> Stashed changes
 } from 'lucide-react';
 
 const DEFAULT_ANNOTATION_TYPES = [
@@ -46,10 +51,8 @@ export default function Detail({
     record,
     canWrite = true,
     annotationTypes = DEFAULT_ANNOTATION_TYPES,
-    parishioners = [],
 }: DetailProps) {
     const [modalOpen, setModalOpen] = useState(false);
-    const [orderModalOpen, setOrderModalOpen] = useState(false);
 
     const safeAnnotationTypes = annotationTypes || DEFAULT_ANNOTATION_TYPES;
 
@@ -69,7 +72,6 @@ export default function Detail({
         reference_record_id: '',
     });
 
-    // Certificate Order Form
     const personName =
         record.person?.full_name ||
         [record.person?.first_name, record.person?.middle_name, record.person?.last_name, record.person?.suffix]
@@ -81,21 +83,6 @@ export default function Detail({
         record.citation ||
         `Book ${record.book_number}, Page ${record.page_number}, Entry ${record.entry_number}`;
 
-    const {
-        data: orderData,
-        setData: setOrderData,
-        post: postOrder,
-        processing: orderProcessing,
-        errors: orderErrors,
-        reset: resetOrder,
-    } = useForm({
-        record_id: record.id,
-        parishioner_id: '',
-        requester_name: record.person?.full_name || [record.person?.first_name, record.person?.last_name].filter(Boolean).join(' ') || '',
-        requester_contact: '',
-        purpose: 'Official Church Documentation',
-    });
-
     const submitAnnotation = (e: React.FormEvent) => {
         e.preventDefault();
         postAnnotation(`/records/${record.id}/annotate`, {
@@ -106,21 +93,22 @@ export default function Detail({
         });
     };
 
-    const submitOrder = (e: React.FormEvent) => {
-        e.preventDefault();
-        postOrder('/certificates', {
-            onSuccess: () => {
-                setOrderModalOpen(false);
-                resetOrder();
-            },
-        });
-    };
-
     const selectedType = safeAnnotationTypes.find((t) => t.value === annotationData.annotation_type);
 
     return (
         <PortalLayout activeTab="records" title={`Canonical Folio: ${citation}`}>
             <Head title={`${personName} (${citation}) — RCAL PIMS`} />
+
+            {/* Top Action Bar */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <Link
+                    href="/records"
+                    className="btn-cancel text-xs"
+                >
+                    <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Back to Parish Records</span>
+                </Link>
+            </div>
 
             {/* Invariant Banner */}
             <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -135,14 +123,13 @@ export default function Detail({
                 </div>
 
                 <div className="shrink-0 flex items-center gap-2 w-full sm:w-auto">
-                    <button
-                        type="button"
-                        onClick={() => setOrderModalOpen(true)}
+                    <Link
+                        href={`/certificate-templates/preview?sacrament_type=${encodeURIComponent(record.sacrament_type)}&record_id=${record.id}`}
                         className="btn-primary py-2 px-3 text-xs w-full sm:w-auto"
                     >
                         <FileCheck className="w-3.5 h-3.5" />
-                        <span>Issue Certificate</span>
-                    </button>
+                        <span>Generate Certificate</span>
+                    </Link>
                 </div>
             </div>
 
@@ -334,6 +321,7 @@ export default function Detail({
                 </div>
             </div>
 
+<<<<<<< Updated upstream
             {/* Modal: Initialize Certificate Order */}
             {orderModalOpen && (
                 <div
@@ -478,6 +466,8 @@ export default function Detail({
                 </div>
             )}
 
+=======
+>>>>>>> Stashed changes
             {/* Modal: Append Margin Note (Canon 535 §2) */}
             {modalOpen && (
                 <div

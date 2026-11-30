@@ -166,7 +166,7 @@ export default function Detail({ auth, certificate }: Props) {
                                 {[
                                     { key: 'pending', num: 1, label: 'Submitted', sub: 'Filing Received', icon: Clock },
                                     { key: 'verified', num: 2, label: 'Verified', sub: 'Ledger Matched', icon: ShieldCheck },
-                                    { key: 'approved', num: 3, label: 'Approved', sub: 'Curia Cleared', icon: UserCheck },
+                                    { key: 'approved', num: 3, label: 'Generate Document', sub: 'Prepare Certificate', icon: Printer },
                                     { key: 'ready', num: 4, label: 'Ready', sub: 'Seal Affixed', icon: FileText },
                                     { key: 'issued', num: 5, label: 'Issued', sub: 'Released', icon: Award },
                                 ].map((step) => {
@@ -245,17 +245,26 @@ export default function Detail({ auth, certificate }: Props) {
                                     disabled={isTransitioning || processing}
                                     className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-all duration-200 shadow-xs disabled:opacity-50"
                                 >
-                                    {isTransitioning ? 'Approving...' : 'Approve Issuance'}
+                                    {isTransitioning ? 'Proceeding...' : 'Proceed to Generate Document'}
                                 </button>
                             )}
 
                             {certificate.status === 'approved' && (
                                 <button
-                                    onClick={() => handleTransition('ready')}
+                                    type="button"
                                     disabled={isTransitioning || processing}
-                                    className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-sm font-bold transition-all duration-200 shadow-xs disabled:opacity-50"
+                                    onClick={() => {
+                                        window.open(
+                                            `/certificate-templates/preview?record_id=${certificate.record_id}&certificate_request_id=${certificate.id}&sacrament_type=${certificate.record?.sacrament_type || 'baptism'}`,
+                                            '_blank',
+                                            'noopener,noreferrer'
+                                        );
+                                        handleTransition('ready');
+                                    }}
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0b1727] hover:bg-[#14253d] text-amber-400 border border-amber-500/30 rounded-xl text-sm font-bold transition-all duration-200 shadow-xs disabled:opacity-50 cursor-pointer"
                                 >
-                                    {isTransitioning ? 'Preparing...' : 'Mark Ready for Pick-Up'}
+                                    <Printer className="w-4 h-4" />
+                                    <span>{isTransitioning ? 'Preparing...' : 'Generate Certificate'}</span>
                                 </button>
                             )}
 

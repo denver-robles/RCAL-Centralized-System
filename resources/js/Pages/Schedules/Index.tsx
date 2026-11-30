@@ -486,6 +486,45 @@ export default function Index({ schedules, venues, clergy, filters }: Props) {
                                                 ) : (
                                                     <span className="text-slate-400 italic text-[11px]">Unassigned</span>
                                                 )}
+<<<<<<< Updated upstream
+=======
+                                            {schedule.specific_data?.is_batch &&
+                                                Array.isArray(schedule.specific_data?.batch_candidates) && (
+                                                    <span className="bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded font-bold">
+                                                        Batch ({schedule.specific_data.batch_candidates.length})
+                                                    </span>
+                                                )}
+                                            {feeVal !== undefined && feeVal !== null && feeVal !== '' && (
+                                                <span className="bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-bold">
+                                                    ₱{Number(feeVal).toLocaleString()}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            },
+                        },
+                        {
+                            key: 'clergy_name',
+                            label: 'Officiating Clergy',
+                            sortable: true,
+                            cellClassName: 'text-slate-700',
+                            render: (schedule) => (
+                                <>
+                                    {schedule.presiding_clergy ? (
+                                        <div className="flex items-center gap-1 text-[11px] font-medium text-slate-900">
+                                            <User className="w-3.5 h-3.5 text-amber-600" />
+                                            {schedule.presiding_clergy.titled_name}
+                                        </div>
+                                    ) : schedule.specific_data?.guest_priest_name ? (
+                                        <div className="flex items-center gap-1 text-[11px] text-blue-700">
+                                            <User className="w-3.5 h-3.5 text-blue-600" />
+                                            {schedule.specific_data.guest_priest_name} (Guest)
+                                        </div>
+                                    ) : (
+                                        <span className="text-slate-400 italic text-[11px]">Unassigned</span>
+                                    )}
+>>>>>>> Stashed changes
 
                                                 {schedule.requested_clergy && !schedule.presiding_clergy && (
                                                     <div className="text-[10px] text-amber-700 mt-0.5">
