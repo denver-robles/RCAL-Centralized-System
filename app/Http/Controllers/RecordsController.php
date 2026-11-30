@@ -13,8 +13,10 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Services\Canon535Service;
 use App\Services\ParishScopingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,29 +53,42 @@ class RecordsController extends Controller
             $query->where('status', $request->query('status'));
         }
 
-        // Search by subject name, spouse, citation, parish, or annotations
+        // Search by subject name, spouse, parents, clergy, citation, parish, or remarks
         $search = trim((string) ($request->query('search') ?: $request->query('name') ?: ''));
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('person', function ($pq) use ($search) {
-                    $pq->where('first_name', 'ilike', "%{$search}%")
-                        ->orWhere('last_name', 'ilike', "%{$search}%")
-                        ->orWhere('middle_name', 'ilike', "%{$search}%")
-                        ->orWhere('father_name', 'ilike', "%{$search}%")
-                        ->orWhere('mother_name', 'ilike', "%{$search}%");
-                })->orWhereHas('spouse', function ($sq) use ($search) {
-                    $sq->where('first_name', 'ilike', "%{$search}%")
-                        ->orWhere('last_name', 'ilike', "%{$search}%");
-                })->orWhereHas('originatingParish', function ($opq) use ($search) {
-                    $opq->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('address', 'ilike', "%{$search}%")
-                        ->orWhere('city_municipality', 'ilike', "%{$search}%");
-                })->orWhere('book_number', 'like', "%{$search}%")
-                    ->orWhere('page_number', 'like', "%{$search}%")
-                    ->orWhere('entry_number', 'like', "%{$search}%")
-                    ->orWhere('godparents', 'ilike', "%{$search}%")
-                    ->orWhere('place_of_event', 'ilike', "%{$search}%")
-                    ->orWhere('register_notes', 'ilike', "%{$search}%");
+            $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->whereHas('person', function ($pq) use ($search, $likeOp) {
+                    $pq->where('first_name', $likeOp, "%{$search}%")
+                        ->orWhere('last_name', $likeOp, "%{$search}%")
+                        ->orWhere('middle_name', $likeOp, "%{$search}%")
+                        ->orWhere('father_name', $likeOp, "%{$search}%")
+                        ->orWhere('mother_name', $likeOp, "%{$search}%");
+                })->orWhereHas('spouse', function ($sq) use ($search, $likeOp) {
+                    $sq->where('first_name', $likeOp, "%{$search}%")
+                        ->orWhere('last_name', $likeOp, "%{$search}%")
+                        ->orWhere('middle_name', $likeOp, "%{$search}%");
+                })->orWhereHas('performedByClergy', function ($cq) use ($search, $likeOp) {
+                    $cq->where('first_name', $likeOp, "%{$search}%")
+                        ->orWhere('last_name', $likeOp, "%{$search}%");
+                })->orWhereHas('originatingParish', function ($opq) use ($search, $likeOp) {
+                    $opq->where('name', $likeOp, "%{$search}%")
+                        ->orWhere('address', $likeOp, "%{$search}%")
+                        ->orWhere('city_municipality', $likeOp, "%{$search}%");
+                })->orWhereHas('annotations', function ($aq) use ($search, $likeOp) {
+                    $aq->where('note_text', $likeOp, "%{$search}%")
+                        ->orWhere('decree_reference', $likeOp, "%{$search}%");
+                })->orWhere('godparents', $likeOp, "%{$search}%")
+                    ->orWhere('witnesses', $likeOp, "%{$search}%")
+                    ->orWhere('place_of_event', $likeOp, "%{$search}%")
+                    ->orWhere('register_notes', $likeOp, "%{$search}%");
+
+                if (ctype_digit($search)) {
+                    $num = (int) $search;
+                    $q->orWhere('book_number', $num)
+                        ->orWhere('page_number', $num)
+                        ->orWhere('entry_number', $num);
+                }
             });
         }
 
@@ -173,6 +188,7 @@ class RecordsController extends Controller
             'originating_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'sacrament_type' => ['required', 'string', 'in:baptism,confirmation,marriage,death'],
             'event_date' => ['required', 'date'],
+            'event_time' => ['nullable', 'string', 'max:50'],
             'book_number' => ['required', 'integer', 'min:1'],
             'page_number' => ['required', 'integer', 'min:1'],
             'entry_number' => ['required', 'integer', 'min:1'],
@@ -219,6 +235,352 @@ class RecordsController extends Controller
 
         return redirect()->route('records.show', $record->id)
             ->with('success', "Canonical record successfully inscribed in registry with citation: {$record->citation}");
+    }
+
+    /**
+     * Show canonical batch transcription form for multiple entries sharing event date/time.
+     */
+    public function batchCreate(Request $request): Response
+    {
+        $user = $request->user();
+
+        $parishes = $user->isArchdioceseWide()
+            ? Parish::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'city_municipality'])
+            : Parish::query()->where('id', $user->home_parish_id)->get(['id', 'name', 'city_municipality']);
+
+        $clergy = Clergy::query()
+            ->where('is_active', true)
+            ->orderBy('last_name')
+            ->get(['id', 'first_name', 'last_name', 'title']);
+
+        $defaultSacrament = in_array($request->query('sacrament_type'), ['baptism', 'confirmation', 'marriage', 'death'], true)
+            ? $request->query('sacrament_type')
+            : 'baptism';
+
+        return Inertia::render('Records/BatchCreate', [
+            'parishes' => $parishes,
+            'clergy' => $clergy,
+            'initialSacrament' => $defaultSacrament,
+            'defaultDate' => $request->query('date') ?: now()->toDateString(),
+        ]);
+    }
+
+    /**
+     * Inscribe a batch of canonical entries sharing common event metadata in a single transaction.
+     */
+    public function batchStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            // Shared metadata across the batch
+            'originating_parish_id' => ['required', 'integer', 'exists:parishes,id'],
+            'sacrament_type' => ['required', 'string', 'in:baptism,confirmation,marriage,death'],
+            'event_date' => ['required', 'date'],
+            'event_time' => ['nullable', 'string', 'max:50'],
+            'book_number' => ['required', 'integer', 'min:1'],
+            'performed_by_clergy_id' => ['nullable', 'integer', 'exists:clergy,id'],
+            'place_of_event' => ['nullable', 'string', 'max:255'],
+
+            // Array of individual entries
+            'entries' => ['required', 'array', 'min:1', 'max:100'],
+            'entries.*.page_number' => ['required', 'integer', 'min:1'],
+            'entries.*.entry_number' => ['required', 'integer', 'min:1'],
+            'entries.*.first_name' => ['required', 'string', 'max:100'],
+            'entries.*.middle_name' => ['nullable', 'string', 'max:100'],
+            'entries.*.last_name' => ['required', 'string', 'max:100'],
+            'entries.*.suffix' => ['nullable', 'string', 'in:Jr.,Sr.,II,III,IV,V,VI'],
+            'entries.*.sex' => ['required', 'string', 'in:male,female'],
+            'entries.*.date_of_birth' => ['nullable', 'date'],
+            'entries.*.place_of_birth' => ['nullable', 'string', 'max:255'],
+            'entries.*.date_of_death' => ['nullable', 'date'],
+            'entries.*.father_name' => ['nullable', 'string', 'max:255'],
+            'entries.*.mother_name' => ['nullable', 'string', 'max:255'],
+            'entries.*.spouse_first_name' => ['nullable', 'string', 'max:100'],
+            'entries.*.spouse_last_name' => ['nullable', 'string', 'max:100'],
+            'entries.*.legitimacy' => ['nullable', 'string', 'in:legitimate,illegitimate,legitimated,unknown'],
+            'entries.*.godparents' => ['nullable', 'string'],
+            'entries.*.witnesses' => ['nullable', 'string'],
+            'entries.*.register_notes' => ['nullable', 'string'],
+        ], [
+            'entries.min' => 'You must provide at least one entry in the batch.',
+            'entries.*.first_name.required' => 'Subject first name is required for all rows.',
+            'entries.*.last_name.required' => 'Subject last name is required for all rows.',
+            'entries.*.entry_number.required' => 'Entry number is required for all rows.',
+        ]);
+
+        $user = $request->user();
+        $createdRecords = [];
+
+        DB::transaction(function () use ($validated, $user, &$createdRecords) {
+            $eventTimeNote = ! empty($validated['event_time']) ? "[Ceremony Time: {$validated['event_time']}]" : '';
+
+            foreach ($validated['entries'] as $index => $row) {
+                $notes = trim((string) ($row['register_notes'] ?? ''));
+                if ($eventTimeNote !== '') {
+                    $notes = $notes !== '' ? "{$eventTimeNote} {$notes}" : $eventTimeNote;
+                }
+
+                $recordData = array_merge($row, [
+                    'originating_parish_id' => $validated['originating_parish_id'],
+                    'sacrament_type' => $validated['sacrament_type'],
+                    'event_date' => $validated['event_date'],
+                    'book_number' => $validated['book_number'],
+                    'performed_by_clergy_id' => $validated['performed_by_clergy_id'] ?? null,
+                    'place_of_event' => $validated['place_of_event'] ?? null,
+                    'register_notes' => $notes !== '' ? $notes : null,
+                ]);
+
+                $createdRecords[] = $this->canonService->transcribeRecord($recordData, $user);
+            }
+        });
+
+        $count = count($createdRecords);
+        $firstCitation = $createdRecords[0]->citation ?? '';
+        $lastCitation = $createdRecords[$count - 1]->citation ?? '';
+        $citationRange = $count > 1 ? "({$firstCitation} to {$lastCitation})" : "({$firstCitation})";
+
+        return redirect()->route('records.index', [
+            'sacrament_type' => $validated['sacrament_type'],
+            'parish_id' => $validated['originating_parish_id'],
+            'book' => $validated['book_number'],
+        ])->with('success', "Batch inscription completed: {$count} canonical records successfully inscribed {$citationRange}.");
+    }
+
+    /**
+     * Batch upload canonical records via CSV file or structured JSON payload.
+     */
+    public function batchUpload(Request $request): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+
+        // Check if raw records array was passed via JSON
+        if ($request->has('records') && is_array($request->input('records'))) {
+            $rawRecords = $request->input('records');
+        } elseif ($request->hasFile('file')) {
+            $request->validate([
+                'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'], // 5MB max
+            ]);
+
+            $path = $request->file('file')->getRealPath();
+            $fileHandle = fopen($path, 'r');
+            if ($fileHandle === false) {
+                if ($request->expectsJson() || $request->wantsJson()) {
+                    return response()->json(['success' => false, 'message' => 'Unable to read uploaded file.'], 422);
+                }
+
+                return back()->with('error', 'Unable to read uploaded file.');
+            }
+
+            $header = null;
+            $rawRecords = [];
+            while (($row = fgetcsv($fileHandle, 4000, ',')) !== false) {
+                if (! $header) {
+                    $header = array_map(fn ($h) => strtolower(trim((string) $h)), $row);
+
+                    continue;
+                }
+                if (empty(array_filter($row))) {
+                    continue; // Skip empty rows
+                }
+                $combined = [];
+                foreach ($header as $i => $col) {
+                    $combined[$col] = isset($row[$i]) ? trim((string) $row[$i]) : null;
+                }
+                $rawRecords[] = $combined;
+            }
+            fclose($fileHandle);
+        } else {
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'No CSV file or records array provided.'], 422);
+            }
+
+            return back()->with('error', 'No file or records provided for batch upload.');
+        }
+
+        if (empty($rawRecords)) {
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'The provided file or input contains no record rows.'], 422);
+            }
+
+            return back()->with('error', 'The file contains no records to import.');
+        }
+
+        $defaultParishId = ! $user->isArchdioceseWide()
+            ? (int) $user->home_parish_id
+            : ($request->input('originating_parish_id') ? (int) $request->input('originating_parish_id') : (int) $user->home_parish_id);
+
+        $successCount = 0;
+        $rowErrors = [];
+
+        DB::transaction(function () use ($rawRecords, $defaultParishId, $user, &$successCount, &$rowErrors) {
+            foreach ($rawRecords as $idx => $row) {
+                $rowNumber = $idx + 2; // considering header as row 1
+
+                try {
+                    // Normalize sacrament type
+                    $sacramentType = strtolower((string) ($row['sacrament_type'] ?? $row['sacrament'] ?? 'baptism'));
+                    if ($sacramentType === 'wedding' || $sacramentType === 'matrimony') {
+                        $sacramentType = 'marriage';
+                    } elseif ($sacramentType === 'funeral' || $sacramentType === 'burial') {
+                        $sacramentType = 'death';
+                    }
+
+                    $parishId = ! empty($row['originating_parish_id']) ? (int) $row['originating_parish_id'] : $defaultParishId;
+                    if (! $user->isArchdioceseWide() && $parishId !== (int) $user->home_parish_id) {
+                        $parishId = (int) $user->home_parish_id;
+                    }
+
+                    $recordData = [
+                        'originating_parish_id' => $parishId,
+                        'sacrament_type' => $sacramentType,
+                        'event_date' => $row['event_date'] ?? $row['date'] ?? now()->toDateString(),
+                        'book_number' => (int) ($row['book_number'] ?? $row['book'] ?? 1),
+                        'page_number' => (int) ($row['page_number'] ?? $row['page'] ?? 1),
+                        'entry_number' => (int) ($row['entry_number'] ?? $row['entry'] ?? ($idx + 1)),
+                        'performed_by_clergy_id' => ! empty($row['performed_by_clergy_id']) ? (int) $row['performed_by_clergy_id'] : null,
+                        'first_name' => $row['first_name'] ?? $row['subject_first_name'] ?? 'Unknown',
+                        'middle_name' => $row['middle_name'] ?? null,
+                        'last_name' => $row['last_name'] ?? $row['subject_last_name'] ?? 'Unknown',
+                        'suffix' => $row['suffix'] ?? null,
+                        'sex' => strtolower((string) ($row['sex'] ?? $row['gender'] ?? 'male')) === 'female' ? 'female' : 'male',
+                        'date_of_birth' => ! empty($row['date_of_birth']) ? $row['date_of_birth'] : (! empty($row['dob']) ? $row['dob'] : null),
+                        'place_of_birth' => $row['place_of_birth'] ?? $row['pob'] ?? null,
+                        'date_of_death' => ! empty($row['date_of_death']) ? $row['date_of_death'] : null,
+                        'father_name' => $row['father_name'] ?? $row['father'] ?? null,
+                        'mother_name' => $row['mother_name'] ?? $row['mother'] ?? null,
+                        'spouse_first_name' => $row['spouse_first_name'] ?? null,
+                        'spouse_last_name' => $row['spouse_last_name'] ?? null,
+                        'legitimacy' => $row['legitimacy'] ?? 'legitimate',
+                        'godparents' => $row['godparents'] ?? $row['sponsors'] ?? null,
+                        'witnesses' => $row['witnesses'] ?? null,
+                        'place_of_event' => $row['place_of_event'] ?? $row['venue'] ?? null,
+                        'register_notes' => $row['register_notes'] ?? $row['notes'] ?? null,
+                    ];
+
+                    $this->canonService->transcribeRecord($recordData, $user);
+                    $successCount++;
+                } catch (\Throwable $e) {
+                    $rowErrors[] = "Row {$rowNumber}: ".$e->getMessage();
+                }
+            }
+
+            // If some rows failed and we want atomicity or if everything failed
+            if ($successCount === 0 && ! empty($rowErrors)) {
+                throw new \Exception('Batch upload failed. No valid rows could be inscribed. '.implode('; ', array_slice($rowErrors, 0, 3)));
+            }
+        });
+
+        $message = "Batch upload processed successfully: {$successCount} records inscribed.";
+        if (! empty($rowErrors)) {
+            $message .= ' ('.count($rowErrors).' rows skipped due to duplicate citations or invalid data).';
+        }
+
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'count' => $successCount,
+                'errors' => $rowErrors,
+            ]);
+        }
+
+        return redirect()->route('records.index')->with('success', $message);
+    }
+
+    /**
+     * Display authentic physical register book-style view for Death and Matrimony records.
+     */
+    public function bookView(Request $request): Response
+    {
+        $user = $request->user();
+
+        // Sacrament type: default to marriage or death
+        $sacramentType = $request->query('sacrament_type', 'marriage');
+        if (! in_array($sacramentType, ['marriage', 'death'], true)) {
+            $sacramentType = 'marriage';
+        }
+
+        $baseQuery = SacramentalRecord::query()->where('sacrament_type', $sacramentType);
+        ParishScopingService::scopeParish($baseQuery, $user, 'originating_parish_id');
+
+        $selectedParishId = $request->filled('parish_id') && $request->query('parish_id') !== 'all'
+            ? (int) $request->query('parish_id')
+            : null;
+
+        if ($selectedParishId) {
+            $baseQuery->where('originating_parish_id', $selectedParishId);
+        }
+
+        // Available distinct books for this register
+        $availableBooks = (clone $baseQuery)
+            ->distinct()
+            ->orderBy('book_number')
+            ->pluck('book_number')
+            ->toArray();
+
+        $selectedBook = $request->filled('book')
+            ? (int) $request->query('book')
+            : (! empty($availableBooks) ? $availableBooks[0] : 1);
+
+        // Available distinct pages for this book
+        $availablePages = (clone $baseQuery)
+            ->where('book_number', $selectedBook)
+            ->distinct()
+            ->orderBy('page_number')
+            ->pluck('page_number')
+            ->toArray();
+
+        $selectedPage = $request->filled('page')
+            ? (int) $request->query('page')
+            : (! empty($availablePages) ? $availablePages[0] : 1);
+
+        // Fetch records for the selected volume & page
+        $records = (clone $baseQuery)
+            ->with(['person', 'spouse', 'performedByClergy', 'originatingParish', 'annotations.annotatedByUser'])
+            ->where('book_number', $selectedBook)
+            ->where('page_number', $selectedPage)
+            ->orderBy('entry_number', 'asc')
+            ->get();
+
+        $totalInRegister = (clone $baseQuery)->count();
+
+        // Parishes for jurisdiction picker
+        $scopedParish = ParishScopingService::visibleParish($user);
+        $parishes = $user->isArchdioceseWide()
+            ? Parish::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'city_municipality'])
+            : ($scopedParish ? collect([$scopedParish]) : collect());
+
+        $currentParish = $selectedParishId
+            ? Parish::find($selectedParishId)
+            : ($scopedParish ?: ($parishes->first() ?? null));
+
+        // Find prev and next page in sequence
+        $currentPageIndex = array_search($selectedPage, $availablePages);
+        $prevPage = ($currentPageIndex !== false && $currentPageIndex > 0)
+            ? $availablePages[$currentPageIndex - 1]
+            : null;
+        $nextPage = ($currentPageIndex !== false && $currentPageIndex < count($availablePages) - 1)
+            ? $availablePages[$currentPageIndex + 1]
+            : null;
+
+        return Inertia::render('Records/BookView', [
+            'records' => $records,
+            'sacramentType' => $sacramentType,
+            'currentBook' => $selectedBook,
+            'currentPage' => $selectedPage,
+            'availableBooks' => $availableBooks,
+            'availablePages' => $availablePages,
+            'prevPage' => $prevPage,
+            'nextPage' => $nextPage,
+            'totalInRegister' => $totalInRegister,
+            'parishes' => $parishes,
+            'currentParish' => $currentParish,
+            'filters' => [
+                'sacrament_type' => $sacramentType,
+                'parish_id' => (string) ($selectedParishId ?: ''),
+                'book' => (string) $selectedBook,
+                'page' => (string) $selectedPage,
+            ],
+        ]);
     }
 
     /**

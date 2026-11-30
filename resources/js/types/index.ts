@@ -124,6 +124,7 @@ export interface Person {
     full_name: string;
     sort_name: string;
     date_of_birth?: string | null;
+    place_of_birth?: string | null;
     date_of_death?: string | null;
     father_name?: string | null;
     mother_name?: string | null;

@@ -114,6 +114,10 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::get('/records', [RecordsController::class, 'index'])->name('records.index');
     Route::get('/records/create', [RecordsController::class, 'create'])->name('records.create');
     Route::post('/records', [RecordsController::class, 'store'])->name('records.store');
+    Route::get('/records/batch-create', [RecordsController::class, 'batchCreate'])->name('records.batch-create');
+    Route::post('/records/batch', [RecordsController::class, 'batchStore'])->name('records.batch-store');
+    Route::post('/records/batch-upload', [RecordsController::class, 'batchUpload'])->name('records.batch-upload');
+    Route::get('/records/book-view', [RecordsController::class, 'bookView'])->name('records.book-view');
     Route::get('/records/{record}', [RecordsController::class, 'show'])->name('records.show');
     Route::post('/records/{record}/annotate', [RecordsController::class, 'annotate'])->name('records.annotate');
     Route::post('/records/{record}/void', [RecordsController::class, 'voidRecord'])->name('records.void');
