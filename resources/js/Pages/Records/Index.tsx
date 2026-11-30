@@ -9,12 +9,15 @@ import DataTable, {
     DataTablePagination,
     DataTableState,
 } from '@/Components/DataTable';
+import TableRowActions from '@/Components/TableRowActions';
+import type { TableRowOverflowItem } from '@/Components/TableRowActions';
 import StatusBadge from '@/Components/StatusBadge';
 import { SacramentalRecord, Parish, Clergy } from '@/types';
 import {
     BookOpen,
     Plus,
     ShieldCheck,
+    ChevronDown,
     ChevronRight,
     Sparkles,
     Flame,
@@ -36,6 +39,7 @@ import {
     Loader2,
     FileSpreadsheet,
     Globe,
+    Search,
 } from 'lucide-react';
 import ChurchLedgerBookView from './ChurchLedgerBookView';
 import ChurchLedgerBookModal from './ChurchLedgerBookModal';
@@ -185,6 +189,10 @@ export default function Index({
         'baptism' | 'confirmation' | 'matrimony' | 'death'
     >('baptism');
     const [editingRecord, setEditingRecord] = useState<SacramentalRecord | null>(null);
+    const [selectedRecordIds, setSelectedRecordIds] = useState<number[]>([]);
+    const [shareModalOpen, setShareModalOpen] = useState(false);
+    const [shareSearch, setShareSearch] = useState(filters.search || filters.name || '');
+    const [shareError, setShareError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState(filters.search || filters.name || '');
     const [sacramentType, setSacramentType] = useState(filters.sacrament_type || '');
     const [parishId, setParishId] = useState(filters.parish_id || '');
@@ -192,6 +200,12 @@ export default function Index({
     const [bookFilter, setBookFilter] = useState(filters.book || '');
     const [pageFilter, setPageFilter] = useState(filters.page || '');
     const [showAdvanced, setShowAdvanced] = useState(Boolean(parishId || year || bookFilter || pageFilter));
+    const shareableRecordIds = useMemo(
+        () => records.data.filter((record) => !record.is_shared_globally).map((record) => record.id),
+        [records.data],
+    );
+    const allVisibleShareableRecordsSelected =
+        shareableRecordIds.length > 0 && shareableRecordIds.every((recordId) => selectedRecordIds.includes(recordId));
 
     // Global Search Quick View Modal
     const [quickViewRecord, setQuickViewRecord] = useState<SacramentalRecord | null>(null);
@@ -266,11 +280,96 @@ export default function Index({
     const handleToggleShareGlobal = (record: SacramentalRecord) => {
         if (record.is_shared_globally) {
             if (confirm(`Remove record #${record.id} (${record.person?.full_name || 'entry'}) from Global Search?`)) {
-                router.post(`/global-search/unshare-record/${record.id}`, {}, { preserveScroll: true });
+                setShareError(null);
+                router.post(`/global-search/unshare-record/${record.id}`, {}, {
+                    preserveScroll: true,
+                    onHttpException: () => {
+                        setShareError('The record could not be removed from Global Search. Refresh and verify your parish access.');
+                        return false;
+                    },
+                    onNetworkError: () => {
+                        setShareError('Unable to reach the server. Check your connection and try again.');
+                        return false;
+                    },
+                });
             }
-        } else {
-            router.post(`/global-search/share-record/${record.id}`, {}, { preserveScroll: true });
         }
+    };
+
+    const toggleRecordSelection = (recordId: number) => {
+        setSelectedRecordIds((current) =>
+            current.includes(recordId) ? current.filter((id) => id !== recordId) : [...current, recordId],
+        );
+    };
+
+    const openShareModal = () => {
+        setSelectedRecordIds([]);
+        setShareSearch(filters.search || filters.name || '');
+        setShareModalOpen(true);
+        setShareError(null);
+    };
+
+    const closeShareModal = () => {
+        setSelectedRecordIds([]);
+        setShareModalOpen(false);
+        setShareError(null);
+    };
+
+    const applyShareSearch = (searchValue: string) => {
+        const query: Record<string, string> = {};
+        new URLSearchParams(window.location.search).forEach((value, key) => {
+            query[key] = value;
+        });
+
+        const normalizedSearch = searchValue.trim();
+        query.search = normalizedSearch;
+        query.name = normalizedSearch;
+        query.page = '1';
+        setSearchTerm(normalizedSearch);
+        router.get('/records', query, { preserveState: true, preserveScroll: true, replace: true });
+    };
+
+    const toggleVisibleRecordSelection = () => {
+        setSelectedRecordIds((current) => {
+            const next = new Set(current);
+            if (allVisibleShareableRecordsSelected) {
+                shareableRecordIds.forEach((recordId) => next.delete(recordId));
+            } else {
+                shareableRecordIds.forEach((recordId) => next.add(recordId));
+            }
+            return Array.from(next);
+        });
+    };
+
+    const shareSelectedRecords = () => {
+        if (selectedRecordIds.length === 0) {
+            return;
+        }
+
+        setShareError(null);
+        router.post(
+            '/global-search/share-multiple-records',
+            { record_ids: selectedRecordIds },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSelectedRecordIds([]);
+                    setShareModalOpen(false);
+                },
+                onError: (errors) => {
+                    const firstError = Object.values(errors).find((message) => typeof message === 'string');
+                    setShareError(firstError || 'The selected records could not be shared. Please try again.');
+                },
+                onHttpException: () => {
+                    setShareError('The selected records were rejected. Refresh and verify that they belong to your parish.');
+                    return false;
+                },
+                onNetworkError: () => {
+                    setShareError('Unable to reach the server. Check your connection and try again.');
+                    return false;
+                },
+            },
+        );
     };
 
     // Highlight matching search substring
@@ -569,6 +668,22 @@ export default function Index({
 
     const columns: DataTableColumn<SacramentalRecord>[] = [
         {
+            key: 'global_search',
+            label: 'Global Search',
+            align: 'center',
+            sortable: false,
+            cellClassName: 'whitespace-nowrap',
+            render: (record) =>
+                record.is_shared_globally ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">
+                        <Globe className="h-3 w-3" />
+                        Shared
+                    </span>
+                ) : (
+                    <span className="text-xs text-slate-400">Not shared</span>
+                ),
+        },
+        {
             key: 'person_name',
             label: 'Subject & Family Lineage',
             sortable: true,
@@ -686,51 +801,45 @@ export default function Index({
             align: 'right',
             hideable: false,
             cellClassName: 'whitespace-nowrap',
-            render: (record) => (
-                <div className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
-                    <button
-                        type="button"
-                        onClick={() => setEditingRecord(record)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shadow-2xs cursor-pointer"
-                        title="Record to Physical Book / Edit Coordinates"
-                    >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Record</span>
-                    </button>
+            render: (record) => {
+                const actions: TableRowOverflowItem[] = [
+                    {
+                        key: 'record',
+                        label: 'Record',
+                        icon: <Edit3 className="h-3.5 w-3.5" />,
+                        onClick: () => setEditingRecord(record),
+                    },
+                    {
+                        key: 'quick-view',
+                        label: 'Quick View',
+                        icon: <Eye className="h-3.5 w-3.5" />,
+                        onClick: () => setQuickViewRecord(record),
+                    },
+                ];
 
-                    <button
-                        type="button"
-                        onClick={() => setQuickViewRecord(record)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-300 transition shadow-2xs cursor-pointer"
-                        title="Quick View Folio Details"
-                    >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Quick View</span>
-                    </button>
+                if (record.is_shared_globally) {
+                    actions.push({
+                        key: 'unshare',
+                        label: 'Remove from Global Search',
+                        icon: <Globe className="h-3.5 w-3.5" />,
+                        onClick: () => handleToggleShareGlobal(record),
+                        tone: 'warning',
+                    });
+                }
 
-                    <button
-                        type="button"
-                        onClick={() => handleToggleShareGlobal(record)}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition shadow-2xs cursor-pointer ${
-                            record.is_shared_globally
-                                ? 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
-                                : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-300'
-                        }`}
-                        title={record.is_shared_globally ? 'Remove from Archdiocesan Archive' : 'Share to Archdiocesan Archive'}
-                    >
-                        <Globe className="w-3.5 h-3.5" />
-                        <span>{record.is_shared_globally ? 'Unshare' : 'Share'}</span>
-                    </button>
+                actions.push({
+                    key: 'view-folio',
+                    label: 'View Folio',
+                    icon: <ChevronRight className="h-3.5 w-3.5" />,
+                    onClick: () => router.get(`/records/${record.id}`),
+                });
 
-                    <Link
-                        href={`/records/${record.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 transition shadow-2xs"
-                    >
-                        <span>View Folio</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                </div>
-            ),
+                return (
+                    <TableRowActions overflowItems={actions} overflowLabel={`Actions for record ${record.id}`}>
+                        <span className="sr-only">Actions</span>
+                    </TableRowActions>
+                );
+            },
         },
     ];
 
@@ -776,83 +885,105 @@ export default function Index({
     );
 
     return (
-        <PortalLayout activeTab="records" title="Canonical Registers">
-            <Head title="Canonical Registers — RCAL PIMS" />
+        <PortalLayout activeTab="records" title="Parish Records">
+            <Head title="Parish Records — RCAL PIMS" />
 
-            {/* Header Action Bar */}
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
+            <div className="mb-6 space-y-3">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900">
-                        Canonical Registers
-                    </h2>
-                    <p className="text-sm text-slate-600 mt-0.5">
-                        Archdiocesan archival ledger protected under Code of Canon Law Can. 535 immutability.
+                    <h2 className="font-serif text-xl font-bold text-slate-900 sm:text-2xl">Parish Records</h2>
+                    <p className="mt-0.5 text-sm text-slate-600">
+                        Manage sacramental register folios and choose which records to share with Global Search.
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
-                    {/* View Switcher: Church Ledger Book View vs Standard List */}
-                    <div className="inline-flex items-center p-1 bg-white rounded-full border border-slate-300/90 shadow-2xs">
-                        <button
-                            type="button"
-                            onClick={() => setViewMode('ledger')}
-                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                                viewMode === 'ledger'
-                                    ? 'bg-[#0b1727] text-amber-400 shadow-xs'
-                                    : 'text-slate-600 hover:text-[#0b1727]'
-                            }`}
-                        >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            <span>Church Ledger (Libro View)</span>
-                        </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex max-w-full items-center rounded-full border border-slate-300/90 bg-white p-1 shadow-2xs">
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('ledger')}
+                                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                                    viewMode === 'ledger'
+                                        ? 'bg-[#0b1727] text-amber-400 shadow-xs'
+                                        : 'text-slate-600 hover:text-[#0b1727]'
+                                }`}
+                            >
+                                <BookOpen className="w-3.5 h-3.5" />
+                                <span>Church Ledger</span>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setViewMode('standard')}
-                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                                viewMode === 'standard'
-                                    ? 'bg-[#0b1727] text-amber-400 shadow-xs'
-                                    : 'text-slate-600 hover:text-[#0b1727]'
-                            }`}
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('standard')}
+                                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                                    viewMode === 'standard'
+                                        ? 'bg-[#0b1727] text-amber-400 shadow-xs'
+                                        : 'text-slate-600 hover:text-[#0b1727]'
+                                }`}
+                            >
+                                <List className="w-3.5 h-3.5" />
+                                <span>Standard List</span>
+                            </button>
+                        </div>
+
+                        <Link
+                            href="/records/archive"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2 text-xs font-bold text-sky-950 shadow-2xs transition hover:bg-sky-100"
+                            title="Search records and certificate files shared across parishes"
                         >
-                            <List className="w-3.5 h-3.5" />
-                            <span>Standard List</span>
-                        </button>
+                            <Globe className="w-3.5 h-3.5 text-sky-600" />
+                            <span>Global Search</span>
+                        </Link>
                     </div>
 
-                    <Link
-                        href="/records/archive"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 font-bold text-xs transition shadow-2xs whitespace-nowrap"
-                        title="Search records and certificates shared across the archdiocese"
-                    >
-                        <Globe className="w-3.5 h-3.5 text-sky-600" />
-                        <span>Archdiocesan Archive</span>
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <details className="group relative">
+                            <summary className="inline-flex list-none cursor-pointer select-none items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                                <Plus className="h-3.5 w-3.5 text-amber-600" />
+                                <span>Add record</span>
+                                <ChevronDown className="h-3.5 w-3.5 text-slate-500 transition-transform group-open:rotate-180" />
+                            </summary>
+                            <div className="absolute left-0 top-full z-30 mt-2 min-w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                                <button
+                                    type="button"
+                                    onClick={(event) => {
+                                        event.currentTarget.closest('details')?.removeAttribute('open');
+                                        setUploadFeedback(null);
+                                        setUploadModalOpen(true);
+                                    }}
+                                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                >
+                                    <Upload className="h-3.5 w-3.5 text-amber-600" />
+                                    Batch Upload (CSV)
+                                </button>
+                                <Link
+                                    href={`/records/batch-create${sacramentType ? `?sacrament_type=${sacramentType}` : ''}`}
+                                    className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                >
+                                    <Layers className="h-3.5 w-3.5 text-slate-600" />
+                                    Batch Entry
+                                </Link>
+                                <Link
+                                    href="/records/create"
+                                    className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                >
+                                    <FileText className="h-3.5 w-3.5 text-slate-600" />
+                                    Transcribe Entry
+                                </Link>
+                            </div>
+                        </details>
 
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setUploadFeedback(null);
-                            setUploadModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs transition shadow-2xs cursor-pointer whitespace-nowrap"
-                    >
-                        <Upload className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Batch Upload (CSV)</span>
-                    </button>
-
-                    <Link
-                        href={`/records/batch-create${sacramentType ? `?sacrament_type=${sacramentType}` : ''}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition shadow-2xs whitespace-nowrap"
-                    >
-                        <Layers className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Batch Entry</span>
-                    </Link>
-
-                    <Link href="/records/create" className="btn-primary py-2 px-3.5 text-xs flex items-center gap-1.5 whitespace-nowrap">
-                        <Plus className="w-4 h-4" />
-                        <span>Transcribe Entry</span>
-                    </Link>
+                        {viewMode === 'standard' && (
+                            <button
+                                type="button"
+                                onClick={openShareModal}
+                                className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50"
+                            >
+                                <Globe className="h-4 w-4" />
+                                Share records to Global Search
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -864,32 +995,235 @@ export default function Index({
                     onSacramentChange={setLedgerSacrament}
                 />
             ) : (
-                <DataTable<SacramentalRecord>
-                    title={
-                        <>
-                            <BookOpen className="w-4 h-4 text-amber-600" />
-                            <span>Canonical Sacramental Register Folios</span>
-                        </>
-                    }
-                    toolbarTopSlot={quickRegisterPills}
-                    data={records?.data || []}
-                    rowKey={(r) => r.id}
-                    columns={columns}
-                    mode="server"
-                    endpoint="/records"
-                    filters={filters}
-                    tableState={tableState}
-                    searchPlaceholder="Search by subject name, spouse, book/page citation..."
-                    filterFields={filterFields}
-                    groupOptions={groupOptions}
-                    groupSummaries={groupSummaries}
-                    pagination={records}
-                    itemLabel="folios"
-                    emptyIcon={<BookOpen className="w-10 h-10 text-slate-300" />}
-                    emptyTitle="No canonical records match the current filter criteria."
-                    emptyDescription="Try modifying your search term, parish jurisdiction, clergy, date range, or sacrament type."
-                    onResetAll={() => router.get('/records', {}, { preserveState: true, replace: true })}
-                />
+                <>
+                    {shareError && !shareModalOpen && (
+                        <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                            {shareError}
+                        </p>
+                    )}
+                    <DataTable<SacramentalRecord>
+                        title={
+                            <>
+                                <BookOpen className="w-4 h-4 text-amber-600" />
+                                <span>Canonical Sacramental Register Folios</span>
+                            </>
+                        }
+                        toolbarTopSlot={quickRegisterPills}
+                        data={records?.data || []}
+                        rowKey={(r) => r.id}
+                        columns={columns}
+                        mode="server"
+                        endpoint="/records"
+                        filters={filters}
+                        tableState={tableState}
+                        searchPlaceholder="Search by subject name, spouse, book/page citation..."
+                        filterFields={filterFields}
+                        groupOptions={groupOptions}
+                        groupSummaries={groupSummaries}
+                        pagination={records}
+                        itemLabel="folios"
+                        emptyIcon={<BookOpen className="w-10 h-10 text-slate-300" />}
+                        emptyTitle="No canonical records match the current filter criteria."
+                        emptyDescription="Try modifying your search term, parish jurisdiction, clergy, date range, or sacrament type."
+                        onResetAll={() => router.get('/records', {}, { preserveState: true, replace: true })}
+                    />
+                    {shareModalOpen && (
+                        <div
+                            className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4"
+                            onClick={closeShareModal}
+                        >
+                            <div
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="share-global-search-title"
+                                className="my-auto flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+                                onClick={(event) => event.stopPropagation()}
+                            >
+                                <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
+                                    <div>
+                                        <h2 id="share-global-search-title" className="font-serif text-xl font-bold text-slate-900">
+                                            Share records to Global Search
+                                        </h2>
+                                        <p className="mt-1 text-sm text-slate-600">
+                                            Select unshared records to make them available to authorized staff across parishes.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={closeShareModal}
+                                        aria-label="Close Global Search sharing dialog"
+                                        className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                                    >
+                                        <X className="h-5 w-5" />
+                                    </button>
+                                </div>
+
+                                {shareError && (
+                                    <p role="alert" className="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                                        {shareError}
+                                    </p>
+                                )}
+
+                                <form
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        applyShareSearch(shareSearch);
+                                    }}
+                                    className="flex flex-col gap-2 border-b border-slate-200 p-5 sm:flex-row"
+                                >
+                                    <label className="relative min-w-0 flex-1">
+                                        <span className="sr-only">Search records to share</span>
+                                        <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                                        <input
+                                            type="search"
+                                            value={shareSearch}
+                                            onChange={(event) => setShareSearch(event.target.value)}
+                                            placeholder="Search by name, citation, clergy, or parish..."
+                                            aria-label="Search records to share"
+                                            className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                                        />
+                                    </label>
+                                    <button
+                                        type="submit"
+                                        className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700"
+                                    >
+                                        Search
+                                    </button>
+                                    {shareSearch && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShareSearch('');
+                                                applyShareSearch('');
+                                            }}
+                                            className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                        >
+                                            Clear
+                                        </button>
+                                    )}
+                                </form>
+
+                                <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                                        <input
+                                            type="checkbox"
+                                            checked={allVisibleShareableRecordsSelected}
+                                            disabled={shareableRecordIds.length === 0}
+                                            onChange={toggleVisibleRecordSelection}
+                                            aria-label="Select all unshared records on this page"
+                                            className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 disabled:opacity-50"
+                                        />
+                                        Select all unshared records on this page ({shareableRecordIds.length})
+                                    </label>
+                                    <span className="text-xs font-semibold text-slate-600">
+                                        {records.total} matching records · {selectedRecordIds.length} selected across pages
+                                    </span>
+                                </div>
+
+                                <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+                                    {records.total === 0 ? (
+                                        <p className="px-5 py-10 text-center text-sm text-slate-500">
+                                            No records match your search. Try another name, citation, clergy member, or parish.
+                                        </p>
+                                    ) : shareableRecordIds.length === 0 ? (
+                                        <p className="px-5 py-10 text-center text-sm text-slate-500">
+                                            No unshared records are available on this page. Use the page controls below to check other results.
+                                        </p>
+                                    ) : (
+                                        records.data
+                                            .filter((record) => !record.is_shared_globally)
+                                            .map((record) => {
+                                                const personName =
+                                                    record.person?.full_name ||
+                                                    [record.person?.first_name, record.person?.middle_name, record.person?.last_name]
+                                                        .filter(Boolean)
+                                                        .join(' ') ||
+                                                    `Record #${record.id}`;
+
+                                                return (
+                                                    <label
+                                                        key={record.id}
+                                                        className="flex cursor-pointer items-start gap-3 px-5 py-3 transition hover:bg-slate-50"
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedRecordIds.includes(record.id)}
+                                                            onChange={() => toggleRecordSelection(record.id)}
+                                                            aria-label={`Select ${personName} for Global Search`}
+                                                            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                                                        />
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className="block truncate text-sm font-semibold text-slate-900">{personName}</span>
+                                                            <span className="mt-0.5 block text-xs text-slate-500">
+                                                                <span className="capitalize">{record.sacrament_type}</span>
+                                                                {' · '}{record.event_date}
+                                                                {' · '}{record.originating_parish?.name || 'Parish'}
+                                                                {' · '}{record.citation}
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <span className="text-xs font-semibold text-slate-600">
+                                        Page {records.current_page} of {records.last_page}
+                                    </span>
+                                    <nav className="flex items-center gap-2" aria-label="Sharing records pagination">
+                                        {records.prev_page_url ? (
+                                            <Link
+                                                href={records.prev_page_url}
+                                                preserveState
+                                                preserveScroll
+                                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                            >
+                                                Previous
+                                            </Link>
+                                        ) : (
+                                            <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-400">
+                                                Previous
+                                            </span>
+                                        )}
+                                        {records.next_page_url ? (
+                                            <Link
+                                                href={records.next_page_url}
+                                                preserveState
+                                                preserveScroll
+                                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                            >
+                                                Next
+                                            </Link>
+                                        ) : (
+                                            <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-400">
+                                                Next
+                                            </span>
+                                        )}
+                                    </nav>
+                                    <div className="flex items-center justify-end gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={closeShareModal}
+                                            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={shareSelectedRecords}
+                                            disabled={selectedRecordIds.length === 0}
+                                            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            <Globe className="h-4 w-4" />
+                                            Upload selected ({selectedRecordIds.length})
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </>
             )}
 
             {/* Modal for Editing & Inscribing Book No., Page No., Line No. */}

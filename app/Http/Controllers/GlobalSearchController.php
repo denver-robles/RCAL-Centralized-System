@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditActionEnum;
+use App\Models\Clergy;
 use App\Models\Parish;
 use App\Models\ParishionerCertificate;
+use App\Models\Person;
 use App\Models\SacramentalRecord;
 use App\Models\User;
 use App\Services\AuditService;
@@ -35,14 +37,21 @@ class GlobalSearchController extends Controller
      */
     public function archive(Request $request): Response
     {
-        $user = $request->user();
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'sacrament_type' => ['nullable', 'in:all,baptism,confirmation,marriage,death,first_communion,other'],
             'parish_id' => ['nullable', 'regex:/^(all|[1-9][0-9]*)$/'],
             'category' => ['nullable', 'in:all,records,certificates'],
             'year' => ['nullable', 'integer', 'between:1000,9999'],
-            'upload_search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:all,registered,annotated,archived,pending,voided'],
+            'clergy_id' => ['nullable', 'integer', 'min:1'],
+            'book' => ['nullable', 'integer', 'min:1'],
+            'page_number' => ['nullable', 'integer', 'min:1'],
+            'entry' => ['nullable', 'integer', 'min:1'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'sort_by' => ['nullable', 'in:recent,event_date,name,parish,sacrament_type'],
+            'sort_direction' => ['nullable', 'in:asc,desc'],
         ]);
 
         $search = trim((string) ($validated['search'] ?? ''));
@@ -50,7 +59,15 @@ class GlobalSearchController extends Controller
         $parishId = (string) ($validated['parish_id'] ?? 'all');
         $category = (string) ($validated['category'] ?? 'all');
         $year = (string) ($validated['year'] ?? '');
-        $uploadSearch = trim((string) ($validated['upload_search'] ?? ''));
+        $status = (string) ($validated['status'] ?? 'all');
+        $clergyId = (string) ($validated['clergy_id'] ?? '');
+        $book = (string) ($validated['book'] ?? '');
+        $pageNumber = (string) ($validated['page_number'] ?? '');
+        $entry = (string) ($validated['entry'] ?? '');
+        $dateFrom = (string) ($validated['date_from'] ?? '');
+        $dateTo = (string) ($validated['date_to'] ?? '');
+        $sortBy = (string) ($validated['sort_by'] ?? 'recent');
+        $sortDirection = (string) ($validated['sort_direction'] ?? 'desc');
 
         $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
 
@@ -76,6 +93,34 @@ class GlobalSearchController extends Controller
 
         if ($year !== '') {
             $recordsQuery->whereYear('event_date', (int) $year);
+        }
+
+        if ($status !== 'all') {
+            $recordsQuery->where('status', $status);
+        }
+
+        if ($clergyId !== '') {
+            $recordsQuery->where('performed_by_clergy_id', (int) $clergyId);
+        }
+
+        if ($book !== '') {
+            $recordsQuery->where('book_number', (int) $book);
+        }
+
+        if ($pageNumber !== '') {
+            $recordsQuery->where('page_number', (int) $pageNumber);
+        }
+
+        if ($entry !== '') {
+            $recordsQuery->where('entry_number', (int) $entry);
+        }
+
+        if ($dateFrom !== '') {
+            $recordsQuery->whereDate('event_date', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== '') {
+            $recordsQuery->whereDate('event_date', '<=', $dateTo);
         }
 
         if ($search !== '') {
@@ -110,9 +155,29 @@ class GlobalSearchController extends Controller
             });
         }
 
+        if ($sortBy === 'event_date' || $sortBy === 'sacrament_type') {
+            $recordsQuery->orderBy($sortBy, $sortDirection);
+        } elseif ($sortBy === 'name') {
+            $recordsQuery->orderBy(
+                Person::query()
+                    ->select('first_name')
+                    ->whereColumn('persons.id', 'sacramental_records.person_id'),
+                $sortDirection,
+            );
+        } elseif ($sortBy === 'parish') {
+            $recordsQuery->orderBy(
+                Parish::query()
+                    ->select('name')
+                    ->whereColumn('parishes.id', 'sacramental_records.originating_parish_id'),
+                $sortDirection,
+            );
+        } else {
+            $recordsQuery->orderBy('shared_at', $sortDirection);
+        }
+
         $records = ($category === 'certificates')
             ? null
-            : $recordsQuery->latest('shared_at')->paginate(15, ['*'], 'records_page')->withQueryString();
+            : $recordsQuery->orderByDesc('id')->paginate(15, ['*'], 'records_page')->withQueryString();
 
         // 2. Query Parishioner Certificates stored in centralized repository
         $certificatesQuery = ParishionerCertificate::query()
@@ -129,6 +194,14 @@ class GlobalSearchController extends Controller
 
         if ($year !== '') {
             $certificatesQuery->whereYear('event_date', (int) $year);
+        }
+
+        if ($dateFrom !== '') {
+            $certificatesQuery->whereDate('event_date', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== '') {
+            $certificatesQuery->whereDate('event_date', '<=', $dateTo);
         }
 
         if ($search !== '') {
@@ -148,31 +221,29 @@ class GlobalSearchController extends Controller
             });
         }
 
+        if ($sortBy === 'event_date' || $sortBy === 'sacrament_type') {
+            $certificatesQuery->orderBy($sortBy, $sortDirection);
+        } elseif ($sortBy === 'name') {
+            $certificatesQuery->orderBy('parishioner_name', $sortDirection);
+        } elseif ($sortBy === 'parish') {
+            $certificatesQuery->orderBy(
+                Parish::query()
+                    ->select('name')
+                    ->whereColumn('parishes.id', 'parishioner_certificates.parish_id'),
+                $sortDirection,
+            );
+        } else {
+            $certificatesQuery->orderBy('created_at', $sortDirection);
+        }
+
         $certificates = ($category === 'records')
             ? null
-            : $certificatesQuery->latest()->paginate(15, ['*'], 'certificates_page')->withQueryString();
-
-        // 3. Candidate records the current staff member is allowed to share.
-        $myParishRecordsQuery = SacramentalRecord::with(['person', 'originatingParish'])
-            ->where('is_shared_globally', false);
-        if (! $user->isArchdioceseWide()) {
-            $myParishRecordsQuery->where('originating_parish_id', $user->home_parish_id ?? 0);
-        }
-
-        if ($uploadSearch !== '') {
-            $myParishRecordsQuery->whereHas('person', function ($query) use ($uploadSearch, $likeOp) {
-                $query->where('first_name', $likeOp, "%{$uploadSearch}%")
-                    ->orWhere('last_name', $likeOp, "%{$uploadSearch}%")
-                    ->orWhere('middle_name', $likeOp, "%{$uploadSearch}%");
-            });
-        }
-
-        $myParishRecords = $myParishRecordsQuery
-            ->latest('event_date')
-            ->paginate(10, ['*'], 'upload_page')
-            ->withQueryString();
+            : $certificatesQuery->orderByDesc('id')->paginate(15, ['*'], 'certificates_page')->withQueryString();
 
         $allParishes = Parish::where('is_active', true)->orderBy('name')->get(['id', 'name', 'city_municipality']);
+        $clergy = Clergy::query()
+            ->orderBy('last_name')
+            ->get(['id', 'first_name', 'middle_name', 'last_name', 'suffix', 'title']);
 
         $totalSharedRecords = SacramentalRecord::where('is_shared_globally', true)->count();
         $totalStoredCertificates = ParishionerCertificate::where('is_shared_globally', true)->count();
@@ -180,8 +251,8 @@ class GlobalSearchController extends Controller
         return Inertia::render('Records/Archive', [
             'records' => $records,
             'certificates' => $certificates,
-            'myParishRecords' => $myParishRecords,
             'parishes' => $allParishes,
+            'clergy' => $clergy,
             'totalSharedRecords' => $totalSharedRecords,
             'totalStoredCertificates' => $totalStoredCertificates,
             'filters' => [
@@ -190,7 +261,15 @@ class GlobalSearchController extends Controller
                 'parish_id' => $parishId,
                 'category' => $category,
                 'year' => $year,
-                'upload_search' => $uploadSearch,
+                'status' => $status,
+                'clergy_id' => $clergyId,
+                'book' => $book,
+                'page_number' => $pageNumber,
+                'entry' => $entry,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'sort_by' => $sortBy,
+                'sort_direction' => $sortDirection,
             ],
         ]);
     }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { SacramentalRecord, Clergy } from '@/types';
-import { BookOpen, Edit3, Flame, Heart, Printer, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { BookOpen, Edit3, Printer, Search } from 'lucide-react';
 import ChurchLedgerBookModal from './ChurchLedgerBookModal';
 
 type BookSacrament = 'baptism' | 'confirmation' | 'matrimony' | 'death';
@@ -82,6 +82,13 @@ const headers: Record<BookSacrament, string[]> = {
 
 const cellClassName = 'border border-amber-900/30 px-3 py-3 align-top text-slate-800';
 
+function getStickyRecordCellClassName(record: SacramentalRecord): string {
+    const backgroundClassName =
+        record.status === 'voided' ? 'bg-rose-50/50' : 'bg-white group-hover:bg-amber-50/40';
+
+    return `sticky left-0 z-10 shadow-[2px_0_4px_rgba(15,23,42,0.12)] ${backgroundClassName}`;
+}
+
 function formatLedgerDate(date?: string | null): string {
     if (!date) {
         return '—';
@@ -149,7 +156,11 @@ function RecordDetails({ record, sacrament }: { record: SacramentalRecord; sacra
             <td
                 key={index}
                 className={`${cellClassName} ${
-                    index === 0 || index === 1 || index === 13 || index === 14 ? 'text-center font-mono' : ''
+                index === 0
+                    ? `${getStickyRecordCellClassName(record)} text-center font-mono`
+                    : index === 1 || index === 13 || index === 14
+                    ? 'text-center font-mono'
+                    : ''
                 } ${index === 3 ? 'font-bold text-slate-950' : ''}`}
             >
                 {cell === '' || cell === null || cell === undefined ? empty : cell}
@@ -179,9 +190,11 @@ function RecordDetails({ record, sacrament }: { record: SacramentalRecord; sacra
             <td
                 key={index}
                 className={`${cellClassName} ${
-                    index === 0 || index === 1 || index === 4 || index === 10 || index === 11
-                        ? 'text-center font-mono'
-                        : ''
+                index === 0
+                    ? `${getStickyRecordCellClassName(record)} text-center font-mono`
+                    : index === 1 || index === 4 || index === 10 || index === 11
+                    ? 'text-center font-mono'
+                    : ''
                 } ${index === 3 ? 'font-bold text-slate-950' : ''}`}
             >
                 {cell === '' || cell === null || cell === undefined ? empty : cell}
@@ -216,7 +229,14 @@ function RecordDetails({ record, sacrament }: { record: SacramentalRecord; sacra
         ];
 
         return cells.map((cell, index) => (
-            <td key={index} className={`${cellClassName} ${index === 0 ? 'text-center font-mono font-bold' : ''}`}>
+            <td
+                key={index}
+                className={`${cellClassName} ${
+                    index === 0
+                        ? `${getStickyRecordCellClassName(record)} text-center font-mono font-bold`
+                        : ''
+                }`}
+            >
                 {cell === '' || cell === null || cell === undefined ? empty : cell}
             </td>
         ));
@@ -253,7 +273,14 @@ function RecordDetails({ record, sacrament }: { record: SacramentalRecord; sacra
     ];
 
     return cells.map((cell, index) => (
-        <td key={index} className={`${cellClassName} ${index === 0 ? 'text-center font-mono font-bold' : ''}`}>
+        <td
+            key={index}
+            className={`${cellClassName} ${
+                index === 0
+                    ? `${getStickyRecordCellClassName(record)} text-center font-mono font-bold`
+                    : ''
+            }`}
+        >
             {cell || empty}
         </td>
     ));
@@ -305,14 +332,14 @@ export default function ChurchLedgerBookView({ records, clergy, activeSacrament,
     return (
         <div className="space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 p-1">
+                <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-4 xl:flex-1">
                         {([
-                            ['baptism', 'Book of Baptisms', Sparkles],
-                            ['confirmation', 'Book of Confirmations', Flame],
-                            ['matrimony', 'Book of Matrimony', Heart],
-                            ['death', 'Book of Death and Burial', ShieldCheck],
-                        ] as const).map(([sacrament, label, Icon]) => (
+                            ['baptism', 'Book of Baptisms'],
+                            ['confirmation', 'Book of Confirmations'],
+                            ['matrimony', 'Book of Matrimony'],
+                            ['death', 'Book of Death and Burial'],
+                        ] as const).map(([sacrament, label]) => (
                             <button
                                 key={sacrament}
                                 type="button"
@@ -322,13 +349,12 @@ export default function ChurchLedgerBookView({ records, clergy, activeSacrament,
                                     onSacramentChange(sacrament);
                                 }}
                                 aria-pressed={activeSacrament === sacrament}
-                                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${
+                                className={`flex min-w-0 items-center justify-center rounded-lg px-1.5 py-2 text-center text-[13px] font-bold leading-tight transition ${
                                     activeSacrament === sacrament
                                         ? 'bg-amber-500 text-slate-950 shadow-xs'
                                         : 'text-slate-600 hover:bg-white hover:text-slate-900'
                                 }`}
                             >
-                                <Icon className="h-4 w-4" />
                                 <span>{label}</span>
                             </button>
                         ))}
@@ -412,8 +438,10 @@ export default function ChurchLedgerBookView({ records, clergy, activeSacrament,
                                     <th
                                         key={header}
                                         className={`border-r border-amber-900/20 px-3 py-3 ${
-                                            index === 0 ? 'w-12 text-center' : ''
-                                        } ${index === headers[activeSacrament].length - 1 ? 'sticky right-0 bg-amber-50 text-center' : ''}`}
+                                            index === 0
+                                                ? 'sticky left-0 z-20 w-12 bg-amber-50 text-center shadow-[2px_0_4px_rgba(15,23,42,0.12)]'
+                                                : ''
+                                        } ${index === headers[activeSacrament].length - 1 ? 'sticky right-0 z-20 bg-amber-50 text-center' : ''}`}
                                     >
                                         {header}
                                     </th>
@@ -434,7 +462,7 @@ export default function ChurchLedgerBookView({ records, clergy, activeSacrament,
                             ) : filteredRecords.map((record) => (
                                 <tr
                                     key={record.id}
-                                    className={`align-top transition-colors hover:bg-amber-50/40 ${
+                                    className={`group align-top transition-colors hover:bg-amber-50/40 ${
                                         record.status === 'voided' ? 'bg-rose-50/50 text-slate-500 line-through' : ''
                                     }`}
                                 >

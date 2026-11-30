@@ -33,9 +33,11 @@ interface PortalLayoutProps {
 }
 
 export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, subtitle, activeTab }) => {
-    const { auth, flash, curia } = usePage<PageProps>().props;
+    const page = usePage<PageProps>();
+    const { auth, flash, curia } = page.props;
     const user = auth.user;
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+    const [flashVisible, setFlashVisible] = useState(Boolean(flash?.success || flash?.error));
 
     const handleLogout = (e: React.FormEvent) => {
         e.preventDefault();
@@ -60,6 +62,18 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
             window.location.replace('/login');
         }
     }, [user]);
+
+    React.useEffect(() => {
+        if (!flash?.success && !flash?.error) {
+            setFlashVisible(false);
+            return;
+        }
+
+        setFlashVisible(true);
+        const timeout = window.setTimeout(() => setFlashVisible(false), 6000);
+
+        return () => window.clearTimeout(timeout);
+    }, [flash, page.url]);
 
     const isStaff = user?.is_staff ?? false;
 
@@ -546,16 +560,40 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 )}
 
                 {/* Flash Messages */}
-                {flash?.success && (
-                    <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-3.5 text-emerald-800 text-sm flex items-center justify-center gap-2 shadow-2xs animate-auth-step">
+                {flashVisible && flash?.success && (
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="relative flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-6 py-3.5 pr-14 text-sm text-emerald-800 shadow-2xs animate-auth-step"
+                    >
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span className="font-semibold">{flash.success}</span>
+                        <button
+                            type="button"
+                            onClick={() => setFlashVisible(false)}
+                            aria-label="Dismiss success notification"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-lg p-1 text-emerald-700 transition hover:bg-emerald-100"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
                     </div>
                 )}
-                {flash?.error && (
-                    <div className="bg-rose-50 border-b border-rose-200 px-6 py-3.5 text-rose-800 text-sm flex items-center justify-center gap-2 shadow-2xs animate-auth-step">
+                {flashVisible && flash?.error && (
+                    <div
+                        role="alert"
+                        aria-live="assertive"
+                        className="relative flex items-center justify-center gap-2 border-b border-rose-200 bg-rose-50 px-6 py-3.5 pr-14 text-sm text-rose-800 shadow-2xs animate-auth-step"
+                    >
                         <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         <span className="font-semibold">{flash.error}</span>
+                        <button
+                            type="button"
+                            onClick={() => setFlashVisible(false)}
+                            aria-label="Dismiss error notification"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-lg p-1 text-rose-700 transition hover:bg-rose-100"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
                     </div>
                 )}
 

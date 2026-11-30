@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AnnotationTypeEnum;
+use App\Enums\AuditActionEnum;
 use App\Enums\RoleEnum;
 use App\Enums\ScheduleStatusEnum;
 use App\Models\Clergy;

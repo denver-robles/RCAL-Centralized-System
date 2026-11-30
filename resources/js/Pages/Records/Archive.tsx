@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
-import { PageProps, Parish, ParishionerCertificate, SacramentalRecord } from '@/types';
+import FilterPopover from '@/Components/FilterPopover';
+import type { FilterPopoverCategory } from '@/Components/FilterPopover';
+import { Clergy, PageProps, Parish, ParishionerCertificate, SacramentalRecord } from '@/types';
 import {
+    ArrowLeft,
     BookOpen,
-    Check,
+    Calendar,
     Download,
     FileText,
-    Globe,
+    Hash,
     Search,
-    ShieldCheck,
+    Tag,
     Trash2,
     Upload,
     X,
@@ -26,8 +29,8 @@ interface PaginatedData<T> {
 interface Props extends PageProps {
     records: PaginatedData<SacramentalRecord> | null;
     certificates: PaginatedData<ParishionerCertificate> | null;
-    myParishRecords: PaginatedData<SacramentalRecord>;
     parishes: Parish[];
+    clergy: Clergy[];
     totalSharedRecords: number;
     totalStoredCertificates: number;
     filters: {
@@ -36,9 +39,26 @@ interface Props extends PageProps {
         parish_id: string;
         category: string;
         year: string;
-        upload_search: string;
+        status: string;
+        clergy_id: string;
+        book: string;
+        page_number: string;
+        entry: string;
+        date_from: string;
+        date_to: string;
+        sort_by: string;
+        sort_direction: string;
     };
 }
+
+type SelectableFilterKey =
+    | 'sacrament_type'
+    | 'parish_id'
+    | 'category'
+    | 'status'
+    | 'clergy_id'
+    | 'sort_by'
+    | 'sort_direction';
 
 const sacramentOptions = [
     { value: 'all', label: 'All sacraments' },
@@ -50,25 +70,35 @@ const sacramentOptions = [
     { value: 'other', label: 'Other' },
 ];
 
+const sacramentLabel = (type: string) =>
+    sacramentOptions.find((option) => option.value === type)?.label || type.replace(/_/g, ' ');
+
 export default function Index({
     auth,
     records,
     certificates,
-    myParishRecords,
     parishes,
+    clergy,
     totalSharedRecords,
     totalStoredCertificates,
     filters,
 }: Props) {
     const [uploadOpen, setUploadOpen] = useState(false);
     const [selectedRecord, setSelectedRecord] = useState<SacramentalRecord | null>(null);
-    const [selectedRecordIds, setSelectedRecordIds] = useState<number[]>([]);
     const [search, setSearch] = useState(filters.search);
     const [sacramentType, setSacramentType] = useState(filters.sacrament_type);
     const [parishId, setParishId] = useState(filters.parish_id);
     const [category, setCategory] = useState(filters.category);
     const [year, setYear] = useState(filters.year);
-    const [uploadSearch, setUploadSearch] = useState(filters.upload_search);
+    const [status, setStatus] = useState(filters.status);
+    const [clergyId, setClergyId] = useState(filters.clergy_id);
+    const [book, setBook] = useState(filters.book);
+    const [pageNumber, setPageNumber] = useState(filters.page_number);
+    const [entry, setEntry] = useState(filters.entry);
+    const [dateFrom, setDateFrom] = useState(filters.date_from);
+    const [dateTo, setDateTo] = useState(filters.date_to);
+    const [sortBy, setSortBy] = useState(filters.sort_by);
+    const [sortDirection, setSortDirection] = useState(filters.sort_direction);
     const user = auth.user;
 
     const uploadForm = useForm({
@@ -86,8 +116,7 @@ export default function Index({
         remarks: '',
     });
 
-    const applyFilters = (event: React.FormEvent) => {
-        event.preventDefault();
+    const applyFilterQuery = (overrides: Record<string, string> = {}) => {
         router.get(
             '/records/archive',
             {
@@ -96,40 +125,74 @@ export default function Index({
                 parish_id: parishId,
                 category,
                 year,
-                upload_search: uploadSearch,
+                status,
+                clergy_id: clergyId,
+                book,
+                page_number: pageNumber,
+                entry,
+                date_from: dateFrom,
+                date_to: dateTo,
+                sort_by: sortBy,
+                sort_direction: sortDirection,
+                ...overrides,
+                records_page: 1,
+                certificates_page: 1,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
 
-    const applyUploadSearch = (event: React.FormEvent) => {
+    const applyFilters = (event: React.FormEvent) => {
         event.preventDefault();
-        router.get(
-            '/records/archive',
-            { ...filters, upload_search: uploadSearch },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        applyFilterQuery();
     };
 
-    const toggleRecord = (recordId: number) => {
-        setSelectedRecordIds((current) =>
-            current.includes(recordId) ? current.filter((id) => id !== recordId) : [...current, recordId],
-        );
-    };
+    const updateSelectableFilter = (key: SelectableFilterKey, value: string, defaultValue: string) => {
+        const nextValue = value || defaultValue;
 
-    const shareSelectedRecords = () => {
-        if (selectedRecordIds.length === 0) {
-            return;
+        switch (key) {
+            case 'sacrament_type':
+                setSacramentType(nextValue);
+                break;
+            case 'parish_id':
+                setParishId(nextValue);
+                break;
+            case 'category':
+                setCategory(nextValue);
+                break;
+            case 'status':
+                setStatus(nextValue);
+                break;
+            case 'clergy_id':
+                setClergyId(nextValue);
+                break;
+            case 'sort_by':
+                setSortBy(nextValue);
+                break;
+            case 'sort_direction':
+                setSortDirection(nextValue);
+                break;
         }
 
-        router.post(
-            '/global-search/share-multiple-records',
-            { record_ids: selectedRecordIds },
-            {
-                preserveScroll: true,
-                onSuccess: () => setSelectedRecordIds([]),
-            },
-        );
+        applyFilterQuery({ [key]: nextValue });
+    };
+
+    const clearFilters = () => {
+        setSearch('');
+        setSacramentType('all');
+        setParishId('all');
+        setCategory('all');
+        setYear('');
+        setStatus('all');
+        setClergyId('');
+        setBook('');
+        setPageNumber('');
+        setEntry('');
+        setDateFrom('');
+        setDateTo('');
+        setSortBy('recent');
+        setSortDirection('desc');
+        router.get('/records/archive', {}, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     const submitUploads = (event: React.FormEvent) => {
@@ -159,6 +222,333 @@ export default function Index({
         }
         return `${bytes} B`;
     };
+
+    const recordsBySacrament = (records?.data || []).reduce<Record<string, SacramentalRecord[]>>((groups, record) => {
+        groups[record.sacrament_type] ??= [];
+        groups[record.sacrament_type].push(record);
+        return groups;
+    }, {});
+    const groupedRecords = Object.entries(recordsBySacrament).sort(
+        ([firstType], [secondType]) =>
+            sacramentOptions.findIndex((option) => option.value === firstType) -
+            sacramentOptions.findIndex((option) => option.value === secondType),
+    );
+    const filterInputClassName =
+        'w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500';
+    const commonFilterCategories: FilterPopoverCategory[] = [
+        {
+            key: 'sacrament_type',
+            label: 'Sacrament Type',
+            icon: <BookOpen className="h-3.5 w-3.5" />,
+            isActive: sacramentType !== 'all',
+            type: 'options',
+            allLabel: 'All Sacraments',
+            value: sacramentType === 'all' ? '' : sacramentType,
+            options: sacramentOptions.slice(1),
+            onSelectOption: (value) => updateSelectableFilter('sacrament_type', value, 'all'),
+        },
+        {
+            key: 'parish_id',
+            label: 'Originating Parish',
+            icon: <Tag className="h-3.5 w-3.5" />,
+            isActive: parishId !== 'all',
+            type: 'options',
+            allLabel: 'All Parishes',
+            value: parishId === 'all' ? '' : parishId,
+            options: parishes.map((parish) => ({
+                value: String(parish.id),
+                label: `${parish.name}${parish.city_municipality ? ` (${parish.city_municipality})` : ''}`,
+            })),
+            onSelectOption: (value) => updateSelectableFilter('parish_id', value, 'all'),
+        },
+        {
+            key: 'category',
+            label: 'Content Type',
+            icon: <FileText className="h-3.5 w-3.5" />,
+            isActive: category !== 'all',
+            type: 'options',
+            allLabel: 'Records & Files',
+            value: category === 'all' ? '' : category,
+            options: [
+                { value: 'records', label: 'Records Only' },
+                { value: 'certificates', label: 'Files Only' },
+            ],
+            onSelectOption: (value) => updateSelectableFilter('category', value, 'all'),
+        },
+        {
+            key: 'year',
+            label: 'Event Year',
+            icon: <Hash className="h-3.5 w-3.5" />,
+            isActive: year !== '',
+            type: 'custom',
+            renderCustom: (closePopover) => (
+                <div className="space-y-3">
+                    <label className="block text-xs font-bold text-slate-800">
+                        Event Year
+                        <input
+                            type="number"
+                            min="1000"
+                            max="9999"
+                            value={year}
+                            onChange={(event) => setYear(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    applyFilterQuery({ year });
+                                    closePopover();
+                                }
+                            }}
+                            placeholder="e.g. 2024"
+                            className={`${filterInputClassName} mt-1`}
+                        />
+                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                        {year ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setYear('');
+                                    applyFilterQuery({ year: '' });
+                                    closePopover();
+                                }}
+                                className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                            >
+                                Clear
+                            </button>
+                        ) : <span />}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                applyFilterQuery({ year });
+                                closePopover();
+                            }}
+                            className="rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-700"
+                        >
+                            Apply
+                        </button>
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'event_date_range',
+            label: 'Event Date Range',
+            icon: <Calendar className="h-3.5 w-3.5" />,
+            isActive: dateFrom !== '' || dateTo !== '',
+            type: 'custom',
+            renderCustom: (closePopover) => (
+                <div className="space-y-3">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="block text-[11px] font-semibold text-slate-500">
+                            From
+                            <input
+                                type="date"
+                                value={dateFrom}
+                                max={dateTo || undefined}
+                                onChange={(event) => setDateFrom(event.target.value)}
+                                className={`${filterInputClassName} mt-1`}
+                            />
+                        </label>
+                        <label className="block text-[11px] font-semibold text-slate-500">
+                            To
+                            <input
+                                type="date"
+                                value={dateTo}
+                                min={dateFrom || undefined}
+                                onChange={(event) => setDateTo(event.target.value)}
+                                className={`${filterInputClassName} mt-1`}
+                            />
+                        </label>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                        {dateFrom || dateTo ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setDateFrom('');
+                                    setDateTo('');
+                                    applyFilterQuery({ date_from: '', date_to: '' });
+                                    closePopover();
+                                }}
+                                className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                            >
+                                Clear range
+                            </button>
+                        ) : <span />}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                applyFilterQuery({ date_from: dateFrom, date_to: dateTo });
+                                closePopover();
+                            }}
+                            className="rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-700"
+                        >
+                            Apply
+                        </button>
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'sort_by',
+            label: 'Sort By',
+            icon: <Tag className="h-3.5 w-3.5" />,
+            isActive: sortBy !== 'recent',
+            type: 'options',
+            allLabel: 'Recently Shared',
+            value: sortBy === 'recent' ? '' : sortBy,
+            options: [
+                { value: 'event_date', label: 'Event Date' },
+                { value: 'name', label: 'Name' },
+                { value: 'parish', label: 'Parish' },
+                { value: 'sacrament_type', label: 'Sacrament' },
+            ],
+            onSelectOption: (value) => updateSelectableFilter('sort_by', value, 'recent'),
+        },
+        {
+            key: 'sort_direction',
+            label: 'Sort Direction',
+            icon: <Tag className="h-3.5 w-3.5" />,
+            isActive: sortDirection !== 'desc',
+            type: 'options',
+            allLabel: 'Descending',
+            value: sortDirection === 'desc' ? '' : sortDirection,
+            options: [{ value: 'asc', label: 'Ascending' }],
+            onSelectOption: (value) => updateSelectableFilter('sort_direction', value, 'desc'),
+        },
+    ];
+    const recordSpecificFilterCategories: FilterPopoverCategory[] = [
+        {
+            key: 'status',
+            label: 'Status',
+            icon: <Tag className="h-3.5 w-3.5" />,
+            isActive: status !== 'all',
+            type: 'options',
+            allLabel: 'All Statuses',
+            value: status === 'all' ? '' : status,
+            options: [
+                { value: 'registered', label: 'Registered' },
+                { value: 'annotated', label: 'Annotated' },
+                { value: 'archived', label: 'Archived' },
+                { value: 'pending', label: 'Pending' },
+                { value: 'voided', label: 'Voided' },
+            ],
+            onSelectOption: (value) => updateSelectableFilter('status', value, 'all'),
+        },
+        {
+            key: 'clergy_id',
+            label: 'Officiating Clergy',
+            icon: <Tag className="h-3.5 w-3.5" />,
+            isActive: clergyId !== '',
+            type: 'options',
+            allLabel: 'All Clergy',
+            value: clergyId,
+            options: clergy.map((minister) => ({
+                value: String(minister.id),
+                label: minister.titled_name || `${minister.first_name} ${minister.last_name}`,
+            })),
+            onSelectOption: (value) => updateSelectableFilter('clergy_id', value, ''),
+        },
+        {
+            key: 'citation',
+            label: 'Book / Page / Entry',
+            icon: <Hash className="h-3.5 w-3.5" />,
+            isActive: book !== '' || pageNumber !== '' || entry !== '',
+            type: 'custom',
+            renderCustom: (closePopover) => (
+                <div className="space-y-3">
+                    <div className="grid gap-2 sm:grid-cols-3">
+                        <label className="block text-[11px] font-semibold text-slate-500">
+                            Book #
+                            <input
+                                type="number"
+                                min="1"
+                                value={book}
+                                onChange={(event) => setBook(event.target.value)}
+                                className={`${filterInputClassName} mt-1`}
+                            />
+                        </label>
+                        <label className="block text-[11px] font-semibold text-slate-500">
+                            Page #
+                            <input
+                                type="number"
+                                min="1"
+                                value={pageNumber}
+                                onChange={(event) => setPageNumber(event.target.value)}
+                                className={`${filterInputClassName} mt-1`}
+                            />
+                        </label>
+                        <label className="block text-[11px] font-semibold text-slate-500">
+                            Entry #
+                            <input
+                                type="number"
+                                min="1"
+                                value={entry}
+                                onChange={(event) => setEntry(event.target.value)}
+                                className={`${filterInputClassName} mt-1`}
+                            />
+                        </label>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                        {book || pageNumber || entry ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setBook('');
+                                    setPageNumber('');
+                                    setEntry('');
+                                    applyFilterQuery({ book: '', page_number: '', entry: '' });
+                                    closePopover();
+                                }}
+                                className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                            >
+                                Clear citation
+                            </button>
+                        ) : <span />}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                applyFilterQuery({ book, page_number: pageNumber, entry });
+                                closePopover();
+                            }}
+                            className="rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-700"
+                        >
+                            Apply
+                        </button>
+                    </div>
+                </div>
+            ),
+        },
+    ];
+    const recordFilterOrder = [
+        'status',
+        'parish_id',
+        'clergy_id',
+        'sacrament_type',
+        'category',
+        'year',
+        'event_date_range',
+        'citation',
+        'sort_by',
+        'sort_direction',
+    ];
+    const recordFilterCategories = [...commonFilterCategories, ...recordSpecificFilterCategories].sort(
+        (first, second) => recordFilterOrder.indexOf(first.key) - recordFilterOrder.indexOf(second.key),
+    );
+    const commonActiveFilterCount = [
+        search !== '',
+        sacramentType !== 'all',
+        parishId !== 'all',
+        category !== 'all',
+        year !== '',
+        dateFrom !== '',
+        dateTo !== '',
+        sortBy !== 'recent',
+        sortDirection !== 'desc',
+    ].filter(Boolean).length;
+    const recordActiveFilterCount =
+        commonActiveFilterCount +
+        [status !== 'all', clergyId !== '', book !== '', pageNumber !== '', entry !== ''].filter(Boolean).length;
 
     const renderPagination = <T,>(page: PaginatedData<T> | null) => {
         if (!page || page.last_page <= 1) {
@@ -199,177 +589,192 @@ export default function Index({
 
     return (
         <PortalLayout
-            title="Archdiocesan Archive"
+            title="Global Search"
             subtitle="Records and certificate files shared by authorized staff across parishes"
             activeTab="records"
         >
-            <Head title="Archdiocesan Archive - RCAL PIMS" />
+            <Head title="Global Search - RCAL PIMS" />
 
             <div className="space-y-6">
-                <nav aria-label="Records views" className="inline-flex rounded-xl border border-slate-300 bg-slate-200/80 p-1">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                     <Link
                         href="/records"
-                        className="rounded-lg px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-white hover:text-slate-900"
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900"
                     >
-                        Parish Records
+                        <ArrowLeft className="h-4 w-4" />
+                        Back to Parish Records
                     </Link>
-                    <Link
-                        href="/records/archive"
-                        aria-current="page"
-                        className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-xs"
-                    >
-                        Archdiocesan Archive
-                    </Link>
-                </nav>
-
-                <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                            <Globe className="h-6 w-6" />
-                        </div>
-                        <div>
-                            <h1 className="font-serif text-xl font-bold text-slate-900">Archdiocesan Archive</h1>
-                            <p className="mt-1 text-sm text-slate-600">
-                                Search records and certificate files explicitly shared by parishes across the archdiocese.
-                            </p>
-                        </div>
-                    </div>
                     <button
                         type="button"
                         onClick={() => setUploadOpen(true)}
                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-xs transition hover:bg-amber-400"
                     >
                         <Upload className="h-4 w-4" />
-                        Upload to Archive
+                        Upload certificate files
                     </button>
-                </section>
+                </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                        <div className="flex items-center gap-3">
-                            <BookOpen className="h-5 w-5 text-amber-600" />
+                    <div className="relative overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-white p-5 shadow-xs">
+                        <div aria-hidden="true" className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-amber-100/70" />
+                        <div className="relative flex items-center justify-between gap-4">
                             <div>
-                                <div className="text-2xl font-bold text-slate-900">{totalSharedRecords}</div>
-                                <div className="text-xs font-semibold text-slate-500">Shared sacramental records</div>
+                                <div className="text-3xl font-bold tracking-tight text-slate-900">{totalSharedRecords.toLocaleString()}</div>
+                                <div className="mt-1 text-xs font-bold uppercase tracking-wide text-slate-600">Shared sacramental records</div>
+                                <div className="mt-2 text-[11px] font-medium text-amber-800">Available across authorized parishes</div>
+                            </div>
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 ring-1 ring-amber-200">
+                                <BookOpen className="h-5 w-5" />
                             </div>
                         </div>
                     </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                        <div className="flex items-center gap-3">
-                            <FileText className="h-5 w-5 text-sky-600" />
+                    <div className="relative overflow-hidden rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-white p-5 shadow-xs">
+                        <div aria-hidden="true" className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-sky-100/70" />
+                        <div className="relative flex items-center justify-between gap-4">
                             <div>
-                                <div className="text-2xl font-bold text-slate-900">{totalStoredCertificates}</div>
-                                <div className="text-xs font-semibold text-slate-500">Shared certificate files</div>
+                                <div className="text-3xl font-bold tracking-tight text-slate-900">{totalStoredCertificates.toLocaleString()}</div>
+                                <div className="mt-1 text-xs font-bold uppercase tracking-wide text-slate-600">Shared certificate files</div>
+                                <div className="mt-2 text-[11px] font-medium text-sky-800">Parish uploads in the shared archive</div>
+                            </div>
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-800 ring-1 ring-sky-200">
+                                <FileText className="h-5 w-5" />
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <form onSubmit={applyFilters} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs md:grid-cols-6">
-                    <label className="relative md:col-span-2">
-                        <span className="sr-only">Search names and record details</span>
-                        <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                        <input
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search names, citations, files..."
-                            className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                        />
-                    </label>
-                    <select
-                        value={sacramentType}
-                        onChange={(event) => setSacramentType(event.target.value)}
-                        className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                        aria-label="Filter by sacrament"
-                    >
-                        {sacramentOptions.map((option) => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                    </select>
-                    <select
-                        value={parishId}
-                        onChange={(event) => setParishId(event.target.value)}
-                        className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                        aria-label="Filter by parish"
-                    >
-                        <option value="all">All parishes</option>
-                        {parishes.map((parish) => (
-                            <option key={parish.id} value={parish.id}>{parish.name}</option>
-                        ))}
-                    </select>
-                    <select
-                        value={category}
-                        onChange={(event) => setCategory(event.target.value)}
-                        className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                        aria-label="Filter by category"
-                    >
-                        <option value="all">Records &amp; files</option>
-                        <option value="records">Records only</option>
-                        <option value="certificates">Files only</option>
-                    </select>
-                    <div className="flex gap-2 md:col-span-6">
-                        <input
-                            type="number"
-                            min="1000"
-                            max="9999"
-                            value={year}
-                            onChange={(event) => setYear(event.target.value)}
-                            placeholder="Year"
-                            aria-label="Filter by year"
-                            className="w-32 rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                        />
-                        <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-700">
+                <section className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-4 shadow-xs sm:p-5">
+                    <div className="mb-3 flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-amber-400">
+                            <Search className="h-4 w-4" />
+                        </div>
+                        <div>
+                            <h2 className="text-sm font-bold text-slate-900">Find a record or certificate</h2>
+                            <p className="text-xs text-slate-500">Search the items shared with authorized parish staff.</p>
+                        </div>
+                    </div>
+                    <form onSubmit={applyFilters} className="flex flex-col gap-3 sm:flex-row">
+                        <label className="relative flex-1">
+                            <span className="sr-only">Search names and record details</span>
+                            <Search className="absolute left-3 top-3 h-4 w-4 text-amber-600" />
+                            <input
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Search names, citations, files..."
+                                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm shadow-2xs transition placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                            />
+                        </label>
+                        <button
+                            type="submit"
+                            className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-xs transition hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+                        >
                             Search
                         </button>
-                    </div>
-                </form>
+                    </form>
+                </section>
 
                 {records && (
-                    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-4">
-                            <div>
-                                <h2 className="font-serif text-lg font-bold text-slate-900">Shared sacramental records</h2>
-                                <p className="text-xs text-slate-500">{records.total} matching records</p>
+                    <section className="rounded-2xl border border-amber-200/70 bg-white shadow-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-gradient-to-r from-amber-50/80 to-white px-5 py-4">
+                            <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 ring-1 ring-amber-200">
+                                    <BookOpen className="h-4 w-4" />
+                                </div>
+                                <div>
+                                    <h2 className="font-serif text-lg font-bold text-slate-900">Shared sacramental records</h2>
+                                    <p className="mt-0.5 text-xs text-slate-600">
+                                        <span className="font-semibold text-slate-800">{records.total.toLocaleString()}</span> matching records
+                                    </p>
+                                </div>
                             </div>
+                            <FilterPopover
+                                categories={recordFilterCategories}
+                                activeCount={recordActiveFilterCount}
+                                onResetAll={clearFilters}
+                                align="right"
+                            />
                         </div>
                         <div className="divide-y divide-slate-100">
                             {records.data.length === 0 ? (
                                 <p className="px-5 py-10 text-center text-sm text-slate-500">No shared records match these filters.</p>
-                            ) : records.data.map((record) => (
-                                <div key={record.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="min-w-0">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold capitalize text-amber-900">
-                                                {record.sacrament_type}
-                                            </span>
-                                            <span className="text-xs font-mono text-slate-500">{record.citation}</span>
-                                        </div>
-                                        <h3 className="mt-1 font-semibold text-slate-900">{formatName(record) || 'Unnamed record'}</h3>
-                                        <p className="mt-0.5 text-xs text-slate-600">
-                                            {record.originating_parish?.name || 'Parish'} · {record.event_date}
-                                        </p>
+                            ) : groupedRecords.map(([type, group]) => (
+                                <div key={type}>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-amber-400 bg-amber-50/50 px-5 py-3">
+                                        <h3 className="text-sm font-bold text-amber-950">{sacramentLabel(type)}</h3>
+                                        <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 ring-1 ring-amber-100">
+                                            {group.length} {group.length === 1 ? 'record' : 'records'} on this page
+                                        </span>
                                     </div>
-                                    <div className="flex shrink-0 items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedRecord(record)}
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                                        >
-                                            View details
-                                        </button>
-                                        {record.originating_parish_id && canManageParish(record.originating_parish_id) && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (window.confirm('Remove this record from Global Search?')) {
-                                                        router.post(`/global-search/unshare-record/${record.id}`, {}, { preserveScroll: true });
-                                                    }
-                                                }}
-                                                className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
-                                            >
-                                                Unshare
-                                            </button>
-                                        )}
+                                    <div className="w-full overflow-x-auto">
+                                        <table className="w-full min-w-[960px] table-fixed text-left text-sm">
+                                            <thead className="border-b border-amber-100 bg-amber-50/40 text-[11px] uppercase tracking-wide text-amber-900/80">
+                                                <tr>
+                                                    <th scope="col" className="w-40 px-4 py-3 font-bold">Citation</th>
+                                                    <th scope="col" className="w-56 px-4 py-3 font-bold">Name</th>
+                                                    <th scope="col" className="w-32 px-4 py-3 font-bold">Event date</th>
+                                                    <th scope="col" className="w-48 px-4 py-3 font-bold">Parish</th>
+                                                    <th scope="col" className="w-44 px-4 py-3 font-bold">Officiating clergy</th>
+                                                    <th scope="col" className="w-28 px-4 py-3 font-bold">Status</th>
+                                                    <th scope="col" className="w-40 px-4 py-3 text-right font-bold">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100">
+                                                {group.map((record) => (
+                                                    <tr key={record.id} className="transition-colors hover:bg-amber-50/40">
+                                                        <td className="truncate px-4 py-3 font-mono text-xs text-slate-600" title={record.citation}>
+                                                            {record.citation || '—'}
+                                                        </td>
+                                                        <td className="truncate px-4 py-3 font-semibold text-slate-900" title={formatName(record) || 'Unnamed record'}>
+                                                            {formatName(record) || 'Unnamed record'}
+                                                        </td>
+                                                        <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-700">{record.event_date || '—'}</td>
+                                                        <td className="truncate px-4 py-3 text-xs text-slate-700" title={record.originating_parish?.name || 'Parish'}>
+                                                            {record.originating_parish?.name || 'Parish'}
+                                                        </td>
+                                                        <td className="truncate px-4 py-3 text-xs text-slate-700" title={record.performed_by_clergy?.titled_name || 'Not specified'}>
+                                                            {record.performed_by_clergy?.titled_name || 'Not specified'}
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold capitalize ${
+                                                                record.status === 'voided'
+                                                                    ? 'bg-rose-50 text-rose-700'
+                                                                    : record.status === 'annotated'
+                                                                    ? 'bg-sky-50 text-sky-700'
+                                                                    : record.status === 'registered'
+                                                                    ? 'bg-emerald-50 text-emerald-700'
+                                                                    : 'bg-slate-100 text-slate-700'
+                                                            }`}>
+                                                                {record.status.replace(/_/g, ' ')}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex justify-end gap-2">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setSelectedRecord(record)}
+                                                                    className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                                                                >
+                                                                    View
+                                                                </button>
+                                                                {record.originating_parish_id && canManageParish(record.originating_parish_id) && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            if (window.confirm('Remove this record from Global Search?')) {
+                                                                                router.post(`/global-search/unshare-record/${record.id}`, {}, { preserveScroll: true });
+                                                                            }
+                                                                        }}
+                                                                        className="whitespace-nowrap rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                                                                    >
+                                                                        Unshare
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
                                     </div>
                                 </div>
                             ))}
@@ -379,126 +784,113 @@ export default function Index({
                 )}
 
                 {certificates && (
-                    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                        <div className="border-b border-slate-200 bg-slate-50 px-5 py-4">
-                            <h2 className="font-serif text-lg font-bold text-slate-900">Parishioner certificate files</h2>
-                            <p className="text-xs text-slate-500">{certificates.total} matching files</p>
+                    <section className="rounded-2xl border border-sky-200/70 bg-white shadow-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 bg-gradient-to-r from-sky-50/80 to-white px-5 py-4">
+                            <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 ring-1 ring-sky-200">
+                                    <FileText className="h-4 w-4" />
+                                </div>
+                                <div>
+                                    <h2 className="font-serif text-lg font-bold text-slate-900">Parishioner certificate files</h2>
+                                    <p className="mt-0.5 text-xs text-slate-600">
+                                        <span className="font-semibold text-slate-800">{certificates.total.toLocaleString()}</span> matching files
+                                    </p>
+                                </div>
+                            </div>
+                            <FilterPopover
+                                categories={commonFilterCategories}
+                                activeCount={commonActiveFilterCount}
+                                onResetAll={clearFilters}
+                                align="right"
+                            />
                         </div>
-                        <div className="divide-y divide-slate-100">
+                        <div className="w-full overflow-x-auto">
                             {certificates.data.length === 0 ? (
                                 <p className="px-5 py-10 text-center text-sm text-slate-500">No shared certificate files match these filters.</p>
-                            ) : certificates.data.map((certificate) => (
-                                <div key={certificate.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="flex min-w-0 items-start gap-3">
-                                        <FileText className="mt-1 h-5 w-5 shrink-0 text-sky-600" />
-                                        <div className="min-w-0">
-                                            <h3 className="truncate font-semibold text-slate-900">{certificate.parishioner_name}</h3>
-                                            <p className="text-xs capitalize text-slate-600">
-                                                {certificate.sacrament_type.replace('_', ' ')}
-                                                {certificate.event_date ? ` · ${certificate.event_date}` : ''}
-                                                {certificate.citation ? ` · ${certificate.citation}` : ''}
-                                            </p>
-                                            <p className="mt-1 truncate text-xs text-slate-500">
-                                                {certificate.file_name} · {formatSize(certificate.file_size)} · {certificate.parish?.name || 'Parish'}
-                                            </p>
-                                            {certificate.remarks && <p className="mt-1 text-xs text-slate-500">{certificate.remarks}</p>}
-                                        </div>
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-2">
-                                        {(certificate.mime_type === 'application/pdf' || certificate.mime_type.startsWith('image/')) && (
-                                            <a
-                                                href={`/global-search/certificates/${certificate.id}/download?inline=1`}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                                            >
-                                                View
-                                            </a>
-                                        )}
-                                        <a
-                                            href={`/global-search/certificates/${certificate.id}/download`}
-                                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700"
-                                        >
-                                            <Download className="h-3.5 w-3.5" />
-                                            Download
-                                        </a>
-                                        {canManageParish(certificate.parish_id) && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (window.confirm(`Permanently delete ${certificate.file_name}?`)) {
-                                                        router.delete(`/global-search/certificates/${certificate.id}`, { preserveScroll: true });
-                                                    }
-                                                }}
-                                                className="rounded-lg border border-rose-200 p-2 text-rose-700 hover:bg-rose-50"
-                                                aria-label={`Delete ${certificate.file_name}`}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
+                            ) : (
+                                <table className="w-full min-w-[1050px] table-fixed text-left text-sm">
+                                    <thead className="border-b border-sky-100 bg-sky-50/60 text-[11px] uppercase tracking-wide text-sky-900/80">
+                                        <tr>
+                                            <th scope="col" className="w-48 px-4 py-3 font-bold">Parishioner</th>
+                                            <th scope="col" className="w-36 px-4 py-3 font-bold">Sacrament</th>
+                                            <th scope="col" className="w-32 px-4 py-3 font-bold">Event date</th>
+                                            <th scope="col" className="w-48 px-4 py-3 font-bold">Certificate / citation</th>
+                                            <th scope="col" className="w-56 px-4 py-3 font-bold">File</th>
+                                            <th scope="col" className="w-40 px-4 py-3 font-bold">Parish</th>
+                                            <th scope="col" className="w-44 px-4 py-3 text-right font-bold">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {certificates.data.map((certificate) => (
+                                            <tr key={certificate.id} className="transition-colors hover:bg-sky-50/40">
+                                                <td className="truncate px-4 py-3 font-semibold text-slate-900" title={certificate.parishioner_name}>
+                                                    {certificate.parishioner_name}
+                                                </td>
+                                                <td className="truncate px-4 py-3 text-xs capitalize text-slate-700" title={certificate.sacrament_type.replace(/_/g, ' ')}>
+                                                    {certificate.sacrament_type.replace(/_/g, ' ')}
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-700">{certificate.event_date || '—'}</td>
+                                                <td className="truncate px-4 py-3 text-xs text-slate-700" title={[certificate.certificate_number, certificate.citation].filter(Boolean).join(' · ')}>
+                                                    {certificate.certificate_number || certificate.citation || '—'}
+                                                    {certificate.certificate_number && certificate.citation && (
+                                                        <span className="block truncate text-[11px] text-slate-500">{certificate.citation}</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="truncate text-xs font-medium text-slate-800" title={certificate.file_name}>{certificate.file_name}</div>
+                                                    <div className="text-[11px] text-slate-500">{formatSize(certificate.file_size)}</div>
+                                                    {certificate.remarks && (
+                                                        <div className="truncate text-[11px] text-slate-500" title={certificate.remarks}>{certificate.remarks}</div>
+                                                    )}
+                                                </td>
+                                                <td className="truncate px-4 py-3 text-xs text-slate-700" title={certificate.parish?.name || 'Parish'}>
+                                                    {certificate.parish?.name || 'Parish'}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex justify-end gap-2">
+                                                        {(certificate.mime_type === 'application/pdf' || certificate.mime_type.startsWith('image/')) && (
+                                                            <a
+                                                                href={`/global-search/certificates/${certificate.id}/download?inline=1`}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                                                            >
+                                                                View
+                                                            </a>
+                                                        )}
+                                                        <a
+                                                            href={`/global-search/certificates/${certificate.id}/download`}
+                                                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700"
+                                                        >
+                                                            <Download className="h-3.5 w-3.5" />
+                                                            Download
+                                                        </a>
+                                                        {canManageParish(certificate.parish_id) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    if (window.confirm(`Permanently delete ${certificate.file_name}?`)) {
+                                                                        router.delete(`/global-search/certificates/${certificate.id}`, { preserveScroll: true });
+                                                                    }
+                                                                }}
+                                                                className="rounded-lg border border-rose-200 p-2 text-rose-700 hover:bg-rose-50"
+                                                                aria-label={`Delete ${certificate.file_name}`}
+                                                            >
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
                         </div>
                         <div className="border-t border-slate-200 p-4">{renderPagination(certificates)}</div>
                     </section>
                 )}
 
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                    <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h2 className="font-serif text-lg font-bold text-slate-900">Share your parish records</h2>
-                            <p className="text-xs text-slate-500">Select records to make them viewable to authorized staff across parishes.</p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={shareSelectedRecords}
-                            disabled={selectedRecordIds.length === 0}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            <ShieldCheck className="h-4 w-4" />
-                            Share selected ({selectedRecordIds.length})
-                        </button>
-                    </div>
-                    <form onSubmit={applyUploadSearch} className="flex gap-2 border-b border-slate-100 p-4">
-                        <input
-                            value={uploadSearch}
-                            onChange={(event) => setUploadSearch(event.target.value)}
-                            placeholder="Find an unshared record by name..."
-                            aria-label="Search unshared parish records"
-                            className="w-full max-w-sm rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <button type="submit" className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                            Find
-                        </button>
-                    </form>
-                    <div className="divide-y divide-slate-100">
-                        {myParishRecords.data.length === 0 ? (
-                            <p className="px-5 py-8 text-center text-sm text-slate-500">No unshared records found for your search.</p>
-                        ) : myParishRecords.data.map((record) => (
-                            <label key={record.id} className="flex cursor-pointer items-center gap-3 px-5 py-3 hover:bg-slate-50">
-                                <input
-                                    type="checkbox"
-                                    checked={selectedRecordIds.includes(record.id)}
-                                    onChange={() => toggleRecord(record.id)}
-                                    className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
-                                />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-sm font-semibold text-slate-900">{formatName(record) || 'Unnamed record'}</span>
-                                    <span className="block text-xs capitalize text-slate-500">
-                                        {record.sacrament_type} · {record.event_date} · {record.citation}
-                                    </span>
-                                </span>
-                                <span className="hidden text-xs text-slate-500 sm:block">{record.originating_parish?.name}</span>
-                                {selectedRecordIds.includes(record.id) && <Check className="h-4 w-4 text-emerald-700" />}
-                            </label>
-                        ))}
-                    </div>
-                    <div className="flex flex-col gap-3 border-t border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-                        <span className="text-xs text-slate-500">{myParishRecords.total} records available to share</span>
-                        {renderPagination(myParishRecords)}
-                    </div>
-                </section>
             </div>
 
             {uploadOpen && (

@@ -322,7 +322,7 @@ export default function BookView({
                                 <thead>
                                     {isMarriage ? (
                                         <tr className="bg-amber-900/10 text-amber-950 border-b-2 border-amber-900/60 uppercase tracking-wider text-[11px]">
-                                            <th className="border border-amber-900/40 px-2.5 py-3 text-center w-20">
+                                            <th className="sticky left-0 z-20 w-20 border border-amber-900/40 bg-amber-900/10 px-2.5 py-3 text-center shadow-[2px_0_4px_rgba(120,53,15,0.18)]">
                                                 No. / Partida
                                             </th>
                                             <th className="border border-amber-900/40 px-3 py-3 text-left w-32">
@@ -364,7 +364,7 @@ export default function BookView({
                                         </tr>
                                     ) : (
                                         <tr className="bg-amber-900/10 text-amber-950 border-b-2 border-amber-900/60 uppercase tracking-wider text-[11px]">
-                                            <th className="border border-amber-900/40 px-2.5 py-3 text-center w-20">
+                                            <th className="sticky left-0 z-20 w-20 border border-amber-900/40 bg-amber-900/10 px-2.5 py-3 text-center shadow-[2px_0_4px_rgba(120,53,15,0.18)]">
                                                 No. / Partida
                                             </th>
                                             <th className="border border-amber-900/40 px-3 py-3 text-left w-36">
@@ -418,12 +418,14 @@ export default function BookView({
                                         return (
                                             <tr
                                                 key={rec.id}
-                                                className={`hover:bg-amber-100/40 transition-colors align-top ${
+                                                className={`group hover:bg-amber-100/40 transition-colors align-top ${
                                                     isVoided ? 'bg-rose-50/40 line-through opacity-75' : ''
                                                 }`}
                                             >
                                                 {/* Col 1: Entry Number */}
-                                                <td className="border border-amber-900/40 px-2.5 py-3.5 text-center">
+                                                <td className={`sticky left-0 z-10 border border-amber-900/40 px-2.5 py-3.5 text-center shadow-[2px_0_4px_rgba(120,53,15,0.18)] ${
+                                                    isVoided ? 'bg-rose-50/40' : 'bg-[#fdf9ef] group-hover:bg-amber-100/40'
+                                                }`}>
                                                     <div className="font-mono font-bold text-sm text-amber-950">
                                                         No. {rec.entry_number}
                                                     </div>

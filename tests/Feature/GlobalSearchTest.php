@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleEnum;
+use App\Models\Clergy;
 use App\Models\Parish;
 use App\Models\ParishionerCertificate;
 use App\Models\Person;
@@ -109,6 +110,121 @@ class GlobalSearchTest extends TestCase
         ]);
     }
 
+    public function test_staff_can_share_multiple_records_from_their_assigned_parish(): void
+    {
+        $firstRecord = $this->createRecord($this->parish, 'First', false);
+        $secondRecord = $this->createRecord($this->parish, 'Second', false);
+
+        $this->actingAs($this->staff)
+            ->post('/global-search/share-multiple-records', [
+                'record_ids' => [$firstRecord->id, $secondRecord->id],
+            ])
+            ->assertRedirect();
+
+        foreach ([$firstRecord, $secondRecord] as $record) {
+            $this->assertDatabaseHas('sacramental_records', [
+                'id' => $record->id,
+                'is_shared_globally' => true,
+                'shared_by_user_id' => $this->staff->id,
+            ]);
+        }
+    }
+
+    public function test_global_search_filters_shared_records_by_status_clergy_and_date_range(): void
+    {
+        $clergy = Clergy::create([
+            'first_name' => 'John',
+            'last_name' => 'Doe',
+            'title' => 'father',
+        ]);
+        $otherClergy = Clergy::create([
+            'first_name' => 'Peter',
+            'last_name' => 'Smith',
+            'title' => 'father',
+        ]);
+        $matchingRecord = $this->createRecord(
+            $this->otherParish,
+            'Matching',
+            true,
+            '2001-06-15',
+            'annotated',
+            $clergy->id,
+        );
+        $this->createRecord($this->otherParish, 'Wrong status', true, '2001-07-01', 'registered', $clergy->id);
+        $this->createRecord($this->otherParish, 'Wrong clergy', true, '2001-08-01', 'annotated', $otherClergy->id);
+        $this->createRecord($this->otherParish, 'Out of range', true, '2002-06-15', 'annotated', $clergy->id);
+
+        $this->actingAs($this->staff)
+            ->get('/records/archive?category=records&status=annotated&clergy_id='.$clergy->id.'&date_from=2001-01-01&date_to=2001-12-31')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.data.0.id', $matchingRecord->id)
+                ->where('records.total', 1)
+                ->where('filters.status', 'annotated')
+                ->where('filters.clergy_id', (string) $clergy->id)
+                ->where('filters.date_from', '2001-01-01')
+                ->where('filters.date_to', '2001-12-31')
+                ->has('clergy')
+            );
+
+        $this->actingAs($this->staff)
+            ->get('/records/archive?category=records&date_to=2001-12-31')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('records.total', 3));
+    }
+
+    public function test_global_search_filters_records_by_citation_and_record_list_statuses(): void
+    {
+        $matchingRecord = $this->createRecord(
+            $this->otherParish,
+            'Matching',
+            true,
+            '2001-06-15',
+            'archived',
+            null,
+            4,
+            6,
+            2,
+        );
+        $this->createRecord($this->otherParish, 'Wrong citation', true, '2001-06-15', 'archived');
+        $pendingRecord = $this->createRecord($this->otherParish, 'Pending', true, '2001-06-15', 'pending');
+
+        $this->actingAs($this->staff)
+            ->get('/records/archive?category=records&parish_id='.$this->otherParish->id.'&status=archived&book=4&page_number=6&entry=2')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.data.0.id', $matchingRecord->id)
+                ->where('records.total', 1)
+                ->where('filters.book', '4')
+                ->where('filters.page_number', '6')
+                ->where('filters.entry', '2')
+            );
+
+        $this->actingAs($this->staff)
+            ->get('/records/archive?category=records&status=pending')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.data.0.id', $pendingRecord->id)
+                ->where('records.total', 1)
+            );
+    }
+
+    public function test_global_search_sorts_records_and_preserves_sort_parameters(): void
+    {
+        $zuluRecord = $this->createRecord($this->otherParish, 'Zulu', true);
+        $alphaRecord = $this->createRecord($this->otherParish, 'Alpha', true);
+
+        $this->actingAs($this->staff)
+            ->get('/records/archive?category=records&sort_by=name&sort_direction=asc')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.data.0.id', $alphaRecord->id)
+                ->where('records.data.1.id', $zuluRecord->id)
+                ->where('filters.sort_by', 'name')
+                ->where('filters.sort_direction', 'asc')
+            );
+    }
+
     public function test_legacy_global_search_url_redirects_to_archive_inside_records(): void
     {
         $this->actingAs($this->staff)
@@ -177,8 +293,17 @@ class GlobalSearchTest extends TestCase
         ]);
     }
 
-    private function createRecord(Parish $parish, string $firstName, bool $isShared): SacramentalRecord
-    {
+    private function createRecord(
+        Parish $parish,
+        string $firstName,
+        bool $isShared,
+        string $eventDate = '2000-01-02',
+        string $status = 'registered',
+        ?int $performedByClergyId = null,
+        int $bookNumber = 1,
+        int $pageNumber = 1,
+        ?int $entryNumber = null,
+    ): SacramentalRecord {
         $person = Person::create([
             'first_name' => $firstName,
             'last_name' => 'Santos',
@@ -188,12 +313,13 @@ class GlobalSearchTest extends TestCase
         return SacramentalRecord::create([
             'person_id' => $person->id,
             'sacrament_type' => 'baptism',
-            'event_date' => '2000-01-02',
-            'book_number' => 1,
-            'page_number' => 1,
-            'entry_number' => $person->id,
+            'event_date' => $eventDate,
+            'book_number' => $bookNumber,
+            'page_number' => $pageNumber,
+            'entry_number' => $entryNumber ?? $person->id,
             'originating_parish_id' => $parish->id,
-            'status' => 'registered',
+            'status' => $status,
+            'performed_by_clergy_id' => $performedByClergyId,
             'is_shared_globally' => $isShared,
             'shared_at' => $isShared ? now() : null,
             'shared_by_user_id' => $isShared ? $this->otherStaff->id : null,
