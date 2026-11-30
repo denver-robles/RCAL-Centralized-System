@@ -136,6 +136,7 @@ class Canon535Service
                 'sex' => $data['sex'],
                 'date_of_birth' => $data['date_of_birth'] ?? null,
                 'place_of_birth' => $data['place_of_birth'] ?? null,
+                'date_of_death' => $data['date_of_death'] ?? null,
                 'father_name' => $data['father_name'] ?? null,
                 'mother_name' => $data['mother_name'] ?? null,
             ]);

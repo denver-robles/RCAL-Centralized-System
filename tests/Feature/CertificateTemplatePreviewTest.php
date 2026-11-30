@@ -24,8 +24,19 @@ class CertificateTemplatePreviewTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
+
         $vicariate = Vicariate::create(['name' => 'Central Vicariate']);
         $this->parish = Parish::create(['name' => 'St. Sebastian Cathedral', 'vicariate_id' => $vicariate->id, 'is_active' => true]);
+        Storage::put('templates/default_baptism.docx', 'fake template content');
+        CertificateTemplate::create([
+            'name' => 'Default Baptism Template',
+            'sacrament_type' => 'baptism',
+            'filename' => 'default_baptism.docx',
+            'parish_id' => $this->parish->id,
+            'paper_size' => 'short',
+            'placeholders' => ['recipient_name'],
+        ]);
 
         $this->staff = User::create([
             'username' => 'staff_preview_test',

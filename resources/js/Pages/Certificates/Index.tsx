@@ -74,6 +74,14 @@ interface Props extends PageProps {
     };
 }
 
+export default function Index({
+    certificateRequests,
+    documentRequests,
+    availableRecords = [],
+    parishes = [],
+    filters,
+    stats,
+}: Props) {
 export default function Index({ certificateRequests, documentRequests, availableRecords = [], parishes = [], filters, stats }: Props) {
     const [currentTab, setCurrentTab] = useState<'all' | 'pending' | 'completed'>(
         (filters.tab as any) === 'pending' ? 'pending' : (filters.tab as any) === 'completed' ? 'completed' : 'all'

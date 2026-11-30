@@ -34,7 +34,12 @@ interface UrgentCertificate {
         sacrament_type: string;
         person?: {
             full_name: string;
+            first_name?: string;
+            last_name?: string;
         };
+        book_number?: number;
+        page_number?: number;
+        entry_number?: number;
         originating_parish?: {
             name: string;
         };
@@ -65,10 +70,15 @@ interface RecentRecord {
     created_at: string;
     person?: {
         full_name: string;
+        first_name?: string;
+        last_name?: string;
     };
     originating_parish?: {
         name: string;
     };
+    book_number?: number;
+    page_number?: number;
+    entry_number?: number;
 }
 
 interface DashboardProps extends PageProps, AnalyticsDataProps {

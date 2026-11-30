@@ -12,9 +12,48 @@ import {
 import {
     AllParishesComparisonData,
     AnalyticsFiltersState,
-    FinanceAnalyticsData,
-    SacramentAnalyticsData,
+    AppointmentBreakdown,
+    CertBreakdown,
 } from '@/Components/AnalyticsWorkspace';
+
+interface SacramentAnalyticsData {
+    certificates: {
+        pending: CertBreakdown;
+        processed: CertBreakdown;
+    };
+    appointments: {
+        pending: AppointmentBreakdown;
+        completed: AppointmentBreakdown;
+    };
+    predictive: {
+        eligible: boolean;
+        reason?: string | null;
+        series: Array<{ month: string; count: number; is_forecast: boolean }>;
+    };
+}
+
+interface FinanceAnalyticsData {
+    summary: {
+        total_cash_in: number;
+        total_cash_out: number;
+        net_total: number;
+        is_surplus: boolean;
+    };
+    grouped_breakdown?: Array<{
+        group_key: string;
+        label: string;
+        cash_in: number;
+        cash_out: number;
+        net: number;
+    }>;
+    monthly_cashflow: Array<{
+        month: string;
+        cash_in: number;
+        cash_out: number;
+    }>;
+    inflow_by_account: Array<{ account_code: string; account_title: string; total: number }>;
+    outflow_by_account: Array<{ account_code: string; account_title: string; total: number }>;
+}
 
 interface ReportMeta {
     scopeLabel: string;

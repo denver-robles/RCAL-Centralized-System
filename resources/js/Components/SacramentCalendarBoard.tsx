@@ -928,7 +928,7 @@ export default function SacramentCalendarBoard({
                                 )}
 
                                 {(selectedSchedule.sacrament_type === 'bone_transfer' ||
-                                    selectedSchedule.sacrament_type === 'transfer_of_bones') && (
+                                    String(selectedSchedule.sacrament_type) === 'transfer_of_bones') && (
                                     <div className="p-3.5 bg-zinc-50 rounded-xl border border-zinc-200 space-y-2 text-xs">
                                         <h4 className="font-bold text-zinc-900 flex items-center gap-1.5 text-sm">
                                             <Heart className="w-4 h-4 text-zinc-600" /> Bone / Ash Transfer Details

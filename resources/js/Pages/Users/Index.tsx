@@ -137,21 +137,24 @@ export default function Index({ users, parishes = [], filters, tableState, group
             key: 'role',
             label: 'Role',
             sortable: true,
-            render: (u) => (
-                <span
-                    className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide ${
-                        u.role === 'curia_admin'
+            render: (u) => {
+                const role = String(u.role);
+                return (
+                    <span
+                        className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide ${
+                        role === 'curia_admin'
                             ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                            : u.role === 'parish_priest' || u.role === 'chancery_staff'
+                            : role === 'parish_priest' || role === 'chancery_staff'
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : u.role === 'parish_staff'
+                            : role === 'parish_staff'
                             ? 'bg-blue-50 text-blue-700 border border-blue-200'
                             : 'bg-slate-100 text-slate-700 border border-slate-200'
-                    }`}
-                >
-                    {u.role_label || u.role}
-                </span>
-            ),
+                        }`}
+                    >
+                        {u.role_label || u.role}
+                    </span>
+                );
+            },
         },
         {
             key: 'email',

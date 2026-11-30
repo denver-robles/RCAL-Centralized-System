@@ -10,6 +10,7 @@ export default function ForgotPassword() {
     const { data, setData, post, processing, errors } = useForm({
         identifier: '',
     });
+    const emailError = (errors as unknown as { email?: string }).email;
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -57,10 +58,10 @@ export default function ForgotPassword() {
                 </div>
             )}
 
-            {(errors.identifier || errors.email) && (
+            {(errors.identifier || emailError) && (
                 <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2.5 text-rose-700 text-xs shadow-xs animate-auth-step">
                     <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                    <span className="font-medium">{errors.identifier || errors.email}</span>
+                    <span className="font-medium">{errors.identifier || emailError}</span>
                 </div>
             )}
 

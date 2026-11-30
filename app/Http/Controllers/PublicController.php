@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentRequestStatusEnum;
 use App\Models\CertificateRequest;
 use App\Models\Clergy;
 use App\Models\DocumentRequest;

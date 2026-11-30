@@ -15,6 +15,7 @@ import {
     AlertTriangle,
     ArrowLeft,
     FileCheck,
+    X,
 } from 'lucide-react';
 
 interface Props extends PageProps {

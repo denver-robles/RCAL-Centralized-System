@@ -10,7 +10,7 @@ export default function AnalyticsIndex(props: AnalyticsDataProps) {
             subtitle="Descriptive metrics, predictive sacrament forecasting, and financial account breakdowns."
             activeTab="analytics"
         >
-            <Head title="Analytics — RCAL PIMS" />
+            <Head title="Analytics â€” RCAL PIMS" />
             <AnalyticsWorkspace basePath="/analytics" {...props} />
         </PortalLayout>
     );
