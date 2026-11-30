@@ -9,3 +9,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('audit:prune-retention')->daily();
+
+// RCAL PIMS Automated Backup Pipeline
+Schedule::command('backup:run')->dailyAt('02:00');
+Schedule::command('backup:clean')->dailyAt('03:30');
+Schedule::command('backup:monitor')->dailyAt('04:00');

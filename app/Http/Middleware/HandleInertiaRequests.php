@@ -65,6 +65,8 @@ class HandleInertiaRequests extends Middleware
                     'extracted_id_type' => $user->extracted_id_type,
                     'id_number_masked' => $user->id_number_masked,
                     'has_face_reference' => $user->hasFaceReference(),
+                    'phone' => $user->phone,
+                    'postal_address' => $user->postal_address,
                 ] : null,
             ],
             'flash' => [
@@ -72,6 +74,9 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
                 'warning' => fn () => $request->session()->get('warning'),
+                'dev_password' => fn () => $request->session()->get('dev_password'),
+                'registered_email' => fn () => $request->session()->get('registered_email'),
+                'registered_name' => fn () => $request->session()->get('registered_name'),
             ],
             'curia' => [
                 'name' => 'Roman Catholic Archdiocese of Lipa',

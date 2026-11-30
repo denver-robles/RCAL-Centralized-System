@@ -27,23 +27,33 @@ export default function Login() {
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [termsError, setTermsError] = useState(false);
 
+    const [prefilledIdentifier] = useState(() => {
+        if (typeof window === 'undefined') return '';
+        const params = new URLSearchParams(window.location.search);
+        return params.get('identifier') || params.get('email') || '';
+    });
+    const [isJustRegistered] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        return new URLSearchParams(window.location.search).get('registered') === '1';
+    });
+
     // Main Login Form
     const { data, setData, processing, errors, reset } = useForm({
-        identifier: '',
+        identifier: prefilledIdentifier,
         password: '',
         remember: false,
     });
 
     // In-Modal Self-Service Password Reset Form
     const forgotForm = useForm({
-        email: '',
+        email: prefilledIdentifier,
     });
 
     // Face++ Biometric Recognition State
     const [loginMode, setLoginMode] = useState<'password' | 'face'>('password');
     const [cameraError, setCameraError] = useState<string | null>(null);
     const [faceProcessing, setFaceProcessing] = useState(false);
-    const [faceIdentifier, setFaceIdentifier] = useState('');
+    const [faceIdentifier, setFaceIdentifier] = useState(prefilledIdentifier);
 
     const handleLivenessCapture = useCallback(
         (base64Image: string) => {
@@ -175,6 +185,17 @@ export default function Login() {
                     </div>
 
                     {/* Flash / Status Alert Banners */}
+                    {isJustRegistered && !flash?.success && (
+                        <div className="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs sm:text-sm shadow-xs flex items-start gap-3">
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                            <div className="space-y-0.5">
+                                <p className="font-bold text-emerald-900">Account Created Successfully!</p>
+                                <p className="text-emerald-800 text-xs leading-relaxed">
+                                    Your verified parishioner account is ready. Please enter your password or switch to Face Login to proceed.
+                                </p>
+                            </div>
+                        </div>
+                    )}
                     {flash?.success && (
                         <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold text-center">
                             {flash.success}

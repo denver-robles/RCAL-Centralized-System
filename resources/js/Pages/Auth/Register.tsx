@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Head, useForm, Link } from '@inertiajs/react';
+import { Head, useForm, Link, usePage, router } from '@inertiajs/react';
 import axios from 'axios';
-import { Parish } from '@/types';
+import { Parish, PageProps } from '@/types';
 import BiometricLivenessScanner from '@/Components/BiometricLivenessScanner';
 import {
     Shield,
@@ -19,6 +19,7 @@ import {
     ShieldCheck,
     Sparkles,
     X,
+    LogIn,
 } from 'lucide-react';
 
 interface RegisterProps {
@@ -94,12 +95,27 @@ async function optimizeIdImageForApi(dataUrl: string): Promise<string> {
 }
 
 export default function Register({ parishes = [] }: RegisterProps) {
+    const { flash } = usePage<PageProps>().props;
     const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
     // Password visibility
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+
+    // Step 1: Real-time Email Availability State
+    const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+    const [emailError, setEmailError] = useState<string | null>(null);
+    const [emailAvailable, setEmailAvailable] = useState<boolean>(false);
+    const [step1Error, setStep1Error] = useState<string | null>(null);
+
+    // Form Submission Notification & Sign-In Prompt State
+    const [submissionError, setSubmissionError] = useState<string | null>(null);
+    const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
+    const [registeredUserData, setRegisteredUserData] = useState<{
+        email: string;
+        name: string;
+    } | null>(null);
 
     // Step 2: ID Verification State
     const [idPreview, setIdPreview] = useState<string | null>(null);
@@ -141,6 +157,16 @@ export default function Register({ parishes = [] }: RegisterProps) {
         live_selfie: '',
         privacy_consent: false,
     });
+
+    useEffect(() => {
+        if (flash?.success && flash?.registered_email) {
+            setRegisteredUserData({
+                email: flash.registered_email,
+                name: flash.registered_name || '',
+            });
+            setShowSuccessModal(true);
+        }
+    }, [flash]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -281,19 +307,126 @@ export default function Register({ parishes = [] }: RegisterProps) {
         }
     };
 
-    // Step 1 Validation
-    const validateStep1 = () => {
-        if (!data.first_name.trim() || !data.last_name.trim()) return false;
-        if (!data.email.trim() || !data.phone.trim()) return false;
-        if (!data.password || data.password.length < 8) return false;
-        if (data.password !== data.password_confirmation) return false;
-        return true;
+    // Step 1: Real-time Email Availability Check
+    const checkEmailAvailability = async (emailToCheck?: string): Promise<boolean> => {
+        const emailValue = (emailToCheck !== undefined ? emailToCheck : data.email).trim();
+        if (!emailValue) {
+            setEmailError('Email address is required.');
+            setEmailAvailable(false);
+            return false;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(emailValue)) {
+            setEmailError('Please enter a valid email address.');
+            setEmailAvailable(false);
+            return false;
+        }
+
+        setIsCheckingEmail(true);
+        setEmailError(null);
+
+        try {
+            const response = await axios.post('/register/check-email', {
+                email: emailValue,
+            });
+
+            if (response.data.available) {
+                setEmailError(null);
+                setEmailAvailable(true);
+                return true;
+            } else {
+                setEmailError(response.data.message || 'This email address is already registered.');
+                setEmailAvailable(false);
+                return false;
+            }
+        } catch (err: any) {
+            const msg =
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                err.response?.data?.errors?.email?.[0] ||
+                'Unable to verify email availability.';
+            setEmailError(msg);
+            setEmailAvailable(false);
+            return false;
+        } finally {
+            setIsCheckingEmail(false);
+        }
     };
 
-    // Final Form Submission
+    // Step 1 Validation & Proceed
+    const handleProceedToStep2 = async () => {
+        setStep1Error(null);
+
+        if (!data.first_name.trim() || !data.last_name.trim()) {
+            setStep1Error('Please enter both your first name and last name.');
+            return;
+        }
+
+        if (!data.phone.trim()) {
+            setStep1Error('Please enter your mobile phone number.');
+            return;
+        }
+
+        if (!data.email.trim()) {
+            setStep1Error('Please enter your email address.');
+            return;
+        }
+
+        if (!data.password || data.password.length < 8) {
+            setStep1Error('Password must contain at least 8 characters.');
+            return;
+        }
+
+        if (data.password !== data.password_confirmation) {
+            setStep1Error('Password confirmation does not match.');
+            return;
+        }
+
+        const isAvailable = await checkEmailAvailability(data.email);
+        if (!isAvailable) {
+            setStep1Error('This email address cannot be used. Please provide a different email or sign in.');
+            return;
+        }
+
+        setCurrentStep(2);
+    };
+
+    // Final Form Submission with Outcome Notification & Sign-In Prompt
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
+        setSubmissionError(null);
+
         post('/register', {
+            onSuccess: (page) => {
+                const flashData = page.props.flash as any;
+                const regEmail = flashData?.registered_email || data.email;
+                const regName = flashData?.registered_name || `${data.first_name} ${data.last_name}`.trim();
+
+                setRegisteredUserData({
+                    email: regEmail,
+                    name: regName,
+                });
+                setShowSuccessModal(true);
+            },
+            onError: (formErrors) => {
+                const errorKeys = Object.keys(formErrors);
+                if (errorKeys.length > 0) {
+                    const primaryError = formErrors[errorKeys[0]];
+                    setSubmissionError(primaryError);
+
+                    if (formErrors.email) {
+                        setEmailError(formErrors.email);
+                        setCurrentStep(1);
+                    } else if (formErrors.id_image) {
+                        setCurrentStep(2);
+                    } else if (formErrors.live_selfie) {
+                        setCurrentStep(3);
+                    }
+                } else {
+                    setSubmissionError('Account creation could not be completed. Please review your details.');
+                }
+            },
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
@@ -360,6 +493,26 @@ export default function Register({ parishes = [] }: RegisterProps) {
 
                 {/* Main Wizard Container */}
                 <div className="w-full max-w-lg mx-auto my-auto py-6 animate-auth-form">
+                    {/* General Submission Outcome Notification Banner */}
+                    {submissionError && (
+                        <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 shadow-xs">
+                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                            <div className="flex-1 space-y-0.5">
+                                <div className="flex items-center justify-between">
+                                    <p className="font-bold text-rose-900">Account Creation Unsuccessful</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSubmissionError(null)}
+                                        className="text-rose-500 hover:text-rose-700 p-0.5"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                <p className="leading-relaxed">{submissionError}</p>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Heading with Short Gold Accent Bar */}
                     <div className="mb-5">
                         <div className="flex items-center justify-between gap-2">
@@ -411,6 +564,16 @@ export default function Register({ parishes = [] }: RegisterProps) {
                     <div key={currentStep} className="animate-auth-step">
                         {currentStep === 1 && (
                             <div className="space-y-4">
+                                {step1Error && (
+                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                                        <div className="space-y-0.5">
+                                            <p className="font-bold">Cannot Proceed</p>
+                                            <p className="leading-relaxed">{step1Error}</p>
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
@@ -507,19 +670,60 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 </div>
 
                                 <div>
-                                    <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
-                                        Email Address <span className="text-rose-500">*</span>
-                                    </label>
+                                    <div className="flex items-center justify-between">
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Email Address <span className="text-rose-500">*</span>
+                                        </label>
+                                        {isCheckingEmail && (
+                                            <span className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
+                                                <Loader2 className="w-3 h-3 animate-spin text-amber-600" />
+                                                <span>Checking availability...</span>
+                                            </span>
+                                        )}
+                                        {!isCheckingEmail && emailAvailable && !emailError && (
+                                            <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+                                                <CheckCircle2 className="w-3 h-3" />
+                                                <span>Available</span>
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="email"
                                         required
                                         value={data.email}
-                                        onChange={(e) => setData('email', e.target.value)}
+                                        onChange={(e) => {
+                                            setData('email', e.target.value);
+                                            setEmailAvailable(false);
+                                            if (emailError) {
+                                                setEmailError(null);
+                                            }
+                                        }}
+                                        onBlur={() => {
+                                            if (data.email.trim()) {
+                                                checkEmailAvailability(data.email);
+                                            }
+                                        }}
                                         placeholder="maria.santos@email.ph"
-                                        className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
+                                        className={`w-full bg-transparent border-0 border-b px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors ${
+                                            emailError || errors.email
+                                                ? 'border-rose-500 focus:border-rose-600'
+                                                : emailAvailable
+                                                  ? 'border-emerald-500 focus:border-emerald-600'
+                                                  : 'border-slate-300 focus:border-amber-600'
+                                        }`}
                                     />
-                                    {errors.email && (
-                                        <p className="text-rose-600 text-xs mt-1">{errors.email}</p>
+                                    {(emailError || errors.email) && (
+                                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
+                                            <p className="text-rose-600 font-medium">
+                                                {emailError || errors.email}
+                                            </p>
+                                            <Link
+                                                href={`/login?identifier=${encodeURIComponent(data.email)}`}
+                                                className="text-amber-700 hover:text-amber-800 underline font-semibold text-[11px]"
+                                            >
+                                                Sign in to this account &rarr;
+                                            </Link>
+                                        </div>
                                     )}
                                 </div>
 
@@ -607,19 +811,21 @@ export default function Register({ parishes = [] }: RegisterProps) {
 
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        if (!validateStep1()) {
-                                            alert(
-                                                'Please fill all required account details and ensure your password has at least 8 characters and matches confirmation.'
-                                            );
-                                            return;
-                                        }
-                                        setCurrentStep(2);
-                                    }}
-                                    className="w-full mt-2 py-3 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                                    disabled={isCheckingEmail}
+                                    onClick={handleProceedToStep2}
+                                    className="w-full mt-2 py-3 bg-[#0b1727] hover:bg-[#14253d] disabled:opacity-50 text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                    <span>Proceed to Step 2: Government ID</span>
-                                    <ArrowRight className="w-4 h-4 text-amber-400" />
+                                    {isCheckingEmail ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                                            <span>Validating Email...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>Proceed to Step 2: Government ID</span>
+                                            <ArrowRight className="w-4 h-4 text-amber-400" />
+                                        </>
+                                    )}
                                 </button>
                             </div>
                         )}
@@ -951,6 +1157,15 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                         {errors.live_selfie}
                                     </div>
                                 )}
+                                {submissionError && (
+                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                                        <div className="space-y-0.5">
+                                            <p className="font-bold">Account Creation Unsuccessful</p>
+                                            <p className="leading-relaxed">{submissionError}</p>
+                                        </div>
+                                    </div>
+                                )}
 
                                 <button
                                     type="submit"
@@ -1066,6 +1281,109 @@ export default function Register({ parishes = [] }: RegisterProps) {
                     <span>&ldquo;Ut unum sint&rdquo; — In faithful service of the Church</span>
                 </div>
             </div>
+
+            {/* ── Account Creation Success Notification & Sign-In Prompt Modal ── */}
+            {showSuccessModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md transition-opacity animate-in fade-in duration-200"
+                    role="dialog"
+                    aria-modal="true"
+                >
+                    <div
+                        className="w-full max-w-lg rounded-3xl bg-white border border-amber-400/50 p-6 sm:p-8 shadow-2xl text-slate-900 space-y-5 relative animate-in zoom-in-95 duration-200 overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Gold Ambient Accent Top Bar */}
+                        <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-600" />
+
+                        {/* Modal Header */}
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="w-12 h-12 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center shadow-xs shrink-0">
+                                    <Sparkles className="w-6 h-6 text-emerald-600" />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                        Verification Succeeded
+                                    </span>
+                                    <h3 className="font-serif font-bold text-xl text-[#0b1727] mt-1">
+                                        Account Created Successfully!
+                                    </h3>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowSuccessModal(false)}
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition"
+                                aria-label="Close"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        {/* Notification Message */}
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Mabuhay! Your parishioner account has been successfully created. Your official government ID and facial biometrics have been authenticated in canonical records.
+                        </p>
+
+                        {/* Credential Confirmation Summary Card */}
+                        <div className="p-4 rounded-2xl bg-[#0b1727]/[0.03] border border-slate-200 space-y-2 text-xs">
+                            <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                                <span className="text-slate-500 font-medium">Registered Name</span>
+                                <span className="font-semibold text-slate-900">
+                                    {registeredUserData?.name || `${data.first_name} ${data.last_name}`}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                                <span className="text-slate-500 font-medium">Email Address</span>
+                                <span className="font-semibold text-slate-900">
+                                    {registeredUserData?.email || data.email}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1">
+                                <span className="text-slate-500 font-medium">Canonical Status</span>
+                                <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Verified Parishioner (Biometrics Active)</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Sign-In Prompt Box */}
+                        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 space-y-1">
+                            <h4 className="font-bold text-xs uppercase tracking-wide text-amber-900">
+                                Ready to Access the Portal?
+                            </h4>
+                            <p className="text-xs text-amber-800 leading-relaxed">
+                                Would you like to sign in to your account now? You can authenticate with your password or use your enrolled Face ID for instant biometric sign-in.
+                            </p>
+                        </div>
+
+                        {/* Prompt Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const emailToUse = registeredUserData?.email || data.email;
+                                    router.visit(`/login?identifier=${encodeURIComponent(emailToUse)}&registered=1`);
+                                }}
+                                className="flex-1 py-3 px-4 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-xs sm:text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                            >
+                                <LogIn className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
+                                <span>Yes, Sign In Now</span>
+                                <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => router.visit('/')}
+                                className="py-3 px-5 border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm rounded-full transition cursor-pointer text-center"
+                            >
+                                Return to Home
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ── Privacy Policy Modal ── */}
             {privacyModalOpen && (
