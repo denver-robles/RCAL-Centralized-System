@@ -7,6 +7,7 @@ use App\Http\Controllers\CertificatesController;
 use App\Http\Controllers\CertificateTemplateController;
 use App\Http\Controllers\ClergyController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PrivateStorageController;
 use App\Http\Controllers\PublicController;
@@ -108,6 +109,11 @@ Route::middleware(['auth'])->prefix('portal')->name('portal.')->group(function (
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'staff'])->group(function () {
+    // Existing routes ...
+    // Book view for Death and Matrimony registers (replicates baptism layout)
+    Route::get('/records/book-view/{type}', [RecordsController::class, 'bookView'])
+        ->where('type', 'baptism|confirmation|marriage|death')
+        ->name('records.book-view.type');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Canonical Registers (Can. 535)
@@ -118,10 +124,21 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::post('/records/batch', [RecordsController::class, 'batchStore'])->name('records.batch-store');
     Route::post('/records/batch-upload', [RecordsController::class, 'batchUpload'])->name('records.batch-upload');
     Route::get('/records/book-view', [RecordsController::class, 'bookView'])->name('records.book-view');
+    Route::get('/records/archive', [GlobalSearchController::class, 'archive'])->name('records.archive');
     Route::get('/records/{record}', [RecordsController::class, 'show'])->name('records.show');
     Route::post('/records/{record}/annotate', [RecordsController::class, 'annotate'])->name('records.annotate');
     Route::post('/records/{record}/void', [RecordsController::class, 'voidRecord'])->name('records.void');
     Route::post('/records/{record}/book', [RecordsController::class, 'updateBook'])->name('records.update-book');
+
+    // Global Search & Centralized Certificate File Storage (Inter-Parish)
+    Route::get('/global-search', [GlobalSearchController::class, 'index'])->name('global-search.index');
+    Route::post('/global-search/upload-certificate', [GlobalSearchController::class, 'uploadCertificate'])->name('global-search.upload-certificate');
+    Route::post('/global-search/share-record/{record}', [GlobalSearchController::class, 'shareRecord'])->name('global-search.share-record');
+    Route::post('/global-search/share-multiple-records', [GlobalSearchController::class, 'shareMultipleRecords'])->name('global-search.share-multiple-records');
+    Route::post('/global-search/unshare-record/{record}', [GlobalSearchController::class, 'unshareRecord'])->name('global-search.unshare-record');
+    Route::post('/global-search/batch-upload', [GlobalSearchController::class, 'batchUpload'])->name('global-search.batch-upload');
+    Route::get('/global-search/certificates/{certificate}/download', [GlobalSearchController::class, 'downloadCertificate'])->name('global-search.certificate-download');
+    Route::delete('/global-search/certificates/{certificate}', [GlobalSearchController::class, 'deleteCertificate'])->name('global-search.certificate-delete');
 
     // Certificate Processing & Issuance
     Route::get('/certificates', [CertificatesController::class, 'index'])->name('certificates.index');

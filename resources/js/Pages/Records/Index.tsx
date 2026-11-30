@@ -29,6 +29,7 @@ import {
     AlertCircle,
     Loader2,
     FileSpreadsheet,
+    Globe,
 } from 'lucide-react';
 import ChurchLedgerBookView from './ChurchLedgerBookView';
 import ChurchLedgerBookModal from './ChurchLedgerBookModal';
@@ -40,6 +41,7 @@ interface PaginatedRecords {
     total: number;
     prev_page_url: string | null;
     next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface RecordsIndexProps {
@@ -161,7 +163,9 @@ function parseCsvContent(text: string): Record<string, string>[] {
 
 export default function Index({ records, ledgerRecords = [], parishes = [], clergy = [], filters }: RecordsIndexProps) {
     const [viewMode, setViewMode] = useState<'standard' | 'ledger'>('standard');
-    const [ledgerSacrament, setLedgerSacrament] = useState<'baptism' | 'confirmation'>('baptism');
+    const [ledgerSacrament, setLedgerSacrament] = useState<
+        'baptism' | 'confirmation' | 'matrimony' | 'death'
+    >('baptism');
     const [editingRecord, setEditingRecord] = useState<SacramentalRecord | null>(null);
     const [searchTerm, setSearchTerm] = useState(filters.search || filters.name || '');
     const [sacramentType, setSacramentType] = useState(filters.sacrament_type || '');
@@ -224,6 +228,16 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
         setPageFilter('');
         setShowAdvanced(false);
         router.get('/records', {}, { preserveState: true, replace: true });
+    };
+
+    const handleToggleShareGlobal = (record: SacramentalRecord) => {
+        if (record.is_shared_globally) {
+            if (confirm(`Remove record #${record.id} (${record.person?.full_name || 'entry'}) from Global Search?`)) {
+                router.post(`/global-search/unshare-record/${record.id}`, {}, { preserveScroll: true });
+            }
+        } else {
+            router.post(`/global-search/share-record/${record.id}`, {}, { preserveScroll: true });
+        }
     };
 
     // Highlight matching search substring
@@ -364,17 +378,16 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
     };
 
     const safeParishes = parishes || [];
-    const bookViewTargetType = sacramentType === 'death' ? 'death' : 'marriage';
 
     return (
-        <PortalLayout activeTab="records" title="Canonical Registers & Global Search">
-            <Head title="Canonical Registers & Global Search — RCAL PIMS" />
+        <PortalLayout activeTab="records" title="Canonical Registers">
+            <Head title="Canonical Registers — RCAL PIMS" />
 
             {/* Header Action Bar */}
             <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
                 <div>
                     <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900">
-                        Parish Canonical Registers &amp; Global Search
+                        Canonical Registers
                     </h2>
                     <p className="text-sm text-slate-600 mt-0.5">
                         Archdiocesan archival ledger protected under Code of Canon Law Can. 535 immutability.
@@ -412,12 +425,12 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                     </div>
 
                     <Link
-                        href={`/records/book-view?sacrament_type=${bookViewTargetType}${parishId ? `&parish_id=${parishId}` : ''}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold text-xs transition shadow-2xs whitespace-nowrap"
-                        title="Open Physical Register Book View for Death and Matrimony"
+                        href="/records/archive"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 font-bold text-xs transition shadow-2xs whitespace-nowrap"
+                        title="Search records and certificates shared across the archdiocese"
                     >
-                        <BookMarked className="w-3.5 h-3.5 text-amber-700" />
-                        <span>Book View (Matrimony / Death)</span>
+                        <Globe className="w-3.5 h-3.5 text-sky-600" />
+                        <span>Archdiocesan Archive</span>
                     </Link>
 
                     <button
@@ -458,7 +471,7 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
             ) : (
                 /* ── Standard Archival List View ── */
                 <>
-                    {/* Global Search & Quick Sacrament Filters */}
+                    {/* Search & Quick Sacrament Filters */}
                     <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 mb-6 shadow-xs space-y-4">
                 {/* Search Bar Row */}
                 <form onSubmit={handleFormSubmit} className="flex flex-col sm:flex-row items-center gap-3">
@@ -466,7 +479,7 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                         <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-amber-600" />
                         <input
                             type="text"
-                            placeholder="Global Search: subject name, parents, spouse, officiating clergy, parish, book/page/entry, sponsors, or notes..."
+                            placeholder="Search: subject name, parents, spouse, officiating clergy, parish, citation, sponsors, or notes..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition"
@@ -492,7 +505,7 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                         <button type="submit" className="btn-primary py-2.5 px-5 text-sm flex items-center gap-1.5 cursor-pointer">
                             <Search className="w-4 h-4" />
-                            <span>Global Search</span>
+                            <span>Search</span>
                         </button>
 
                         <button
@@ -644,22 +657,12 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                             );
                         })}
                     </div>
-
-                    {(sacramentType === 'marriage' || sacramentType === 'death') && (
-                        <Link
-                            href={`/records/book-view?sacrament_type=${sacramentType}${parishId ? `&parish_id=${parishId}` : ''}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-900 text-amber-100 hover:bg-amber-800 text-xs font-bold transition shadow-xs"
-                        >
-                            <BookMarked className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Open {sacramentType === 'marriage' ? 'Matrimony' : 'Death'} Physical Book View →</span>
-                        </Link>
-                    )}
                 </div>
 
                 {searchTerm && (
                     <div className="flex items-center justify-between text-xs bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2 text-amber-900">
                         <span>
-                            Global Search active for <strong className="font-bold">&ldquo;{searchTerm}&rdquo;</strong> — matched{' '}
+                            Search active for <strong className="font-bold">&ldquo;{searchTerm}&rdquo;</strong> — matched{' '}
                             <strong>{records.total}</strong> canonical folio(s).
                         </span>
                         <span className="text-[11px] text-amber-700 hidden sm:inline">
@@ -897,6 +900,36 @@ export default function Index({ records, ledgerRecords = [], parishes = [], cler
                                 ← Previous
                             </Link>
                         )}
+                        <nav className="flex items-center gap-1" aria-label="Records pages">
+                            {records.links
+                                .filter((link) => /^\d+$/.test(link.label))
+                                .map((link) =>
+                                    link.url ? (
+                                        <Link
+                                            key={link.label}
+                                            href={link.url}
+                                            preserveScroll
+                                            preserveState
+                                            aria-current={link.active ? 'page' : undefined}
+                                            className={`min-w-9 rounded-lg border px-3 py-2 text-sm font-semibold ${
+                                                link.active
+                                                    ? 'border-amber-500 bg-amber-500 text-slate-950'
+                                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            {link.label}
+                                        </Link>
+                                    ) : (
+                                        <span
+                                            key={link.label}
+                                            aria-current={link.active ? 'page' : undefined}
+                                            className="min-w-9 rounded-lg border border-amber-500 bg-amber-500 px-3 py-2 text-center text-sm font-semibold text-slate-950"
+                                        >
+                                            {link.label}
+                                        </span>
+                                    ),
+                                )}
+                        </nav>
                         {records.next_page_url && (
                             <Link href={records.next_page_url} preserveScroll preserveState className="btn-cancel py-2 px-4 text-sm font-semibold">
                                 Next →

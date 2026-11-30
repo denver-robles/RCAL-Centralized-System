@@ -805,7 +805,7 @@ export default function AnalyticsIndex({
                                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                                     <XAxis dataKey="month" tick={{ fontSize: 12 }} />
                                     <YAxis tick={{ fontSize: 12 }} />
-                                    <Tooltip formatter={(value: number) => formatPeso(value)} />
+                                    <Tooltip formatter={(value) => formatPeso(Number(value) || 0)} />
                                     <Legend />
                                     <Bar dataKey="cash_in" name="Total Cash In" fill="#10b981" radius={[6, 6, 0, 0]} />
                                     <Bar dataKey="cash_out" name="Total Cash Out" fill="#f43f5e" radius={[6, 6, 0, 0]} />
@@ -831,7 +831,7 @@ export default function AnalyticsIndex({
                                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
                                         <XAxis type="number" hide />
                                         <YAxis type="category" dataKey="account_code" width={75} tick={{ fontSize: 11 }} />
-                                        <Tooltip formatter={(value: number) => formatPeso(value)} />
+                                        <Tooltip formatter={(value) => formatPeso(Number(value) || 0)} />
                                         <Bar dataKey="total" name="Cash In" fill="#10b981" radius={[0, 6, 6, 0]} />
                                     </BarChart>
                                 </ResponsiveContainer>
@@ -867,7 +867,7 @@ export default function AnalyticsIndex({
                                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
                                         <XAxis type="number" hide />
                                         <YAxis type="category" dataKey="account_code" width={75} tick={{ fontSize: 11 }} />
-                                        <Tooltip formatter={(value: number) => formatPeso(value)} />
+                                        <Tooltip formatter={(value) => formatPeso(Number(value) || 0)} />
                                         <Bar dataKey="total" name="Cash Out" fill="#f43f5e" radius={[0, 6, 6, 0]} />
                                     </BarChart>
                                 </ResponsiveContainer>

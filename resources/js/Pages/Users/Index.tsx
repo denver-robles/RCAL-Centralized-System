@@ -139,9 +139,9 @@ export default function Index({ auth, users, filters, currentUserId }: Props) {
                                                     </td>
                                                     <td className="py-3.5 px-5">
                                                         <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide ${
-                                                            u.role === 'curia_admin'
+                                                            u.role === 'admin'
                                                                 ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                                                : u.role === 'parish_priest' || u.role === 'chancery_staff'
+                                                                : u.role === 'chancery' || u.role === 'clergy'
                                                                 ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                                                 : u.role === 'parish_staff'
                                                                 ? 'bg-blue-50 text-blue-700 border border-blue-200'

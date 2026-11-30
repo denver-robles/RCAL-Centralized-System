@@ -147,7 +147,7 @@ export default function Index({ auth, clergy, parishes, filters }: Props) {
                                     </tr>
                                 ) : (
                                     clergy.data.map((c) => {
-                                        const currentAssignment = c.assignments?.find((a: any) => a.is_current);
+                                        const currentAssignment = c.assignments?.find((assignment) => assignment.is_current);
                                         return (
                                             <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
                                                 <td className="py-3.5 px-4 sm:px-5">

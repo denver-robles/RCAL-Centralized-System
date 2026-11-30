@@ -70,7 +70,7 @@ function getParishInitials(name?: string | null): string {
     return initials || name.substring(0, 3).toUpperCase();
 }
 
-export default function Index({ schedules, venues, clergy, filters, nextOrNumber }: Props) {
+export default function Index({ auth, schedules, venues, clergy, filters, nextOrNumber }: Props) {
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelReason, setCancelReason] = useState('');
     const [viewingSchedule, setViewingSchedule] = useState<SacramentSchedule | null>(null);
@@ -1650,7 +1650,7 @@ export default function Index({ schedules, venues, clergy, filters, nextOrNumber
                                                 <span>Sponsored Mass Stipend Received (Base ₱2,000 + Add-ons)</span>
                                             </label>
                                         </>
-                                    ) : (processingSchedule.sacrament_type === 'bone_transfer' || processingSchedule.sacrament_type === 'transfer_of_bones') ? (
+                                    ) : processingSchedule.sacrament_type === 'bone_transfer' ? (
                                         <>
                                             <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800 hover:text-slate-950">
                                                 <input

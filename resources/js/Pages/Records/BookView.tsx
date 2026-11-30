@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { PortalLayout } from '@/Layouts/PortalLayout';
 import { PageProps, Parish, SacramentalRecord } from '@/types';
+import BatchEntryModal from '@/Components/BatchEntryModal';
 import {
     BookOpen,
     ChevronLeft,
@@ -53,6 +54,7 @@ export default function BookView({
 }: BookViewProps) {
     const isMarriage = sacramentType === 'marriage';
 
+    const [batchOpen, setBatchOpen] = useState(false);
     const navigateBook = (updates: Partial<typeof filters>) => {
         router.get(
             '/records/book-view',
@@ -63,6 +65,8 @@ export default function BookView({
             { preserveState: true, preserveScroll: true }
         );
     };
+
+
 
     const formatFullDate = (dateStr?: string | null) => {
         if (!dateStr) return '—';
@@ -106,30 +110,57 @@ export default function BookView({
                 {/* Top Controls Toolbar (hidden during print) */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
                     <div className="flex flex-wrap items-center gap-2.5">
-                        {/* Register Type Switcher: Matrimony vs Death */}
+                        {/* Batch Entry Button */}
+                        <button type="button" onClick={() => setBatchOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">Batch Entry</button>
+                        {/* End Batch Entry Button */}
+                        {/* Register Type Switcher: Baptism, Confirmation, Matrimony, Death */}
                         <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
                             <button
                                 type="button"
-                                onClick={() => navigateBook({ sacrament_type: 'marriage', book: '', page: '' })}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                    isMarriage
+                                onClick={() => navigateBook({ sacrament_type: 'baptism', book: '', page: '' })}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                    filters.sacrament_type === 'baptism'
                                         ? 'bg-rose-600 text-white shadow-xs'
                                         : 'text-slate-700 hover:bg-white'
                                 }`}
                             >
-                                <Heart className="w-3.5 h-3.5" />
+                                <BookOpen className="w-4 h-4" />
+                                <span>Baptism Register</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => navigateBook({ sacrament_type: 'confirmation', book: '', page: '' })}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                    filters.sacrament_type === 'confirmation'
+                                        ? 'bg-rose-600 text-white shadow-xs'
+                                        : 'text-slate-700 hover:bg-white'
+                                }`}
+                            >
+                                <Layers className="w-4 h-4" />
+                                <span>Confirmation Register</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => navigateBook({ sacrament_type: 'marriage', book: '', page: '' })}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                    filters.sacrament_type === 'marriage'
+                                        ? 'bg-rose-600 text-white shadow-xs'
+                                        : 'text-slate-700 hover:bg-white'
+                                }`}
+                            >
+                                <Heart className="w-4 h-4" />
                                 <span>Matrimony Register</span>
                             </button>
                             <button
                                 type="button"
-                                onClick={() => navigateBook({ sacrament_type: 'death', book: '', page: '' })}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                    !isMarriage
-                                        ? 'bg-slate-800 text-white shadow-xs'
+                                onClick={() => navigateBook({ sacrament_type: 'death', book: '' , page: '' })}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                    filters.sacrament_type === 'death'
+                                        ? 'bg-rose-600 text-white shadow-xs'
                                         : 'text-slate-700 hover:bg-white'
                                 }`}
                             >
-                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <ShieldCheck className="w-4 h-4" />
                                 <span>Death / Burial Register</span>
                             </button>
                         </div>
@@ -649,6 +680,11 @@ export default function BookView({
                     </div>
                 </div>
             </div>
+            <BatchEntryModal
+                open={batchOpen}
+                onClose={() => setBatchOpen(false)}
+                initialSacrament={sacramentType}
+            />
         </PortalLayout>
     );
 }
