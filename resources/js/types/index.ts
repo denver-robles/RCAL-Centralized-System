@@ -63,16 +63,24 @@ export interface User {
     role: Role;
     role_label: string;
     is_staff: boolean;
+    is_admin?: boolean;
     is_parishioner: boolean;
     is_archdiocese_wide: boolean;
     can_issue_certificates: boolean;
     home_parish_id: number | null;
     home_parish_name?: string | null;
+    home_parish?: Parish | null;
+    is_active?: boolean;
     identity_status?: 'unverified' | 'pending' | 'verified' | 'requires_input';
     id_verified_at?: string | null;
     extracted_id_type?: string | null;
     id_number_masked?: string | null;
     has_face_reference?: boolean;
+    is_active?: boolean;
+    phone?: string | null;
+    postal_address?: string | null;
+    created_at?: string | null;
+    last_login_at?: string | null;
 }
 
 export interface Vicariate {
@@ -112,6 +120,11 @@ export interface Clergy {
     ordination_date?: string | null;
     status: string;
     is_active: boolean;
+    assignments?: Array<{
+        is_current: boolean;
+        role?: string | null;
+        parish?: Parish | null;
+    }>;
 }
 
 export interface Person {
@@ -124,6 +137,7 @@ export interface Person {
     full_name: string;
     sort_name: string;
     date_of_birth?: string | null;
+    place_of_birth?: string | null;
     date_of_death?: string | null;
     father_name?: string | null;
     mother_name?: string | null;
@@ -158,6 +172,7 @@ export interface SacramentalRecord {
     event_date: string;
     book_number: number;
     page_number: number;
+    line_number?: number | null;
     entry_number: number;
     citation: string;
     originating_parish_id: number;
@@ -169,7 +184,9 @@ export interface SacramentalRecord {
     witnesses?: string | null;
     place_of_event?: string | null;
     register_notes?: string | null;
+    book_data?: Record<string, any> | null;
     status: 'registered' | 'annotated' | 'voided';
+    is_shared_globally?: boolean;
     created_at: string;
     annotations?: CanonicalAnnotation[];
 }
@@ -194,6 +211,7 @@ export interface CertificateRequest {
     rejected_by_user_id?: number | null;
     rejected_at?: string | null;
     rejection_reason?: string | null;
+    linked_document_request?: DocumentRequest | null;
     created_at: string;
 }
 
@@ -201,6 +219,7 @@ export interface DocumentRequest {
     id: number;
     tracking_code: string;
     parishioner_id: number;
+    parishioner?: User | null;
     targeted_parish_id?: number | null;
     targeted_parish?: Parish | null;
     sacrament_type: SacramentType;
@@ -285,6 +304,12 @@ export interface SacramentSchedule {
     payment_method?: string | null;
     payment_receipt_path?: string | null;
     payment_status?: string | null;
+    payment_amount?: number | string | null;
+    payment_reference?: string | null;
+    paid_at?: string | null;
+    payment_recorded_by?: number | null;
+    payment_recorder?: User | null;
+    payment_notes?: string | null;
     expected_attendees?: number | null;
     record_id?: number | null;
     record?: SacramentalRecord | null;
@@ -316,14 +341,107 @@ export interface AuditLog {
     created_at: string;
 }
 
+export interface CertificateTemplate {
+    id: number;
+    name: string;
+    sacrament_type: 'baptism' | 'confirmation';
+    filename: string;
+    placeholders: string[];
+    locked_elements?: string[] | null;
+    paper_size: 'short' | 'a4';
+    parish_id: number;
+    parish?: Parish;
+    created_at: string;
+    updated_at: string;
+}
+
+export type AccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+export type TransactionType = 'receipt' | 'check' | 'deposit';
+export type TransactionStatus = 'draft' | 'pending_approval' | 'posted';
+
+export interface ChartOfAccount {
+    id: number;
+    code: string;
+    title: string;
+    type: AccountType;
+    default_amount?: number | string | null;
+    is_active: boolean;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface TransactionLine {
+    id: number;
+    transaction_id: number;
+    chart_of_account_id: number;
+    debit_amount: number | string;
+    credit_amount: number | string;
+    notes?: string | null;
+    account?: ChartOfAccount;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface Transaction {
+    id: number;
+    parish_id?: number | null;
+    reference_no: string;
+    transaction_date: string;
+    type: TransactionType;
+    contact_name?: string | null;
+    description?: string | null;
+    status: TransactionStatus;
+    total_amount?: number | string | null;
+    prepared_by?: number | null;
+    checked_by?: number | null;
+    approved_by?: number | null;
+    preparer?: User;
+    checker?: User;
+    approver?: User;
+    parish?: Parish;
+    lines?: TransactionLine[];
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface ParishionerCertificate {
+    id: number;
+    sacramental_record_id?: number | null;
+    sacramental_record?: SacramentalRecord | null;
+    parish_id: number;
+    parish?: Parish | null;
+    uploaded_by_user_id: number;
+    uploaded_by?: User | null;
+    parishioner_name: string;
+    sacrament_type: string;
+    certificate_number?: string | null;
+    citation?: string | null;
+    event_date?: string | null;
+    father_name?: string | null;
+    mother_name?: string | null;
+    spouse_name?: string | null;
+    file_name: string;
+    file_size: number;
+    mime_type: string;
+    remarks?: string | null;
+    is_shared_globally: boolean;
+    formatted_file_size?: string;
+    created_at: string;
+    updated_at?: string;
+}
+
 export type PageProps<T extends Record<string, unknown> = Record<string, unknown>> = T & {
     auth: {
         user: User | null;
     };
     flash: {
+        status?: string | null;
         success?: string | null;
         error?: string | null;
         warning?: string | null;
+        dev_password?: string | null;
+        registered_email?: string | null;
+        registered_name?: string | null;
     };
     curia: {
         name: string;

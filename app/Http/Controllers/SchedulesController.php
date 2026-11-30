@@ -3,29 +3,42 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditActionEnum;
+use App\Enums\LegitimacyStatusEnum;
 use App\Enums\SacramentTypeEnum;
 use App\Enums\ScheduleStatusEnum;
+use App\Enums\ScheduleTypeEnum;
+use App\Mail\CashPaymentReceiptMail;
+use App\Mail\ScheduleBookingConfirmedMail;
 use App\Models\Clergy;
 use App\Models\Parish;
 use App\Models\Person;
 use App\Models\SacramentalRecord;
 use App\Models\SacramentSchedule;
 use App\Models\SacramentSetting;
+use App\Models\User;
 use App\Models\Venue;
 use App\Services\AuditService;
+use App\Services\Canon535Service;
+use App\Services\DataTableService;
 use App\Services\ParishScopingService;
 use App\Services\SacramentScheduleService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class SchedulesController extends Controller
 {
     public function __construct(
-        protected SacramentScheduleService $scheduleService
+        protected SacramentScheduleService $scheduleService,
+        protected DataTableService $dataTable,
+        protected Canon535Service $canonService
     ) {}
 
     /**
@@ -34,25 +47,131 @@ class SchedulesController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $likeOp = $this->dataTable->likeOperator();
+
+        $search = trim((string) $request->query('search', ''));
+        $status = (string) $request->query('status', 'all');
+        $sacramentType = (string) $request->query('sacrament_type', 'all');
+        $clergyId = (string) $request->query('clergy_id', '');
+        $paymentStatus = (string) $request->query('payment_status', 'all');
+        $date = (string) $request->query('date', '');
+        $dateFrom = (string) $request->query('date_from', '');
+        $dateTo = (string) $request->query('date_to', '');
 
         $query = SacramentSchedule::query()
-            ->with(['parish', 'venue', 'presidingClergy', 'requestedClergy', 'record', 'attachments', 'requesterUser']);
+            ->with(['parish', 'venue', 'presidingClergy', 'requestedClergy', 'record', 'attachments', 'requesterUser', 'paymentRecorder']);
 
         ParishScopingService::scopeParish($query, $user, 'parish_id');
 
-        if ($request->filled('status') && $request->query('status') !== 'all') {
-            $query->where('status', $request->query('status'));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search, $likeOp): void {
+                $q->where('title', $likeOp, "%{$search}%")
+                    ->orWhere('requester_name', $likeOp, "%{$search}%")
+                    ->orWhere('requester_contact', $likeOp, "%{$search}%")
+                    ->orWhere('payment_reference', $likeOp, "%{$search}%")
+                    ->orWhere('staff_notes', $likeOp, "%{$search}%");
+            });
         }
 
-        if ($request->filled('sacrament_type') && $request->query('sacrament_type') !== 'all') {
-            $query->where('sacrament_type', $request->query('sacrament_type'));
+        if ($status !== 'all' && $status !== '') {
+            $query->where('status', $status);
         }
 
-        if ($request->filled('date')) {
-            $query->whereDate('starts_at', $request->query('date'));
+        if ($sacramentType !== 'all' && $sacramentType !== '') {
+            $query->where('sacrament_type', $sacramentType);
         }
 
-        $schedules = $query->orderBy('starts_at')->paginate(20)->withQueryString();
+        if ($clergyId !== '') {
+            $query->where('presiding_clergy_id', (int) $clergyId);
+        }
+
+        if ($paymentStatus !== 'all' && $paymentStatus !== '') {
+            if ($paymentStatus === 'paid') {
+                $query->where('payment_status', 'paid');
+            } else {
+                $query->where(fn ($q) => $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'paid'));
+            }
+        }
+
+        if ($date !== '') {
+            $query->whereDate('starts_at', $date);
+        }
+
+        if ($dateFrom !== '') {
+            $query->whereDate('starts_at', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== '') {
+            $query->whereDate('starts_at', '<=', $dateTo);
+        }
+
+        $tableState = $this->dataTable->resolveState($request, [
+            'sortable' => ['starts_at', 'title', 'sacrament_type', 'clergy_name', 'requester_name', 'status', 'payment_amount'],
+            'groupable' => ['date', 'month', 'sacrament_type', 'status', 'clergy'],
+            'defaultSort' => 'starts_at',
+            'defaultDirection' => 'asc',
+            'defaultPerPage' => 20,
+        ]);
+
+        $dateExpr = $this->dataTable->dateExpression('sacrament_schedules.starts_at');
+        $monthExpr = $this->dataTable->monthExpression('sacrament_schedules.starts_at');
+
+        $groupSummaries = $this->dataTable->summarizeGroups($query, $tableState['group_by'], [
+            'date' => [
+                'select' => "COALESCE({$dateExpr}, 'Pending Date')",
+                'metrics' => [
+                    'paid_total' => "SUM(CASE WHEN sacrament_schedules.payment_status = 'paid' THEN COALESCE(sacrament_schedules.payment_amount, 0) ELSE 0 END)",
+                ],
+            ],
+            'month' => [
+                'select' => "COALESCE({$monthExpr}, 'Pending Date')",
+                'metrics' => [
+                    'paid_total' => "SUM(CASE WHEN sacrament_schedules.payment_status = 'paid' THEN COALESCE(sacrament_schedules.payment_amount, 0) ELSE 0 END)",
+                ],
+            ],
+            'sacrament_type' => [
+                'select' => 'sacrament_schedules.sacrament_type',
+                'label' => fn (?string $k): string => ucfirst(str_replace('_', ' ', $k ?: 'other')),
+                'metrics' => [
+                    'paid_total' => "SUM(CASE WHEN sacrament_schedules.payment_status = 'paid' THEN COALESCE(sacrament_schedules.payment_amount, 0) ELSE 0 END)",
+                ],
+            ],
+            'status' => [
+                'select' => 'sacrament_schedules.status',
+                'label' => fn (?string $k): string => ucfirst(str_replace('_', ' ', $k ?: 'unknown')),
+            ],
+            'clergy' => [
+                'select' => "COALESCE(clergy.last_name || ', ' || clergy.first_name, 'Unassigned Clergy')",
+                'joins' => fn (Builder $q) => $q->leftJoin('clergy', 'sacrament_schedules.presiding_clergy_id', '=', 'clergy.id'),
+            ],
+        ]);
+
+        $this->dataTable->apply(
+            $query,
+            $tableState,
+            sortableMap: [
+                'starts_at' => 'sacrament_schedules.starts_at',
+                'title' => 'sacrament_schedules.title',
+                'sacrament_type' => 'sacrament_schedules.sacrament_type',
+                'clergy_name' => fn (Builder $q, string $dir) => $q->orderByRaw(
+                    "(SELECT COALESCE(last_name, '') || ' ' || COALESCE(first_name, '') FROM clergy WHERE clergy.id = sacrament_schedules.presiding_clergy_id) {$dir}"
+                ),
+                'requester_name' => 'sacrament_schedules.requester_name',
+                'status' => 'sacrament_schedules.status',
+                'payment_amount' => 'sacrament_schedules.payment_amount',
+            ],
+            groupableMap: [
+                'date' => fn (Builder $q) => $q->orderByRaw("COALESCE({$dateExpr}, '9999-99-99') ASC"),
+                'month' => fn (Builder $q) => $q->orderByRaw("COALESCE({$monthExpr}, '9999-99') ASC"),
+                'sacrament_type' => fn (Builder $q) => $q->orderBy('sacrament_schedules.sacrament_type', 'asc'),
+                'status' => fn (Builder $q) => $q->orderBy('sacrament_schedules.status', 'asc'),
+                'clergy' => fn (Builder $q) => $q->orderByRaw(
+                    "(SELECT COALESCE(last_name, '') || ' ' || COALESCE(first_name, '') FROM clergy WHERE clergy.id = sacrament_schedules.presiding_clergy_id) ASC"
+                ),
+            ]
+        );
+
+        $schedules = $query->paginate($tableState['per_page'])->withQueryString();
 
         $parishId = $user->home_parish_id;
         $venues = $parishId
@@ -61,11 +180,45 @@ class SchedulesController extends Controller
 
         $clergy = Clergy::where('is_active', true)->orderBy('last_name')->get();
 
+        $currentYear = now()->year;
+        $paidCount = SacramentSchedule::query()
+            ->when(! $user->isArchdioceseWide(), fn ($q) => $q->where('parish_id', $user->home_parish_id))
+            ->whereNotNull('payment_reference')
+            ->whereYear('paid_at', $currentYear)
+            ->count();
+        $nextOrNumber = sprintf('OR-%s-%04d', $currentYear, $paidCount + 1);
+
+        $nextCanonicalSlots = [];
+        foreach ($schedules->getCollection() as $scheduleItem) {
+            $typeStr = $scheduleItem->sacrament_type instanceof \BackedEnum
+                ? $scheduleItem->sacrament_type->value
+                : (string) $scheduleItem->sacrament_type;
+            $slotKey = "{$scheduleItem->parish_id}:{$typeStr}";
+            if (! isset($nextCanonicalSlots[$slotKey])) {
+                $canonicalType = $this->canonService->resolveCanonicalType($typeStr);
+                $nextCanonicalSlots[$slotKey] = $this->canonService->suggestNextSlot((int) $scheduleItem->parish_id, $canonicalType);
+            }
+        }
+
         return Inertia::render('Schedules/Index', [
             'schedules' => $schedules,
             'venues' => $venues,
             'clergy' => $clergy,
-            'filters' => $request->only(['status', 'sacrament_type', 'date']),
+            'nextOrNumber' => $nextOrNumber,
+            'nextCanonicalSlots' => $nextCanonicalSlots,
+            'calendarData' => $this->buildCalendarPayload($request, $user, true),
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+                'sacrament_type' => $sacramentType,
+                'clergy_id' => $clergyId,
+                'payment_status' => $paymentStatus,
+                'date' => $date,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+            ],
+            'tableState' => $tableState,
+            'groupSummaries' => $groupSummaries,
         ]);
     }
 
@@ -74,7 +227,22 @@ class SchedulesController extends Controller
      */
     public function calendar(Request $request): Response
     {
-        $user = $request->user();
+        return Inertia::render(
+            'Schedules/Calendar',
+            $this->buildCalendarPayload($request, $request->user(), false)
+        );
+    }
+
+    /**
+     * Build shared calendar payload for both /schedules (default view) and /schedules/calendar.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildCalendarPayload(Request $request, User $user, bool $prefixed): array
+    {
+        $parishParam = $prefixed ? 'cal_parish_id' : 'parish_id';
+        $sacramentParam = $prefixed ? 'cal_sacrament_type' : 'sacrament_type';
+        $statusParam = $prefixed ? 'cal_status' : 'status';
 
         $year = $request->integer('year', (int) now()->year);
         $month = $request->integer('month', (int) now()->month);
@@ -110,18 +278,18 @@ class SchedulesController extends Controller
 
         ParishScopingService::scopeParish($query, $user, 'parish_id');
 
-        if ($request->filled('parish_id') && $request->query('parish_id') !== 'all') {
-            $query->where('parish_id', $request->query('parish_id'));
+        if ($request->filled($parishParam) && $request->query($parishParam) !== 'all') {
+            $query->where('parish_id', $request->query($parishParam));
         }
 
-        if ($request->filled('sacrament_type') && $request->query('sacrament_type') !== 'all') {
-            $query->where('sacrament_type', $request->query('sacrament_type'));
+        if ($request->filled($sacramentParam) && $request->query($sacramentParam) !== 'all') {
+            $query->where('sacrament_type', $request->query($sacramentParam));
         }
 
-        if ($request->filled('status') && $request->query('status') !== 'all') {
-            if ($request->query('status') === 'scheduled') {
+        if ($request->filled($statusParam) && $request->query($statusParam) !== 'all') {
+            if ($request->query($statusParam) === 'scheduled') {
                 $query->whereIn('status', [ScheduleStatusEnum::SCHEDULED, ScheduleStatusEnum::CONFIRMED]);
-            } elseif ($request->query('status') === 'completed') {
+            } elseif ($request->query($statusParam) === 'completed') {
                 $query->where('status', ScheduleStatusEnum::COMPLETED);
             }
         }
@@ -142,8 +310,8 @@ class SchedulesController extends Controller
 
         ParishScopingService::scopeParish($monthQuery, $user, 'parish_id');
 
-        if ($request->filled('parish_id') && $request->query('parish_id') !== 'all') {
-            $monthQuery->where('parish_id', $request->query('parish_id'));
+        if ($request->filled($parishParam) && $request->query($parishParam) !== 'all') {
+            $monthQuery->where('parish_id', $request->query($parishParam));
         }
 
         $scheduledCount = (clone $monthQuery)
@@ -158,22 +326,22 @@ class SchedulesController extends Controller
             ? Parish::where('is_active', true)->orderBy('name')->get()
             : Parish::where('id', $user->home_parish_id)->get();
 
-        return Inertia::render('Schedules/Calendar', [
+        return [
             'schedules' => $schedules,
             'parishes' => $parishes,
             'filters' => [
                 'year' => $year,
                 'month' => $month,
-                'parish_id' => $request->query('parish_id', ''),
-                'sacrament_type' => $request->query('sacrament_type', 'all'),
-                'status' => $request->query('status', 'all'),
+                'parish_id' => (string) $request->query($parishParam, ''),
+                'sacrament_type' => (string) $request->query($sacramentParam, 'all'),
+                'status' => (string) $request->query($statusParam, 'all'),
             ],
             'metrics' => [
                 'scheduled_count' => $scheduledCount,
                 'completed_count' => $completedCount,
                 'total_count' => $scheduledCount + $completedCount,
             ],
-        ]);
+        ];
     }
 
     /**
@@ -334,9 +502,9 @@ class SchedulesController extends Controller
             'add_to_clergy_directory' => ['nullable', 'boolean'],
             'baptism_type' => ['nullable', 'string', 'in:regular,solo'],
             'amount' => ['nullable', 'numeric', 'min:0'],
-            'book_number' => ['required_if:status,completed', 'nullable', 'integer', 'min:1'],
-            'page_number' => ['required_if:status,completed', 'nullable', 'integer', 'min:1'],
-            'entry_number' => ['required_if:status,completed', 'nullable', 'integer', 'min:1'],
+            'book_number' => ['required_if:status,completed', 'integer', 'min:1'],
+            'page_number' => ['required_if:status,completed', 'integer', 'min:1'],
+            'entry_number' => ['required_if:status,completed', 'integer', 'min:1'],
         ]);
 
         $user = $request->user();
@@ -407,9 +575,50 @@ class SchedulesController extends Controller
         $schedule->update($updateData);
 
         if ($newStatus === ScheduleStatusEnum::COMPLETED && $schedule->record_id === null) {
-            $book = (int) ($validated['book_number'] ?? 1);
-            $page = (int) ($validated['page_number'] ?? 1);
-            $entry = (int) ($validated['entry_number'] ?? 1);
+            $sacramentTypeValue = $schedule->sacrament_type instanceof \BackedEnum
+                ? $schedule->sacrament_type->value
+                : (string) $schedule->sacrament_type;
+
+            $canonicalType = $this->canonService->resolveCanonicalType($sacramentTypeValue);
+
+            $book = (int) ($validated['book_number'] ?? 0);
+            $page = (int) ($validated['page_number'] ?? 0);
+            $entry = (int) ($validated['entry_number'] ?? 0);
+
+            if ($book < 1 || $page < 1 || $entry < 1) {
+                $suggested = $this->canonService->suggestNextSlot((int) $schedule->parish_id, $canonicalType);
+                $book = $book >= 1 ? $book : $suggested['book_number'];
+                $page = $page >= 1 ? $page : $suggested['page_number'];
+                $entry = $entry >= 1 ? $entry : $suggested['entry_number'];
+            }
+
+            if ($canonicalType !== null) {
+                $citationOccupied = SacramentalRecord::query()
+                    ->where('originating_parish_id', $schedule->parish_id)
+                    ->where('sacrament_type', $canonicalType)
+                    ->where('book_number', $book)
+                    ->where('page_number', $page)
+                    ->where('entry_number', $entry)
+                    ->exists();
+
+                if ($citationOccupied) {
+                    throw ValidationException::withMessages([
+                        'entry_number' => "Book {$book}, Page {$page}, Entry {$entry} is already occupied in this parish register.",
+                    ]);
+                }
+            }
+
+            if ($schedule->sacrament_type === ScheduleTypeEnum::BAPTISM && $schedule->amount === null) {
+                $specificData = $schedule->specific_data ?? [];
+                $isWeekday = $schedule->starts_at && ! $schedule->starts_at->isWeekend();
+                $baptismType = $specificData['baptism_type'] ?? ($isWeekday ? 'solo' : 'regular');
+                $amount = $isWeekday && $baptismType === 'solo' ? 1500 : 800;
+
+                $specificData['baptism_type'] = $baptismType;
+                $specificData['amount'] = $amount;
+                $specificData['donation_amount'] = $amount;
+                $schedule->update(['specific_data' => $specificData]);
+            }
 
             $godparentsVal = $schedule->specific_data['godparent_name']
                 ?? ($schedule->specific_data['godparents'] ?? ($schedule->specific_data['witnesses'] ?? null));
@@ -426,15 +635,20 @@ class SchedulesController extends Controller
                 $godparentsVal = implode(', ', array_filter(array_map(fn ($g) => is_array($g) ? ($g['name'] ?? '') : (string) $g, $godparentsVal)));
             }
 
-            $sacramentTypeValue = $schedule->sacrament_type instanceof \BackedEnum
-                ? $schedule->sacrament_type->value
-                : (string) $schedule->sacrament_type;
+            $eventDate = $schedule->starts_at ? $schedule->starts_at->toDateString() : now()->toDateString();
+            $carbonEvent = $schedule->starts_at ? Carbon::parse($schedule->starts_at) : now();
 
-            if (in_array($sacramentTypeValue, ['matrimony', 'wedding', 'marriage'], true)) {
-                $canonicalType = SacramentTypeEnum::MARRIAGE;
-            } else {
-                $canonicalType = SacramentTypeEnum::tryFrom($sacramentTypeValue);
-            }
+            $ministerName = $schedule->presidingClergy?->titled_name
+                ?? ($schedule->presidingClergy?->full_name
+                ?? ($schedule->guest_priest_name ?? ''));
+
+            $amountInCentavos = $schedule->amount !== null ? (int) round($schedule->amount * 100) : 0;
+            $stipendPesos = isset($schedule->specific_data['stipend_pesos'])
+                ? (string) $schedule->specific_data['stipend_pesos']
+                : (string) intdiv($amountInCentavos, 100);
+            $stipendCts = isset($schedule->specific_data['stipend_cts'])
+                ? (string) $schedule->specific_data['stipend_cts']
+                : ($schedule->amount !== null ? sprintf('%02d', $amountInCentavos % 100) : '00');
 
             if ($canonicalType === SacramentTypeEnum::MARRIAGE) {
                 // Groom Person
@@ -483,7 +697,7 @@ class SchedulesController extends Controller
                     'person_id' => $groomPerson->id,
                     'spouse_person_id' => $bridePerson->id,
                     'sacrament_type' => SacramentTypeEnum::MARRIAGE,
-                    'event_date' => $schedule->starts_at ? $schedule->starts_at->toDateString() : now()->toDateString(),
+                    'event_date' => $eventDate,
                     'originating_parish_id' => $schedule->parish_id,
                     'performed_by_clergy_id' => $schedule->presiding_clergy_id,
                     'book_number' => $book,
@@ -566,12 +780,17 @@ class SchedulesController extends Controller
                     ]);
                 }
             } elseif ($canonicalType) {
-                // Baptism, Confirmation, etc.
+                // Baptism or Confirmation
                 $fullName = $schedule->specific_data['candidate_name']
                     ?? ($schedule->specific_data['child_name'] ?? ($schedule->requester_name ?? 'Unknown'));
                 $nameParts = explode(' ', trim($fullName));
                 $firstName = array_shift($nameParts);
                 $lastName = count($nameParts) > 0 ? implode(' ', $nameParts) : 'Unknown';
+
+                $dob = $schedule->specific_data['candidate_dob'] ?? ($schedule->specific_data['dob'] ?? null);
+                $pob = $schedule->specific_data['place_of_birth'] ?? ($schedule->specific_data['birthplace'] ?? null);
+                $mother = $schedule->specific_data['candidate_mother_name'] ?? ($schedule->specific_data['mother_name'] ?? null);
+                $father = $schedule->specific_data['candidate_father_name'] ?? ($schedule->specific_data['father_name'] ?? null);
 
                 $person = Person::firstOrCreate(
                     [
@@ -579,24 +798,80 @@ class SchedulesController extends Controller
                         'last_name' => $lastName,
                     ],
                     [
-                        'sex' => $schedule->specific_data['candidate_gender'] ?? ($schedule->specific_data['gender'] ?? 'Unknown'),
-                        'date_of_birth' => $schedule->specific_data['candidate_dob'] ?? ($schedule->specific_data['dob'] ?? null),
-                        'place_of_birth' => $schedule->specific_data['place_of_birth'] ?? ($schedule->specific_data['birthplace'] ?? null),
-                        'mother_name' => $schedule->specific_data['candidate_mother_name'] ?? ($schedule->specific_data['mother_name'] ?? null),
-                        'father_name' => $schedule->specific_data['candidate_father_name'] ?? ($schedule->specific_data['father_name'] ?? null),
+                        'sex' => $schedule->specific_data['candidate_gender'] ?? ($schedule->specific_data['gender'] ?? 'unknown'),
+                        'date_of_birth' => $dob,
+                        'place_of_birth' => $pob,
+                        'mother_name' => $mother,
+                        'father_name' => $father,
                     ]
                 );
+
+                $legitimacyInput = strtolower((string) ($schedule->specific_data['legitimacy'] ?? ''));
+                $isLegitimate = ! in_array($legitimacyInput, ['illegitimate', 'nat', 'nat.']);
+                $legitimacyEnum = $isLegitimate ? LegitimacyStatusEnum::LEGITIMATE : LegitimacyStatusEnum::ILLEGITIMATE;
+                $legitimacyStr = $isLegitimate ? 'LEG.' : 'NAT.';
+
+                $carbonBirth = $dob ? Carbon::parse($dob) : null;
+
+                // Build church book columns (matching XML schema)
+                if ($canonicalType === SacramentTypeEnum::BAPTISM) {
+                    $bookData = [
+                        'no' => $entry,
+                        'baptismi_annus' => $carbonEvent->format('Y'),
+                        'baptismi_mensis_et_dies' => $carbonEvent->translatedFormat('F j'),
+                        'baptizatorum_nomina_et_cognomina' => $fullName,
+                        'nativitatis_annus' => $carbonBirth ? $carbonBirth->format('Y') : '',
+                        'nativitatis_mensis_et_dies' => $carbonBirth ? $carbonBirth->translatedFormat('F j') : '',
+                        'nativitatis_legitimitas' => $legitimacyStr,
+                        'nativitatis_locus' => (string) ($pob ?? ''),
+                        'parentum_nomina_et_cognomina' => trim("{$father} / {$mother}", ' /'),
+                        'parentum_originis_locus' => (string) ($schedule->specific_data['parents_origin'] ?? ''),
+                        'parentum_habitationis_locus' => (string) ($schedule->specific_data['parents_residence'] ?? ($schedule->specific_data['parents_address'] ?? '')),
+                        'patrinorum_nomina_et_cognomina' => (string) $godparentsVal,
+                        'patrinorum_habitationis_locus' => (string) ($schedule->specific_data['godparents_address'] ?? ''),
+                        'stipendium_pesos' => $stipendPesos,
+                        'stipendium_cts' => $stipendCts,
+                        'nomen_ministri' => $ministerName,
+                        'observanda' => (string) ($schedule->notes ?? ($schedule->specific_data['notes'] ?? '')),
+                    ];
+                } else {
+                    // Confirmation
+                    $age = (string) ($schedule->specific_data['age'] ?? ($schedule->specific_data['aetas'] ?? ''));
+                    if (! $age && $carbonBirth) {
+                        $age = (string) $carbonBirth->diffInYears($carbonEvent);
+                    }
+
+                    $bookData = [
+                        'no' => $entry,
+                        'annus' => $carbonEvent->format('Y'),
+                        'mensis_et_dies' => $carbonEvent->translatedFormat('F j'),
+                        'confirmatorum' => $fullName,
+                        'aetas' => $age,
+                        'parochia' => (string) ($schedule->specific_data['parish_of_baptism'] ?? ($schedule->specific_data['parochia'] ?? '')),
+                        'provincia' => (string) ($schedule->specific_data['province_of_baptism'] ?? ($schedule->specific_data['provincia'] ?? '')),
+                        'locus_baptismi' => (string) ($schedule->specific_data['place_of_baptism'] ?? ($schedule->specific_data['locus_baptismi'] ?? '')),
+                        'parentum' => trim("{$father} / {$mother}", ' /'),
+                        'patrinorum' => (string) $godparentsVal,
+                        'stipendium_pesos' => $stipendPesos,
+                        'stipendium_cts' => $stipendCts,
+                        'nomen_ministri' => $ministerName,
+                        'observanda' => (string) ($schedule->notes ?? ($schedule->specific_data['notes'] ?? '')),
+                    ];
+                }
 
                 $record = SacramentalRecord::create([
                     'person_id' => $person->id,
                     'sacrament_type' => $canonicalType,
-                    'event_date' => $schedule->starts_at ? $schedule->starts_at->toDateString() : now()->toDateString(),
+                    'event_date' => $eventDate,
                     'originating_parish_id' => $schedule->parish_id,
                     'performed_by_clergy_id' => $schedule->presiding_clergy_id,
                     'book_number' => $book,
                     'page_number' => $page,
                     'entry_number' => $entry,
+                    'legitimacy' => $legitimacyEnum,
                     'godparents' => $godparentsVal,
+                    'place_of_event' => $pob,
+                    'book_data' => $bookData,
                     'status' => 'registered',
                 ]);
 
@@ -612,6 +887,18 @@ class SchedulesController extends Controller
             "Schedule #{$schedule->id} updated to {$newStatus->value}",
             $user
         );
+
+        // Phase 4: Dispatch booking confirmation email if ceremony is officially confirmed
+        if ($newStatus === ScheduleStatusEnum::CONFIRMED) {
+            $recipientEmail = $schedule->requester_email ?: $schedule->requesterUser?->email;
+            if ($recipientEmail) {
+                try {
+                    Mail::to($recipientEmail)->queue(new ScheduleBookingConfirmedMail($schedule->loadMissing(['parish', 'presidingClergy'])));
+                } catch (\Throwable $e) {
+                    Log::warning('Could not dispatch ScheduleBookingConfirmedMail: '.$e->getMessage());
+                }
+            }
+        }
 
         return redirect()->back()->with('success', "Schedule status updated to {$newStatus->value}.");
     }
@@ -673,21 +960,52 @@ class SchedulesController extends Controller
 
         $validated = $request->validate([
             'payment_status' => ['required', 'string', 'in:paid,rejected,unpaid,pending_verification'],
+            'payment_amount' => ['required_if:payment_status,paid', 'nullable', 'numeric', 'min:0'],
+            'payment_reference' => ['required_if:payment_status,paid', 'nullable', 'string', 'max:100'],
+            'paid_at' => ['required_if:payment_status,paid', 'nullable', 'date'],
+            'payment_notes' => ['nullable', 'string', 'max:500'],
         ]);
 
         $oldStatus = $schedule->payment_status;
         $schedule->payment_status = $validated['payment_status'];
+
+        if ($validated['payment_status'] === 'paid') {
+            $schedule->payment_method = 'cash';
+            $schedule->payment_amount = $validated['payment_amount'];
+            $schedule->payment_reference = $validated['payment_reference'];
+            $schedule->paid_at = $validated['paid_at'] ?? now()->toDateString();
+            $schedule->payment_recorded_by = $user->id;
+            $schedule->payment_notes = $validated['payment_notes'] ?? null;
+        } elseif (in_array($validated['payment_status'], ['unpaid', 'rejected'])) {
+            $schedule->payment_notes = $validated['payment_notes'] ?? null;
+        }
         $schedule->save();
 
         AuditService::record(
             AuditActionEnum::UPDATE,
             $schedule,
             ['payment_status' => $oldStatus],
-            ['payment_status' => $schedule->payment_status],
-            "Payment status for schedule #{$schedule->id} verified as {$schedule->payment_status} by {$user->username}",
+            [
+                'payment_status' => $schedule->payment_status,
+                'payment_reference' => $schedule->payment_reference,
+                'payment_amount' => $schedule->payment_amount,
+            ],
+            "Cash payment recorded for schedule #{schedule->id} (OR #{$schedule->payment_reference}, Amount: ₱{$schedule->payment_amount} by {$user->username})",
             $user
         );
 
-        return redirect()->back()->with('success', "Payment verification recorded: marked as {$schedule->payment_status}.");
+        // Phase 4: Dispatch Cash Payment Receipt email
+        if ($validated['payment_status'] === 'paid') {
+            $recipientEmail = $schedule->requester_email ?: $schedule->requesterUser?->email;
+            if ($recipientEmail) {
+                try {
+                    Mail::to($recipientEmail)->queue(new CashPaymentReceiptMail($schedule->loadMissing(['parish', 'paymentRecorder'])));
+                } catch (\Throwable $e) {
+                    Log::warning('Could not dispatch CashPaymentReceiptMail: '.$e->getMessage());
+                }
+            }
+        }
+
+        return redirect()->back()->with('success', "Payment successfully recorded with OR #{$schedule->payment_reference}.");
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AuditActionEnum;
 use App\Enums\RoleEnum;
+use App\Mail\NewPasswordGeneratedMail;
 use App\Models\Parish;
 use App\Models\User;
 use App\Services\AuditService;
@@ -15,8 +16,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,6 +53,9 @@ class AuthController extends Controller
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
             'remember' => ['sometimes', 'boolean'],
+        ], [
+            'identifier.required' => 'Please enter your username or email address.',
+            'password.required' => 'Please enter your password.',
         ]);
 
         $identifier = trim($validated['identifier']);
@@ -56,22 +63,52 @@ class AuthController extends Controller
         $remember = (bool) ($validated['remember'] ?? false);
 
         /** @var User|null $user */
-        $user = User::query()
-            ->where('username', $identifier)
-            ->orWhere('email', $identifier)
+        $user = User::withTrashed()
+            ->where(function ($query) use ($identifier): void {
+                $query->where('username', $identifier)
+                    ->orWhereRaw('LOWER(email) = ?', [strtolower($identifier)]);
+            })
             ->first();
 
-        if (! $user || ! Hash::check($password, $user->password)) {
+        if (! $user) {
             AuditService::log(
                 $request,
                 AuditActionEnum::LOGIN_FAILED,
                 'user',
-                $user?->id,
-                "Failed authentication attempt for identifier: {$identifier}"
+                null,
+                "Failed authentication attempt: account not found for identifier {$identifier}"
             );
 
             throw ValidationException::withMessages([
-                'identifier' => ['The provided credentials do not match our canonical records.'],
+                'identifier' => ['No account was found with that username or email address.'],
+            ]);
+        }
+
+        if ($user->trashed()) {
+            AuditService::log(
+                $request,
+                AuditActionEnum::LOGIN_FAILED,
+                'user',
+                $user->id,
+                "Authentication attempt rejected: Account is archived/deleted ({$user->username})"
+            );
+
+            throw ValidationException::withMessages([
+                'identifier' => ['This account has been deactivated or removed. Please contact the Archdiocesan Chancery.'],
+            ]);
+        }
+
+        if (! Hash::check($password, $user->password)) {
+            AuditService::log(
+                $request,
+                AuditActionEnum::LOGIN_FAILED,
+                'user',
+                $user->id,
+                "Failed authentication attempt: incorrect password for user {$user->username}"
+            );
+
+            throw ValidationException::withMessages([
+                'password' => ['Incorrect password. Please check your password and try again.'],
             ]);
         }
 
@@ -105,11 +142,30 @@ class AuthController extends Controller
             "User {$user->username} authenticated as {$user->role?->value}"
         );
 
+        return $this->redirectAfterLogin($request, $user);
+    }
+
+    /**
+     * Redirect authenticated users to their role-appropriate destination,
+     * ignoring stale intended URLs belonging to a different role's area.
+     */
+    protected function redirectAfterLogin(Request $request, User $user): RedirectResponse
+    {
+        $intended = $request->session()->pull('url.intended');
+        $intendedPath = $intended ? (parse_url($intended, PHP_URL_PATH) ?? '') : '';
+
         if ($user->isParishioner()) {
-            return redirect()->intended(route('portal.dashboard'));
+            if ($intendedPath !== '' && (str_starts_with($intendedPath, '/portal') || str_starts_with($intendedPath, '/identity'))) {
+                return redirect()->to($intended);
+            }
+
+            return redirect()->route('portal.dashboard');
+        }
+        if ($intendedPath !== '' && ! str_starts_with($intendedPath, '/portal') && ! str_starts_with($intendedPath, '/identity')) {
+            return redirect()->to($intended);
         }
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->route('dashboard');
     }
 
     /**
@@ -125,9 +181,11 @@ class AuthController extends Controller
         $identifier = trim($validated['email']);
 
         /** @var User|null $user */
-        $user = User::query()
-            ->where('email', $identifier)
-            ->orWhere('username', $identifier)
+        $user = User::withTrashed()
+            ->where(function ($query) use ($identifier): void {
+                $query->where('username', $identifier)
+                    ->orWhereRaw('LOWER(email) = ?', [strtolower($identifier)]);
+            })
             ->first();
 
         if (! $user) {
@@ -140,8 +198,23 @@ class AuthController extends Controller
             );
 
             return back()->withErrors([
-                'email' => 'The provided email or username does not match our records.',
-                'captured_image' => 'The provided email or username does not match our records.',
+                'email' => 'No account was found with that username or email address.',
+                'captured_image' => 'No account was found with that username or email address.',
+            ]);
+        }
+
+        if ($user->trashed()) {
+            AuditService::log(
+                $request,
+                AuditActionEnum::LOGIN_FAILED,
+                'user',
+                $user->id,
+                "Face authentication rejected: Account is archived/deleted ({$user->username})"
+            );
+
+            return back()->withErrors([
+                'email' => 'This account has been deactivated or removed. Please contact the Archdiocesan Chancery.',
+                'captured_image' => 'This account has been deactivated or removed. Please contact the Archdiocesan Chancery.',
             ]);
         }
 
@@ -237,14 +310,10 @@ class AuthController extends Controller
                 AuditActionEnum::LOGIN,
                 'user',
                 $user->id,
-                "User {$user->username} authenticated via Face++ biometric match (Confidence: {$confidence}%, Threshold: {$threshold}%)"
+                "User {$user->username} authenticated via biometric match."
             );
 
-            if ($user->isParishioner()) {
-                return redirect()->intended(route('portal.dashboard'));
-            }
-
-            return redirect()->intended(route('dashboard'));
+            return $this->redirectAfterLogin($request, $user);
         }
 
         AuditService::log(
@@ -252,11 +321,11 @@ class AuthController extends Controller
             AuditActionEnum::LOGIN_FAILED,
             'user',
             $user->id,
-            "Face recognition match rejected for {$user->username}: confidence {$confidence}% is below threshold {$threshold}%"
+            "Face recognition match rejected for {$user->username}: Face ID doesn't match."
         );
 
         return back()->withErrors([
-            'captured_image' => "Face verification failed. Confidence ({$confidence}%) is below required threshold ({$threshold}%). Please try again with good lighting or sign in with password.",
+            'captured_image' => 'Face verification failed. Please try again with good lighting or sign in with password.',
         ]);
     }
 
@@ -351,6 +420,75 @@ class AuthController extends Controller
     }
 
     /**
+     * Check if an email address is already registered, accounting for case-insensitivity
+     * and Gmail dot-insensitivity and alias variations.
+     */
+    public static function isEmailTaken(string $email): bool
+    {
+        $clean = strtolower(trim($email));
+        if ($clean === '') {
+            return false;
+        }
+
+        if (User::query()->whereRaw('LOWER(email) = ?', [$clean])->exists()) {
+            return true;
+        }
+
+        $parts = explode('@', $clean, 2);
+        if (count($parts) === 2) {
+            $local = $parts[0];
+            $domain = $parts[1];
+
+            if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {
+                $normalizedLocal = preg_replace('/\+.*$/', '', str_replace('.', '', $local));
+
+                $existingEmails = User::query()
+                    ->where(function ($query): void {
+                        $query->whereRaw('LOWER(email) LIKE ?', ['%@gmail.com'])
+                            ->orWhereRaw('LOWER(email) LIKE ?', ['%@googlemail.com']);
+                    })
+                    ->pluck('email');
+
+                foreach ($existingEmails as $existing) {
+                    $eParts = explode('@', strtolower(trim((string) $existing)), 2);
+                    if (count($eParts) === 2) {
+                        $eLocal = preg_replace('/\+.*$/', '', str_replace('.', '', $eParts[0]));
+                        if ($eLocal === $normalizedLocal) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if the email address is already registered in real time.
+     */
+    public function checkEmail(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+
+        if (self::isEmailTaken($email)) {
+            return response()->json([
+                'available' => false,
+                'message' => "The email '{$email}' is already registered in our canonical records. Please sign in or use a different email.",
+            ]);
+        }
+
+        return response()->json([
+            'available' => true,
+            'message' => 'Email is available for registration.',
+        ]);
+    }
+
+    /**
      * Inspect and verify the uploaded Government ID document in real-time.
      */
     public function verifyIdDocument(Request $request): JsonResponse
@@ -431,17 +569,22 @@ class AuthController extends Controller
      */
     public function register(Request $request): RedirectResponse
     {
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $request->merge(['email' => $email]);
+
+        if (self::isEmailTaken($email)) {
+            throw ValidationException::withMessages([
+                'email' => ['This email address is already registered. Please sign in or use a different email.'],
+            ]);
+        }
+
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:60'],
             'middle_name' => ['nullable', 'string', 'max:60'],
             'last_name' => ['required', 'string', 'max:60'],
             'name_suffix' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
-<<<<<<< Updated upstream
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-=======
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
->>>>>>> Stashed changes
             'phone' => ['required', 'string', 'max:30'],
             'home_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -450,6 +593,8 @@ class AuthController extends Controller
             'id_image' => ['required', 'string'],
             'live_selfie' => ['required', 'string'],
             'ocr_text' => ['nullable', 'string'],
+        ], [
+            'email.unique' => 'This email address is already registered. Please sign in or use a different email.',
         ]);
 
         $fingerprint = $this->buildIdVerificationFingerprint(
@@ -551,18 +696,18 @@ class AuthController extends Controller
             AuditActionEnum::CREATE,
             'user',
             $user->id,
-            "New parishioner registered with verified {$validated['id_type']} and Face++ biometric match: {$user->email} ({$user->display_name})",
+            "New parishioner registered with verified {$validated['id_type']} and biometric match: {$user->email} ({$user->display_name})",
             $user
         );
 
-        Auth::login($user);
         $request->session()->forget('verified_id_registration');
         $request->session()->regenerate();
 
-        return redirect()->route('portal.dashboard')->with(
-            'success',
-            'Mabuhay! Your parishioner account has been created and your identity has been verified via Government ID and Face++ biometrics.'
-        );
+        return redirect()->route('register')->with([
+            'success' => 'Mabuhay! Your parishioner account has been created and your identity has been verified via Government ID and biometrics.',
+            'registered_email' => $user->email,
+            'registered_name' => $user->display_name,
+        ]);
     }
 
     /**
@@ -603,36 +748,84 @@ class AuthController extends Controller
     }
 
     /**
-     * Handle sending password reset token.
+     * Handle sending new password credentials when username, gmail/email, or contact number is supplied.
      */
     public function sendResetLink(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'string'],
+            'identifier' => ['sometimes', 'nullable', 'string'],
+            'email' => ['sometimes', 'nullable', 'string'],
         ]);
 
-        $identifier = trim($validated['email']);
+        $rawInput = trim($validated['identifier'] ?? ($validated['email'] ?? ''));
+
+        if ($rawInput === '') {
+            throw ValidationException::withMessages([
+                'identifier' => ['Please enter your username, email, or contact number.'],
+            ]);
+        }
+
+        // Clean digits for contact number matching
+        $digitsOnly = preg_replace('/\D+/', '', $rawInput);
 
         /** @var User|null $user */
         $user = User::query()
-            ->where('email', $identifier)
-            ->orWhere('username', $identifier)
+            ->where(function ($query) use ($rawInput, $digitsOnly) {
+                $query->where('email', $rawInput)
+                    ->orWhere('username', $rawInput)
+                    ->orWhere('phone', $rawInput);
+
+                if (! empty($digitsOnly) && strlen($digitsOnly) >= 7) {
+                    $lastDigits = substr($digitsOnly, -10);
+                    $query->orWhere('phone', 'like', "%{$lastDigits}%");
+                }
+            })
             ->first();
 
-        if ($user) {
-            $token = Password::broker()->createToken($user);
-            $user->sendPasswordResetNotification($token);
+        if ($user && ! empty($user->email)) {
+            // Generate a temporary randomized credential for account recovery
+            $prefix = 'Rcal';
+            $randomCode = strtoupper(Str::random(4));
+            $randomNum = random_int(1000, 9999);
+            $newPassword = "{$prefix}-{$randomCode}-{$randomNum}";
+
+            $user->forceFill([
+                'password' => Hash::make($newPassword),
+                'must_change_password' => false,
+            ])->save();
+
+            // Create token for backward compatibility with reset tokens
+            Password::broker()->createToken($user);
+
+            // Dispatch credentials to valid registered Gmail/email
+            try {
+                Mail::to($user->email)->send(new NewPasswordGeneratedMail($user, $newPassword));
+            } catch (\Throwable $e) {
+                Log::warning("Failed to dispatch new password email to {$user->email}: {$e->getMessage()}");
+            }
 
             AuditService::log(
                 $request,
                 AuditActionEnum::UPDATE,
                 'user',
                 $user->id,
-                "Password recovery email dispatched for {$user->username} ({$user->email})"
+                "New temporary password generated and dispatched to registered email {$user->email} for user {$user->username}"
             );
+
+            // Obfuscate email for user privacy display
+            $parts = explode('@', $user->email);
+            $namePart = $parts[0];
+            $domainPart = $parts[1] ?? 'gmail.com';
+            $maskedName = strlen($namePart) > 2
+                ? substr($namePart, 0, 1).str_repeat('*', max(1, strlen($namePart) - 2)).substr($namePart, -1)
+                : $namePart.'***';
+            $maskedEmail = $maskedName.'@'.$domainPart;
+
+            return back()->with('status', "A new password has been generated and dispatched to {$maskedEmail}. Please check your Gmail or email inbox to sign in.")
+                ->with('dev_password', (config('mail.default') === 'log' || config('app.debug')) ? $newPassword : null);
         }
 
-        return back()->with('status', 'If that account exists in our diocesan records, a password recovery link has been sent to the registered email address.');
+        return back()->with('status', 'If that account exists in our diocesan records, new login credentials have been dispatched to the registered email address.');
     }
 
     /**

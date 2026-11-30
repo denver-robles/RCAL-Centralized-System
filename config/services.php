@@ -52,4 +52,22 @@ return [
         'verify_ssl' => env('OCR_VERIFY_SSL', env('FACEPP_VERIFY_SSL', true)),
     ],
 
+    'carbone' => [
+        'key' => env('CARBONE_API_KEY'),
+        'url' => env('CARBONE_API_URL', 'https://api.carbone.io'),
+        'version' => env('CARBONE_VERSION', '5'),
+        'converter' => env('CARBONE_CONVERTER', 'O'),
+        'verify_ssl' => env('CARBONE_VERIFY_SSL', false),
+        'timeout' => (int) env('CARBONE_TIMEOUT', 180),
+        'templates' => [
+            'baptism' => env('CARBONE_TEMPLATE_BAPTISM'),
+            'confirmation' => env('CARBONE_TEMPLATE_CONFIRMATION'),
+        ],
+    ],
+    'gmail' => [
+        'client_id' => env('GMAIL_CLIENT_ID'),
+        'client_secret' => env('GMAIL_CLIENT_SECRET'),
+        'refresh_token' => env('GMAIL_REFRESH_TOKEN'),
+    ],
+
 ];

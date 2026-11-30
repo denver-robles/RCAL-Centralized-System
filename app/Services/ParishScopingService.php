@@ -62,7 +62,7 @@ class ParishScopingService
 
     public static function canWriteRecord(?User $user, SacramentalRecord $record): bool
     {
-        if (! $user) {
+        if (! $user || $user->isAdmin()) {
             return false;
         }
 
@@ -128,29 +128,41 @@ class ParishScopingService
             });
         }
 
-        $certs = $certQuery->get();
+        $certs = $certQuery->with('linkedDocumentRequest')->get();
         $docs = $docQuery->get();
+        $unlinkedCerts = $certs->filter(fn ($certificate) => $certificate->linkedDocumentRequest === null);
 
-        $certOpen = $certs->filter(fn ($c) => $c->isOpen)->count();
-        $docOpen = $docs->filter(fn ($d) => $d->isOpen && ! $d->certificate_request_id)->count();
+        $docCompleted = $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
+        $certCompleted = $unlinkedCerts->where('status', RequestStatusEnum::ISSUED)->count();
 
-        $issued = $certs->where('status', RequestStatusEnum::ISSUED)->count() +
-                  $docs->where('status', DocumentRequestStatusEnum::COMPLETED)->count();
+        $docPending = $docs->filter(function ($d) {
+            $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
 
-        $pending = $certs->where('status', RequestStatusEnum::PENDING)->count() +
-                   $docs->whereIn('status', [DocumentRequestStatusEnum::SUBMITTED, DocumentRequestStatusEnum::UNDER_REVIEW])->count();
+            return ! in_array($val, ['completed', 'rejected', 'cancelled'], true);
+        })->count();
+        $certPending = $unlinkedCerts->filter(fn ($certificate) => $certificate->status?->isOpen())->count();
 
-        $rejected = $certs->whereIn('status', [RequestStatusEnum::REJECTED, RequestStatusEnum::CANCELLED])->count() +
-                    $docs->whereIn('status', [DocumentRequestStatusEnum::REJECTED, DocumentRequestStatusEnum::CANCELLED, DocumentRequestStatusEnum::RECORD_NOT_FOUND])->count();
+        $docRejected = $docs->filter(function ($d) {
+            $val = $d->status instanceof DocumentRequestStatusEnum ? $d->status->value : (string) $d->status;
+
+            return in_array($val, ['rejected', 'cancelled'], true);
+        })->count();
+        $certRejected = $unlinkedCerts->filter(fn ($certificate) => in_array(
+            $certificate->status,
+            [RequestStatusEnum::REJECTED, RequestStatusEnum::CANCELLED],
+            true
+        ))->count();
 
         return [
-            'open' => $certOpen + $docOpen,
-            'issued' => $issued,
-            'pending' => $pending,
-            'rejected' => $rejected,
-            'total' => $certs->count() + $docs->count(),
+            'open' => $docPending + $certPending,
+            'issued' => $docCompleted + $certCompleted,
+            'pending' => $docPending + $certPending,
+            'rejected' => $docRejected + $certRejected,
+            'total' => $docs->count() + $unlinkedCerts->count(),
             'cert_total' => $certs->count(),
             'doc_total' => $docs->count(),
+            'doc_completed' => $docCompleted,
+            'doc_pending' => $docPending,
         ];
     }
 }

@@ -23,24 +23,258 @@
 @layer base {
     html {
         font-size: 16px;
+        scroll-behavior: smooth;
     }
+
     @media (max-width: 1440px) {
         html {
             font-size: 15px;
         }
     }
+
+    body {
+        @apply bg-[#fcfaf5] text-[#0b1727] antialiased selection:bg-amber-400 selection:text-slate-950;
+    }
 }
 
 @layer components {
     .btn-primary {
-        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm transition-all duration-200 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-sm hover:from-amber-400 hover:to-amber-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98];
+        @apply inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full font-semibold text-sm transition-all duration-200 bg-[#0b1727] text-white border border-amber-500/25 shadow-md shadow-slate-900/15 hover:bg-[#14253d] hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fcfaf5] disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98];
     }
 
     .btn-cancel {
-        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-medium text-sm transition-all duration-200 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-white active:scale-[0.98] shadow-sm;
+        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full font-semibold text-sm transition-all duration-200 bg-white text-[#0b1727] border border-slate-300 hover:bg-amber-50/70 hover:border-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fcfaf5] active:scale-[0.98] shadow-xs;
     }
 
     .badge-marian {
         @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-wide border;
+    }
+
+    .text-2xs {
+        font-size: 0.6875rem;
+        line-height: 1rem;
+    }
+
+    .dual-scroll-table {
+        scrollbar-width: thin;
+        scrollbar-color: #94a3b8 #f1f5f9;
+    }
+
+    .dual-scroll-table::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    .dual-scroll-table::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 6px;
+    }
+
+    .dual-scroll-table::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 6px;
+        border: 2px solid #f1f5f9;
+    }
+
+    .dual-scroll-table::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+    }
+
+    .rcal-card {
+        @apply bg-white rounded-2xl border border-slate-200/90 shadow-xs transition-all duration-200 hover:border-amber-300/80 hover:shadow-md;
+    }
+
+    .rcal-banner {
+        @apply bg-[#0b1727] text-white rounded-3xl border border-slate-800 shadow-xl relative overflow-hidden;
+    }
+
+    .rcal-modal-card {
+        @apply rounded-3xl bg-[#fcfaf5] border border-amber-500/20 overflow-hidden shadow-2xl text-[#0b1727];
+    }
+
+    .rcal-modal-header {
+        @apply bg-[#0b1727] px-6 sm:px-7 py-5 flex items-center justify-between border-b-2 border-amber-500 text-white;
+    }
+}
+
+/* ── Editorial Auth Page Transitions ── */
+@keyframes rcalFadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes rcalDiagonalSweep {
+    from {
+        opacity: 0.75;
+        transform: translateX(40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes rcalHeroReveal {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes rcalImageSettle {
+    from {
+        transform: scale(1.12);
+    }
+    to {
+        transform: scale(1.05);
+    }
+}
+
+@keyframes rcalBarGrow {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes rcalStepFade {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes rcalOpacityFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.animate-page-fade {
+    animation: rcalOpacityFade 0.35s ease-out both;
+}
+
+.animate-auth-form {
+    animation: rcalFadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-panel {
+    animation: rcalDiagonalSweep 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-hero {
+    animation: rcalHeroReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-bg {
+    animation: rcalImageSettle 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-auth-bar {
+    transform-origin: left center;
+    animation: rcalBarGrow 0.55s cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+
+.animate-auth-step {
+    animation: rcalStepFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auth-delay-1 {
+    animation-delay: 90ms;
+}
+
+.auth-delay-2 {
+    animation-delay: 180ms;
+}
+
+.auth-delay-3 {
+    animation-delay: 260ms;
+}
+
+@keyframes rcalScanLine {
+    0%, 100% {
+        transform: translateY(-70px);
+        opacity: 0.25;
+    }
+    50% {
+        transform: translateY(70px);
+        opacity: 0.95;
+    }
+}
+
+@keyframes rcalFloatSlow {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+.animate-biometric-scan {
+    animation: rcalScanLine 2.1s ease-in-out infinite;
+}
+
+.animate-float-slow {
+    animation: rcalFloatSlow 5.5s ease-in-out infinite;
+}
+
+/* ── Scroll-Triggered Editorial Reveals ── */
+.reveal-on-scroll {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+        opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+
+.reveal-on-scroll.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.reveal-delay-1 { transition-delay: 80ms; }
+.reveal-delay-2 { transition-delay: 160ms; }
+.reveal-delay-3 { transition-delay: 240ms; }
+.reveal-delay-4 { transition-delay: 320ms; }
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    .animate-page-fade,
+    .animate-auth-form,
+    .animate-auth-panel,
+    .animate-auth-hero,
+    .animate-auth-bg,
+    .animate-auth-bar,
+    .animate-auth-step,
+    .animate-float-slow {
+        animation: none !important;
+    }
+    .reveal-on-scroll {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
     }
 }

@@ -7,6 +7,7 @@ use App\Enums\RequestStatusEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SacramentTypeEnum;
 use App\Models\CertificateRequest;
+use App\Models\DocumentRequest;
 use App\Models\Parish;
 use App\Models\Person;
 use App\Models\SacramentalRecord;
@@ -223,5 +224,94 @@ class CertificateWorkflowTest extends TestCase
         $this->assertCount(1, $portalRequests);
         $this->assertEquals('Maria Santos', $portalRequests[0]['name_on_record']);
         $this->assertEquals('Assisted Parishioner', $portalRequests[0]['certificate_request']['requester_name']);
+    }
+
+    public function test_print_route_redirects_to_new_certificate_generator_preview(): void
+    {
+        $cert = CertificateRequest::create([
+            'record_id' => $this->record->id,
+            'requester_name' => 'Maria Santos',
+            'status' => RequestStatusEnum::ISSUED,
+            'certificate_number' => 'RCAL-2026-0001',
+        ]);
+
+        $response = $this->actingAs($this->clerk)->get("/certificates/{$cert->id}/print");
+
+        // Asserts redirect to the new Certificate Template generator preview
+        $response->assertRedirect(route('certificate-templates.preview', [
+            'record_id' => $this->record->id,
+            'certificate_request_id' => $cert->id,
+            'sacrament_type' => 'baptism',
+        ]));
+
+        // Asserts the new generator preview loads cleanly with auto-populated props
+        $previewResponse = $this->actingAs($this->clerk)->get(route('certificate-templates.preview', [
+            'record_id' => $this->record->id,
+            'certificate_request_id' => $cert->id,
+            'sacrament_type' => 'baptism',
+        ]));
+
+        $previewResponse->assertOk();
+        $previewResponse->assertInertia(fn ($page) => $page
+            ->component('CertificateTemplates/Preview')
+            ->has('populatedData')
+            ->where('populatedData.recipient_name', 'MARIA SANTOS')
+            ->where('selectedRecord', $this->record->id)
+        );
+    }
+
+    public function test_duplicate_open_certificate_request_is_blocked_until_closed(): void
+    {
+        $parishioner = User::create([
+            'username' => 'maria_dup_test',
+            'email' => 'maria.dup@rcal.ph',
+            'role' => RoleEnum::PARISHIONER,
+            'password' => Hash::make('password'),
+            'is_active' => true,
+        ]);
+
+        $payload = [
+            'targeted_parish_id' => $this->parish->id,
+            'sacrament_type' => 'baptism',
+            'name_on_record' => 'Maria Santos',
+            'date_of_birth' => '2006-03-03',
+            'relationship_to_owner' => 'Self',
+            'purpose' => 'Personal Copy',
+            'consent_given' => true,
+        ];
+
+        // First request succeeds
+        $first = $this->actingAs($parishioner)->post('/portal/requests', $payload);
+        $first->assertRedirect('/portal/dashboard');
+
+        // Second open request for same person & sacrament is blocked
+        $second = $this->actingAs($parishioner)->post('/portal/requests', $payload);
+        $second->assertSessionHasErrors('duplicate');
+
+        // Close the existing request -> third request is allowed
+        $existingDoc = DocumentRequest::where('parishioner_id', $parishioner->id)->firstOrFail();
+        $existingDoc->update(['status' => DocumentRequestStatusEnum::COMPLETED]);
+
+        $third = $this->actingAs($parishioner)->post('/portal/requests', $payload);
+        $third->assertRedirect('/portal/dashboard');
+    }
+
+    public function test_staff_duplicate_open_certificate_order_for_same_record_and_requester_is_blocked(): void
+    {
+        $first = $this->actingAs($this->clerk)->post('/certificates', [
+            'record_id' => $this->record->id,
+            'requester_name' => 'Maria Santos',
+            'requester_contact' => '7562572',
+            'purpose' => 'Passport',
+        ]);
+        $first->assertSessionHasNoErrors();
+
+        $second = $this->actingAs($this->clerk)->post('/certificates', [
+            'record_id' => $this->record->id,
+            'requester_name' => 'Maria Santos',
+            'requester_contact' => '7562572',
+            'purpose' => 'School',
+        ]);
+        $second->assertSessionHasErrors('duplicate');
     }
 }

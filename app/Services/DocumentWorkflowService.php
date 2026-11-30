@@ -5,10 +5,14 @@ namespace App\Services;
 use App\Enums\AuditActionEnum;
 use App\Enums\DocumentRequestStatusEnum;
 use App\Enums\RequestStatusEnum;
+use App\Enums\SacramentTypeEnum;
+use App\Mail\CertificateReadyForPickupMail;
 use App\Models\CertificateRequest;
 use App\Models\DocumentRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -112,6 +116,17 @@ class DocumentWorkflowService
                     $doc->update(['status' => DocumentRequestStatusEnum::PROCESSING]);
                 } elseif ($targetStatus === RequestStatusEnum::READY) {
                     $doc->update(['status' => DocumentRequestStatusEnum::READY]);
+
+                    // Phase 4: Dispatch pickup alert to parishioner
+                    $doc->loadMissing(['parishioner', 'targetedParish']);
+                    $recipientEmail = $doc->parishioner?->email;
+                    if ($recipientEmail) {
+                        try {
+                            Mail::to($recipientEmail)->queue(new CertificateReadyForPickupMail($doc));
+                        } catch (\Throwable $e) {
+                            Log::warning('Could not dispatch CertificateReadyForPickupMail: '.$e->getMessage());
+                        }
+                    }
                 } elseif ($targetStatus === RequestStatusEnum::ISSUED) {
                     $doc->update(['status' => DocumentRequestStatusEnum::COMPLETED, 'issued_at' => $now]);
                 } elseif ($targetStatus === RequestStatusEnum::REJECTED) {
@@ -136,9 +151,54 @@ class DocumentWorkflowService
 
     /**
      * File a public portal claim for a church document.
+     * Enforces at most 1 open request per certificate/person at a time.
      */
     public function fileDocumentRequest(array $data, User $parishioner): DocumentRequest
     {
+        $sacramentType = strtolower(trim((string) $data['sacrament_type']));
+        $normalizedName = strtolower((string) preg_replace('/\s+/', ' ', trim((string) ($data['name_on_record'] ?? ''))));
+        $dob = ! empty($data['date_of_birth']) ? date('Y-m-d', strtotime((string) $data['date_of_birth'])) : null;
+
+        $existingDoc = DocumentRequest::query()
+            ->where('parishioner_id', $parishioner->id)
+            ->where('sacrament_type', $sacramentType)
+            ->whereIn('status', DocumentRequestStatusEnum::openValues())
+            ->get()
+            ->first(function (DocumentRequest $doc) use ($normalizedName, $dob): bool {
+                $docName = strtolower((string) preg_replace('/\s+/', ' ', trim((string) $doc->name_on_record)));
+                $docDob = $doc->date_of_birth?->toDateString();
+
+                return $docName === $normalizedName && ($dob === null || $docDob === null || $docDob === $dob);
+            });
+
+        if ($existingDoc) {
+            throw ValidationException::withMessages([
+                'duplicate' => "You already requested this certificate (Tracking Code: {$existingDoc->tracking_code}). Only 1 open request is allowed at a time until your existing request is closed.",
+                'sacrament_type' => "You already have an open {$sacramentType} certificate request ({$existingDoc->tracking_code}).",
+            ]);
+        }
+
+        $existingCert = CertificateRequest::query()
+            ->with('record.person')
+            ->where('requester_user_id', $parishioner->id)
+            ->whereIn('status', RequestStatusEnum::openValues())
+            ->get()
+            ->first(function (CertificateRequest $cert) use ($sacramentType, $normalizedName): bool {
+                $recordType = $cert->record?->sacrament_type instanceof SacramentTypeEnum
+                    ? $cert->record->sacrament_type->value
+                    : strtolower((string) $cert->record?->sacrament_type);
+                $personName = strtolower((string) preg_replace('/\s+/', ' ', trim((string) ($cert->record?->person?->full_name ?: $cert->requester_name))));
+
+                return $recordType === $sacramentType && $personName === $normalizedName;
+            });
+
+        if ($existingCert) {
+            throw ValidationException::withMessages([
+                'duplicate' => "You already requested this certificate (Order #{$existingCert->id}). Only 1 open request is allowed at a time until your existing request is closed.",
+                'sacrament_type' => "You already have an open {$sacramentType} certificate order (#{$existingCert->id}).",
+            ]);
+        }
+
         $trackingCode = 'RCAL-REQ-'.strtoupper(Str::random(16));
 
         return DB::transaction(function () use ($data, $parishioner, $trackingCode) {

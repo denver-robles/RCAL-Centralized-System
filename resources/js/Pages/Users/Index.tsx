@@ -1,44 +1,67 @@
-import React, { useState } from 'react';
-import { Head, router, Link } from '@inertiajs/react';
+import React, { useMemo, useState } from 'react';
+import { Head, router, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
-import { PageProps, User } from '@/types';
-import { Users as UsersIcon, Trash2, Search, AlertTriangle, ShieldCheck, X, Mail, Phone, Church, User as UserIcon } from 'lucide-react';
+import DataTable, {
+    DataTableColumn,
+    DataTableFilterField,
+    DataTableGroupOption,
+    DataTableGroupSummary,
+    DataTablePagination,
+    DataTableState,
+} from '@/Components/DataTable';
+import { PageProps, Parish, User } from '@/types';
+import { Users as UsersIcon, Trash2, AlertTriangle, X, UserPlus, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
-interface PaginatedData<T> {
+interface PaginatedData<T> extends DataTablePagination {
     data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface Props extends PageProps {
     users: PaginatedData<User>;
+    parishes?: Parish[];
     filters: {
         search: string;
         role: string;
+        parish_id?: string;
+        status?: string;
     };
+    tableState?: DataTableState;
+    groupSummaries?: DataTableGroupSummary[];
     currentUserId: number;
 }
 
-export default function Index({ auth, users, filters, currentUserId }: Props) {
+export default function Index({ users, parishes = [], filters, tableState, groupSummaries = [], currentUserId }: Props) {
     const [userToDelete, setUserToDelete] = useState<User | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            router.get('/users', {
-                ...filters,
-                search: (e.target as HTMLInputElement).value,
-            }, { preserveState: true, preserveScroll: true, replace: true });
-        }
-    };
+    const createForm = useForm({
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        username: '',
+        email: '',
+        phone: '',
+        role: 'parish_staff',
+        home_parish_id: parishes.length > 0 ? String(parishes[0].id) : '',
+        password: '',
+        password_confirmation: '',
+    });
 
-    const handleRoleFilter = (role: string) => {
-        router.get('/users', {
-            ...filters,
-            role,
-        }, { preserveState: true, preserveScroll: true, replace: true });
+    const handleCreateSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        createForm.post('/users', {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCreateModalOpen(false);
+                createForm.reset();
+                if (parishes.length > 0) {
+                    createForm.setData('home_parish_id', String(parishes[0].id));
+                }
+            },
+        });
     };
 
     const confirmDelete = () => {
@@ -52,223 +75,552 @@ export default function Index({ auth, users, filters, currentUserId }: Props) {
         });
     };
 
+    const filterFields: DataTableFilterField[] = useMemo(() => {
+        const fields: DataTableFilterField[] = [
+            {
+                key: 'role',
+                label: 'Role',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Access Roles',
+                options: [
+                    { value: 'admin', label: 'System Administrator' },
+                    { value: 'chancery', label: 'Chancery Office' },
+                    { value: 'parish_staff', label: 'Parish Staff' },
+                    { value: 'clergy', label: 'Clergy' },
+                    { value: 'viewer', label: 'Read-only' },
+                    { value: 'parishioner', label: 'Parishioner' },
+                ],
+            },
+            {
+                key: 'status',
+                label: 'Account Status',
+                type: 'select',
+                placement: 'inline',
+                allValue: 'all',
+                allLabel: 'All Statuses',
+                options: [
+                    { value: 'active', label: 'Active' },
+                    { value: 'inactive', label: 'Inactive' },
+                ],
+            },
+        ];
+
+        if (parishes.length > 0) {
+            fields.push({
+                key: 'parish_id',
+                label: 'Assigned Parish',
+                type: 'select',
+                placement: 'advanced',
+                allValue: '',
+                allLabel: 'All Parishes',
+                options: parishes.map((p) => ({
+                    value: String(p.id),
+                    label: p.name,
+                })),
+            });
+        }
+
+        return fields;
+    }, [parishes]);
+
+    const groupOptions: DataTableGroupOption<User>[] = [
+        {
+            value: 'role',
+            label: 'Access Role',
+            getGroup: (u) => ({
+                key: u.role,
+                label: u.role_label || u.role.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+            }),
+        },
+        {
+            value: 'parish',
+            label: 'Assigned Parish',
+            getGroup: (u) => {
+                const p = u.home_parish?.name || 'Archdiocese Curia / Unassigned';
+                return { key: p, label: p };
+            },
+        },
+        {
+            value: 'status',
+            label: 'Account Status',
+            getGroup: (u) => ({
+                key: u.is_active ? 'active' : 'inactive',
+                label: u.is_active ? 'Active Accounts' : 'Inactive Accounts',
+            }),
+        },
+    ];
+
+    const columns: DataTableColumn<User>[] = [
+        {
+            key: 'display_name',
+            label: 'User / Display Name',
+            sortable: true,
+            render: (u) => (
+                <div>
+                    <div className="font-semibold text-slate-900">{u.display_name || u.username}</div>
+                    <span className="font-mono text-xs text-slate-600 block">@{u.username}</span>
+                </div>
+            ),
+        },
+        {
+            key: 'role',
+            label: 'Role',
+            sortable: true,
+            render: (u) => {
+                const role = String(u.role);
+                return (
+                    <span
+                        className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide ${
+                        role === 'curia_admin'
+                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                            : role === 'parish_priest' || role === 'chancery_staff'
+                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                            : role === 'parish_staff'
+                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                            : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        }`}
+                    >
+                        {u.role_label || u.role}
+                    </span>
+                );
+            },
+        },
+        {
+            key: 'email',
+            label: 'Email & Phone',
+            sortable: true,
+            cellClassName: 'text-slate-700',
+            render: (u) => (
+                <div>
+                    <div>{u.email}</div>
+                    {u.phone && <div className="text-xs text-slate-600 font-mono">{u.phone}</div>}
+                </div>
+            ),
+        },
+        {
+            key: 'parish_name',
+            label: 'Assigned Parish',
+            sortable: true,
+            cellClassName: 'text-slate-700',
+            render: (u) => u.home_parish?.name || (u.is_archdiocese_wide ? 'Archdiocese Curia' : 'None Assigned'),
+        },
+        {
+            key: 'is_active',
+            label: 'Status',
+            sortable: true,
+            render: (u) => (
+                <span
+                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        u.is_active
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                    }`}
+                >
+                    {u.is_active ? 'Active' : 'Inactive'}
+                </span>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            align: 'right',
+            hideable: false,
+            cellClassName: 'whitespace-nowrap',
+            render: (u) => {
+                const isSelf = u.id === currentUserId;
+                const isActiveParishioner = u.role === 'parishioner' && Boolean(u.is_active);
+                const isInactiveParishioner = u.role === 'parishioner' && !u.is_active;
+
+                if (isSelf) {
+                    return (
+                        <span className="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200">
+                            Your Account
+                        </span>
+                    );
+                }
+
+                if (isActiveParishioner) {
+                    return (
+                        <span
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-medium"
+                            title="Only inactive parishioner accounts can be removed"
+                        >
+                            Active Parishioner
+                        </span>
+                    );
+                }
+
+                return (
+                    <button
+                        type="button"
+                        onClick={() => setUserToDelete(u)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                    >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {isInactiveParishioner ? 'Remove Inactive' : 'Remove Account'}
+                    </button>
+                );
+            },
+        },
+    ];
+
     return (
         <PortalLayout
-            title="Account Directory Management"
-            subtitle="Curia user accounts, diocesan access roles, and account lifecycle management"
+            title="Accounts Management"
+            subtitle="Register parish staff accounts, manage diocesan access roles, and remove inactive parishioner accounts"
             activeTab="users"
         >
-            <Head title="Account Directory - RCAL PIMS" />
+            <Head title="Accounts Management - RCAL PIMS" />
 
-            <div className="space-y-6">
-                {/* Search & Filter Bar */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="relative">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                            <input
-                                type="text"
-                                defaultValue={filters.search}
-                                onKeyDown={handleSearch}
-                                placeholder="Search by username, name, or email..."
-                                className="pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-sm w-72 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs"
-                            />
-                        </div>
-
-                        <select
-                            value={filters.role}
-                            onChange={(e) => handleRoleFilter(e.target.value)}
-                            className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 shadow-2xs"
-                        >
-                            <option value="all">All Access Roles</option>
-                            <option value="curia_admin">Curia Administrator</option>
-                            <option value="chancery_staff">Chancery Staff</option>
-                            <option value="parish_priest">Parish Priest</option>
-                            <option value="parish_staff">Parish Staff</option>
-                            <option value="parishioner">Parishioner</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                        <div className="text-sm text-slate-600 font-mono">
-                            Active Accounts: <span className="font-bold text-slate-800">{users.total}</span>
-                        </div>
-                    </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0b1727]">
+                        System Accounts &amp; Parish Staff Directory
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-0.5">
+                        Register new parish staff accounts, manage staff access, or remove inactive parishioner accounts.
+                    </p>
                 </div>
 
-                {/* Users Table */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
-                        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
-                            <div className="flex items-center gap-2 text-slate-800 text-sm font-bold uppercase tracking-wide">
-                                <UsersIcon className="w-4 h-4 text-amber-600" />
-                                Registered System Accounts
-                            </div>
-                        </div>
-
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-50 text-slate-700 uppercase tracking-wide border-b border-slate-200 font-semibold text-xs">
-                                    <tr>
-                                        <th className="py-3.5 px-5">User / Display Name</th>
-                                        <th className="py-3.5 px-5">Role</th>
-                                        <th className="py-3.5 px-5">Email & Phone</th>
-                                        <th className="py-3.5 px-5">Assigned Parish</th>
-                                        <th className="py-3.5 px-5">Status</th>
-                                        <th className="py-3.5 px-5 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {users.data.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={6} className="text-center py-10 text-slate-500 text-sm">
-                                                No accounts found matching current search.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        users.data.map((u) => {
-                                            const isSelf = u.id === currentUserId;
-                                            return (
-                                                <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                                                    <td className="py-3.5 px-5">
-                                                        <div className="font-semibold text-slate-900">
-                                                            {u.display_name || u.username}
-                                                        </div>
-                                                        <span className="font-mono text-xs text-slate-600 block">
-                                                            @{u.username}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-3.5 px-5">
-                                                        <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide ${
-                                                            u.role === 'curia_admin'
-                                                                ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                                                : u.role === 'parish_priest' || u.role === 'chancery_staff'
-                                                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                                                                : u.role === 'parish_staff'
-                                                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                                                : 'bg-slate-100 text-slate-700 border border-slate-200'
-                                                        }`}>
-                                                            {u.role_label || u.role}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-3.5 px-5 text-slate-700">
-                                                        <div>{u.email}</div>
-                                                        {u.phone && <div className="text-xs text-slate-600 font-mono">{u.phone}</div>}
-                                                    </td>
-                                                    <td className="py-3.5 px-5 text-slate-700">
-                                                        {u.home_parish?.name || (u.is_archdiocese_wide ? 'Archdiocese Curia' : 'None Assigned')}
-                                                    </td>
-                                                    <td className="py-3.5 px-5">
-                                                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
-                                                            u.is_active
-                                                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                                : 'bg-rose-50 text-rose-700 border border-rose-200'
-                                                        }`}>
-                                                            {u.is_active ? 'Active' : 'Inactive'}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-3.5 px-5 text-right">
-                                                        {isSelf ? (
-                                                            <span className="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200">
-                                                                Your Account
-                                                            </span>
-                                                        ) : (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setUserToDelete(u)}
-                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors shadow-2xs"
-                                                            >
-                                                                <Trash2 className="w-3.5 h-3.5" />
-                                                                Delete Account
-                                                            </button>
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                {/* Pagination Controls */}
-                {users.links && users.links.length > 3 && (
-                    <div className="flex items-center justify-between mt-6 bg-white border border-slate-200 rounded-xl px-5 py-3 shadow-2xs">
-                        <div className="text-xs text-slate-600 font-medium">
-                            Showing page <span className="font-bold text-slate-900">{users.current_page}</span> of{' '}
-                            <span className="font-bold text-slate-900">{users.last_page}</span> ({users.total} accounts)
-                        </div>
-                        <div className="flex items-center gap-1">
-                            {users.links.map((link, idx) => (
-                                <Link
-                                    key={idx}
-                                    href={link.url || '#'}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                        link.active
-                                            ? 'bg-amber-500 text-slate-950 font-bold shadow-2xs'
-                                            : link.url
-                                            ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                            : 'text-slate-300 cursor-not-allowed'
-                                    }`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                )}
+                <button
+                    type="button"
+                    onClick={() => setCreateModalOpen(true)}
+                    className="btn-primary inline-flex items-center gap-2 whitespace-nowrap text-sm py-2.5 px-5 cursor-pointer"
+                >
+                    <UserPlus className="w-4 h-4 text-amber-400" />
+                    <span>Register Parish Staff</span>
+                </button>
             </div>
 
-            {/* Modal: Delete Account Confirmation */}
-            {userToDelete && (
+            <DataTable<User>
+                title={
+                    <>
+                        <UsersIcon className="w-4 h-4 text-amber-600" />
+                        <span>Registered System Accounts</span>
+                    </>
+                }
+                data={users.data}
+                rowKey={(u) => u.id}
+                columns={columns}
+                mode="server"
+                endpoint="/users"
+                filters={filters}
+                tableState={tableState}
+                searchPlaceholder="Search by username, name, email, or phone..."
+                filterFields={filterFields}
+                groupOptions={groupOptions}
+                groupSummaries={groupSummaries}
+                pagination={users}
+                itemLabel="accounts"
+                emptyTitle="No accounts found matching current search."
+                emptyDescription="Try modifying the search query, access role, or parish filter."
+            />
+
+            {/* Modal: Register Parish Staff Account */}
+            {createModalOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-                    onClick={() => setUserToDelete(null)}
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs overflow-y-auto"
+                    onClick={() => setCreateModalOpen(false)}
                 >
                     <div
-                        className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-900 space-y-4 animate-in zoom-in-95 duration-200"
+                        className="w-full max-w-xl rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step my-auto"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                            <h3 className="font-serif font-bold text-lg text-rose-900 flex items-center gap-2">
-                                <AlertTriangle className="w-5 h-5 text-rose-600" />
-                                Confirm Account Deletion
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-amber-500 text-white">
+                            <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                                <UserPlus className="w-5 h-5 text-amber-400" />
+                                Register Parish Staff Account
                             </h3>
                             <button
                                 type="button"
-                                onClick={() => setUserToDelete(null)}
-                                className="text-slate-400 hover:text-slate-600"
+                                onClick={() => setCreateModalOpen(false)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <p className="text-sm text-slate-700 leading-relaxed">
-                            Are you sure you want to delete the account for <strong className="text-slate-900">{userToDelete.display_name || userToDelete.username}</strong> (<span className="font-mono text-slate-700">@{userToDelete.username}</span>)?
-                        </p>
+                        <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        First Name <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={createForm.data.first_name}
+                                        onChange={(e) => createForm.setData('first_name', e.target.value)}
+                                        placeholder="Juan"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.first_name && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.first_name}</p>
+                                    )}
+                                </div>
 
-                        <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900 space-y-1.5">
-                            <strong className="block font-bold">Canonical & Audit Integrity Notice:</strong>
-                            <p className="text-slate-700 text-xs leading-relaxed">
-                                In accordance with Code of Canon Law Can. 535 and RA 10173, account deletion uses archival soft-deletion. All canonical inscriptions, marginal annotations, and audit log entries previously authored by this user remain preserved and tamper-evident.
-                            </p>
-                        </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Middle Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={createForm.data.middle_name}
+                                        onChange={(e) => createForm.setData('middle_name', e.target.value)}
+                                        placeholder="Optional"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                </div>
 
-                        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Last Name <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={createForm.data.last_name}
+                                        onChange={(e) => createForm.setData('last_name', e.target.value)}
+                                        placeholder="Dela Cruz"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.last_name && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.last_name}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Email Address <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="email"
+                                        required
+                                        value={createForm.data.email}
+                                        onChange={(e) => createForm.setData('email', e.target.value)}
+                                        placeholder="staff@parish.rcal.ph"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.email && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.email}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Username <span className="text-slate-400 font-normal">(Auto if blank)</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={createForm.data.username}
+                                        onChange={(e) => createForm.setData('username', e.target.value)}
+                                        placeholder="juan.delacruz"
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    />
+                                    {createForm.errors.username && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.username}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Access Role <span className="text-rose-500">*</span>
+                                    </label>
+                                    <select
+                                        value={createForm.data.role}
+                                        onChange={(e) => createForm.setData('role', e.target.value)}
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                    >
+                                        <option value="parish_staff">Parish Staff</option>
+                                        <option value="chancery">Chancery Office</option>
+                                        <option value="clergy">Clergy</option>
+                                        <option value="viewer">Read-only Viewer</option>
+                                    </select>
+                                    {createForm.errors.role && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.role}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Assigned Parish {createForm.data.role === 'parish_staff' && <span className="text-rose-500">*</span>}
+                                    </label>
+                                    <select
+                                        required={createForm.data.role === 'parish_staff'}
+                                        disabled={createForm.data.role === 'chancery'}
+                                        value={createForm.data.role === 'chancery' ? '' : createForm.data.home_parish_id}
+                                        onChange={(e) => createForm.setData('home_parish_id', e.target.value)}
+                                        className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-slate-100"
+                                    >
+                                        <option value="">
+                                            {createForm.data.role === 'chancery' ? 'Archdiocese Curia (All Parishes)' : 'Select assigned parish'}
+                                        </option>
+                                        {parishes.map((p) => (
+                                            <option key={p.id} value={String(p.id)}>
+                                                {p.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {createForm.errors.home_parish_id && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.home_parish_id}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Contact Number
+                                </label>
+                                <input
+                                    type="tel"
+                                    value={createForm.data.phone}
+                                    onChange={(e) => createForm.setData('phone', e.target.value)}
+                                    placeholder="0917 123 4567"
+                                    className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                />
+                                {createForm.errors.phone && (
+                                    <p className="text-rose-600 text-xs mt-1">{createForm.errors.phone}</p>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Password (min 8) <span className="text-rose-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? 'text' : 'password'}
+                                            required
+                                            minLength={8}
+                                            value={createForm.data.password}
+                                            onChange={(e) => createForm.setData('password', e.target.value)}
+                                            className="w-full rounded-xl border-slate-300 text-sm pr-9 focus:border-amber-500 focus:ring-amber-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                                        >
+                                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                    {createForm.errors.password && (
+                                        <p className="text-rose-600 text-xs mt-1">{createForm.errors.password}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Confirm Password <span className="text-rose-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showConfirmPassword ? 'text' : 'password'}
+                                            required
+                                            minLength={8}
+                                            value={createForm.data.password_confirmation}
+                                            onChange={(e) => createForm.setData('password_confirmation', e.target.value)}
+                                            className="w-full rounded-xl border-slate-300 text-sm pr-9 focus:border-amber-500 focus:ring-amber-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                                        >
+                                            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2">
+                                <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                <span>
+                                    The newly registered staff member will immediately be able to sign in with their email or username and assigned parish scope.
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateModalOpen(false)}
+                                    className="btn-cancel"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={createForm.processing}
+                                    className="btn-primary px-5 py-2.5 text-sm disabled:opacity-60 cursor-pointer"
+                                >
+                                    {createForm.processing ? 'Registering...' : 'Register Account'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Delete Account Confirmation */}
+            {userToDelete && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
+                    onClick={() => setUserToDelete(null)}
+                >
+                    <div
+                        className="w-full max-w-md rounded-3xl bg-[#fcfaf5] border border-amber-500/20 shadow-2xl overflow-hidden text-[#0b1727] animate-auth-step"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center justify-between border-b-2 border-rose-500 text-white">
+                            <h3 className="font-serif font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                                <AlertTriangle className="w-5 h-5 text-rose-400" />
+                                Confirm Account Deletion
+                            </h3>
                             <button
                                 type="button"
                                 onClick={() => setUserToDelete(null)}
-                                className="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 transition text-sm font-medium"
+                                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
                             >
-                                Cancel
+                                <X className="w-5 h-5" />
                             </button>
-                            <button
-                                type="button"
-                                onClick={confirmDelete}
-                                disabled={isDeleting}
-                                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm transition shadow-xs disabled:opacity-60"
-                            >
-                                {isDeleting ? 'Deleting...' : 'Confirm Soft Delete'}
-                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <p className="text-sm text-slate-700 leading-relaxed">
+                                Are you sure you want to delete the account for{' '}
+                                <strong className="text-slate-900">{userToDelete.display_name || userToDelete.username}</strong> (
+                                <span className="font-mono text-slate-700">@{userToDelete.username}</span>)?
+                            </p>
+
+                            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900 space-y-1.5">
+                                <strong className="block font-bold">Canonical & Audit Integrity Notice:</strong>
+                                <p className="text-slate-700 text-xs leading-relaxed">
+                                    In accordance with Code of Canon Law Can. 535 and RA 10173, account deletion uses archival soft-deletion. All
+                                    canonical inscriptions, marginal annotations, and audit log entries previously authored by this user remain
+                                    preserved and tamper-evident.
+                                </p>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                                <button type="button" onClick={() => setUserToDelete(null)} className="btn-cancel">
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={confirmDelete}
+                                    disabled={isDeleting}
+                                    className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-full text-sm transition shadow-sm disabled:opacity-60"
+                                >
+                                    {isDeleting ? 'Deleting...' : 'Confirm Soft Delete'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

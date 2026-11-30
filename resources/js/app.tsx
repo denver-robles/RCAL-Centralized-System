@@ -2,10 +2,10 @@ import './bootstrap';
 import '../css/app.css';
 
 import { createRoot } from 'react-dom/client';
-import { createInertiaApp } from '@inertiajs/react';
-import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
+import { createInertiaApp, type ResolvedComponent } from '@inertiajs/react';
 
 const appName = 'RCAL PIMS';
+const pages = import.meta.glob<ResolvedComponent>('./Pages/**/*.tsx', { import: 'default' });
 
 // Resolve initial page data from either script element (Inertia v2/v3) or root dataset attribute
 const getInitialPage = () => {
@@ -35,8 +35,19 @@ const page = getInitialPage();
 createInertiaApp({
     page,
     title: (title) => (title ? `${title} — ${appName}` : appName),
-    resolve: (name) => resolvePageComponent(`./Pages/${name}.tsx`, import.meta.glob('./Pages/**/*.tsx')),
+    resolve: (name) => {
+        const page = pages[`./Pages/${name}.tsx`];
+        if (!page) {
+            throw new Error(`Page not found: ${name}`);
+        }
+
+        return page();
+    },
     setup({ el, App, props }) {
+        if (!el) {
+            throw new Error('The Inertia root element was not found.');
+        }
+
         const root = createRoot(el);
         root.render(<App {...props} />);
     },

@@ -6,6 +6,8 @@ use App\Enums\AuditActionEnum;
 use App\Models\AccessLog;
 use App\Models\AuditLog;
 use App\Services\AuditService;
+use App\Services\DataTableService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,6 +15,10 @@ use Inertia\Response;
 
 class AuditController extends Controller
 {
+    public function __construct(
+        protected DataTableService $dataTable
+    ) {}
+
     /**
      * Display Chancery Curia audit logs and RA 10173 access trail.
      */
@@ -24,41 +30,165 @@ class AuditController extends Controller
             abort(403, 'Archdiocesan Curia audit logs are reserved for Chancery and System Administrators.');
         }
 
-        $tab = $request->query('tab', 'audit');
-        $search = trim((string) $request->query('search', ''));
-        $action = $request->query('action', 'all');
+        $likeOp = $this->dataTable->likeOperator();
+        $tab = (string) $request->query('tab', 'audit');
+
+        $auditSearch = trim((string) ($request->query('audit_search') ?? $request->query('search', '')));
+        $action = (string) ($request->query('audit_action') ?? $request->query('action', 'all'));
+        $auditDateFrom = (string) $request->query('audit_date_from', '');
+        $auditDateTo = (string) $request->query('audit_date_to', '');
 
         $auditQuery = AuditLog::query()->with('user');
-        if ($action !== 'all') {
+        if ($action !== 'all' && $action !== '') {
             $auditQuery->where('action', $action);
         }
-        if ($search) {
-            $auditQuery->where(function ($q) use ($search) {
-                $q->where('note', 'like', "%{$search}%")
-                    ->orWhere('subject_type', 'like', "%{$search}%")
-                    ->orWhere('actor_username', 'like', "%{$search}%")
-                    ->orWhere('ip_address', 'like', "%{$search}%");
+        if ($auditDateFrom !== '') {
+            $auditQuery->whereDate('created_at', '>=', $auditDateFrom);
+        }
+        if ($auditDateTo !== '') {
+            $auditQuery->whereDate('created_at', '<=', $auditDateTo);
+        }
+        if ($auditSearch !== '') {
+            $auditQuery->where(function ($q) use ($auditSearch, $likeOp): void {
+                $q->where('note', $likeOp, "%{$auditSearch}%")
+                    ->orWhere('subject_type', $likeOp, "%{$auditSearch}%")
+                    ->orWhere('actor_username', $likeOp, "%{$auditSearch}%")
+                    ->orWhere('ip_address', $likeOp, "%{$auditSearch}%");
             });
         }
-        $auditLogs = $auditQuery->orderByDesc('created_at')->paginate(25, ['*'], 'audit_page')->withQueryString();
 
-        $accessQuery = AccessLog::query()->with('user');
-        if ($search) {
-            $accessQuery->where(function ($q) use ($search) {
-                $q->where('resource_identifier', 'like', "%{$search}%")
-                    ->orWhere('ip_address', 'like', "%{$search}%");
+        $auditState = $this->dataTable->resolveState($request, [
+            'prefix' => 'audit_',
+            'sortable' => ['created_at', 'action', 'actor_username', 'subject_type', 'ip_address'],
+            'groupable' => ['action', 'actor', 'date'],
+            'defaultSort' => 'created_at',
+            'defaultDirection' => 'desc',
+            'defaultPerPage' => 25,
+            'pageName' => 'audit_page',
+        ]);
+
+        $auditDateExpr = $this->dataTable->dateExpression('audit_logs.created_at');
+
+        $auditGroupSummaries = $this->dataTable->summarizeGroups($auditQuery, $auditState['group_by'], [
+            'action' => [
+                'select' => 'audit_logs.action',
+            ],
+            'actor' => [
+                'select' => "COALESCE(NULLIF(audit_logs.actor_username, ''), 'System / Guest')",
+            ],
+            'date' => [
+                'select' => $auditDateExpr,
+            ],
+        ]);
+
+        $this->dataTable->apply(
+            $auditQuery,
+            $auditState,
+            sortableMap: [
+                'created_at' => 'audit_logs.created_at',
+                'action' => 'audit_logs.action',
+                'actor_username' => 'audit_logs.actor_username',
+                'subject_type' => 'audit_logs.subject_type',
+                'ip_address' => 'audit_logs.ip_address',
+            ],
+            groupableMap: [
+                'action' => fn (Builder $q) => $q->orderBy('audit_logs.action', 'asc'),
+                'actor' => fn (Builder $q) => $q->orderByRaw("COALESCE(audit_logs.actor_username, 'System') ASC"),
+                'date' => fn (Builder $q) => $q->orderByRaw("{$auditDateExpr} DESC"),
+            ]
+        );
+
+        $auditLogs = $auditQuery->paginate($auditState['per_page'], ['*'], 'audit_page')->withQueryString();
+
+        // Confidential Access Trail (RA 10173)
+        $accessSearch = trim((string) ($request->query('access_search') ?? $request->query('search', '')));
+        $accessDateFrom = (string) $request->query('access_date_from', '');
+        $accessDateTo = (string) $request->query('access_date_to', '');
+
+        $accessQuery = AccessLog::query()->with(['user', 'record']);
+        if ($accessDateFrom !== '') {
+            $accessQuery->whereDate('created_at', '>=', $accessDateFrom);
+        }
+        if ($accessDateTo !== '') {
+            $accessQuery->whereDate('created_at', '<=', $accessDateTo);
+        }
+        if ($accessSearch !== '') {
+            $accessQuery->where(function ($q) use ($accessSearch, $likeOp): void {
+                $q->where('action', $likeOp, "%{$accessSearch}%")
+                    ->orWhere('ip_address', $likeOp, "%{$accessSearch}%")
+                    ->orWhereHas('user', function ($uq) use ($accessSearch, $likeOp): void {
+                        $uq->where('username', $likeOp, "%{$accessSearch}%")
+                            ->orWhere('display_name', $likeOp, "%{$accessSearch}%");
+                    });
             });
         }
-        $accessLogs = $accessQuery->orderByDesc('accessed_at')->paginate(25, ['*'], 'access_page')->withQueryString();
+
+        $accessState = $this->dataTable->resolveState($request, [
+            'prefix' => 'access_',
+            'sortable' => ['created_at', 'user_name', 'action', 'ip_address'],
+            'groupable' => ['action', 'user', 'date'],
+            'defaultSort' => 'created_at',
+            'defaultDirection' => 'desc',
+            'defaultPerPage' => 25,
+            'pageName' => 'access_page',
+        ]);
+
+        $accessDateExpr = $this->dataTable->dateExpression('access_logs.created_at');
+
+        $accessGroupSummaries = $this->dataTable->summarizeGroups($accessQuery, $accessState['group_by'], [
+            'action' => [
+                'select' => "COALESCE(access_logs.action, 'view')",
+            ],
+            'user' => [
+                'select' => "COALESCE(NULLIF(users.display_name, ''), users.username, 'Unknown User')",
+                'joins' => fn (Builder $q) => $q->leftJoin('users', 'access_logs.user_id', '=', 'users.id'),
+            ],
+            'date' => [
+                'select' => $accessDateExpr,
+            ],
+        ]);
+
+        $this->dataTable->apply(
+            $accessQuery,
+            $accessState,
+            sortableMap: [
+                'created_at' => 'access_logs.created_at',
+                'user_name' => fn (Builder $q, string $dir) => $q->orderByRaw(
+                    "(SELECT COALESCE(NULLIF(display_name, ''), username, '') FROM users WHERE users.id = access_logs.user_id) {$dir}"
+                ),
+                'action' => 'access_logs.action',
+                'ip_address' => 'access_logs.ip_address',
+            ],
+            groupableMap: [
+                'action' => fn (Builder $q) => $q->orderBy('access_logs.action', 'asc'),
+                'user' => fn (Builder $q) => $q->orderByRaw(
+                    "(SELECT COALESCE(NULLIF(display_name, ''), username, 'Unknown User') FROM users WHERE users.id = access_logs.user_id) ASC"
+                ),
+                'date' => fn (Builder $q) => $q->orderByRaw("{$accessDateExpr} DESC"),
+            ]
+        );
+
+        $accessLogs = $accessQuery->paginate($accessState['per_page'], ['*'], 'access_page')->withQueryString();
 
         return Inertia::render('Audit/Index', [
             'auditLogs' => $auditLogs,
             'accessLogs' => $accessLogs,
             'filters' => [
                 'tab' => $tab,
+                'audit_search' => $auditSearch,
+                'audit_action' => $action,
+                'audit_date_from' => $auditDateFrom,
+                'audit_date_to' => $auditDateTo,
+                'access_search' => $accessSearch,
+                'access_date_from' => $accessDateFrom,
+                'access_date_to' => $accessDateTo,
                 'action' => $action,
-                'search' => $search,
+                'search' => $auditSearch,
             ],
+            'auditTableState' => $auditState,
+            'accessTableState' => $accessState,
+            'auditGroupSummaries' => $auditGroupSummaries,
+            'accessGroupSummaries' => $accessGroupSummaries,
         ]);
     }
 

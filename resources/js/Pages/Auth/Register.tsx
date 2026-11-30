@@ -1,32 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Head, useForm, Link } from '@inertiajs/react';
+import { Head, useForm, Link, usePage, router } from '@inertiajs/react';
 import axios from 'axios';
-import { Parish } from '@/types';
+import { Parish, PageProps } from '@/types';
 import BiometricLivenessScanner from '@/Components/BiometricLivenessScanner';
 import {
     Shield,
     FileText,
-    Church,
     Building2,
-    Lock,
-    User,
-    Mail,
-    Phone,
-    CheckSquare,
     AlertCircle,
     CheckCircle2,
     Eye,
     EyeOff,
     UploadCloud,
-    Camera,
-    ScanFace,
     ArrowRight,
     ArrowLeft,
     Loader2,
     RefreshCw,
     ShieldCheck,
-    Calendar,
     Sparkles,
+    X,
+    LogIn,
 } from 'lucide-react';
 
 interface RegisterProps {
@@ -102,12 +95,27 @@ async function optimizeIdImageForApi(dataUrl: string): Promise<string> {
 }
 
 export default function Register({ parishes = [] }: RegisterProps) {
+    const { flash } = usePage<PageProps>().props;
     const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
     // Password visibility
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+
+    // Step 1: Real-time Email Availability State
+    const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+    const [emailError, setEmailError] = useState<string | null>(null);
+    const [emailAvailable, setEmailAvailable] = useState<boolean>(false);
+    const [step1Error, setStep1Error] = useState<string | null>(null);
+
+    // Form Submission Notification & Sign-In Prompt State
+    const [submissionError, setSubmissionError] = useState<string | null>(null);
+    const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
+    const [registeredUserData, setRegisteredUserData] = useState<{
+        email: string;
+        name: string;
+    } | null>(null);
 
     // Step 2: ID Verification State
     const [idPreview, setIdPreview] = useState<string | null>(null);
@@ -149,6 +157,26 @@ export default function Register({ parishes = [] }: RegisterProps) {
         live_selfie: '',
         privacy_consent: false,
     });
+
+    useEffect(() => {
+        if (flash?.success && flash?.registered_email) {
+            setRegisteredUserData({
+                email: flash.registered_email,
+                name: flash.registered_name || '',
+            });
+            setShowSuccessModal(true);
+        }
+    }, [flash]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setPrivacyModalOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
 
     // Handle ID File Upload with Client-Side OCR scanning
     const handleIdFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -280,209 +308,353 @@ export default function Register({ parishes = [] }: RegisterProps) {
         }
     };
 
-    // Step 1 Validation
-    const validateStep1 = () => {
-        if (!data.first_name.trim() || !data.last_name.trim()) return false;
-        if (!data.email.trim() || !data.phone.trim()) return false;
-        if (!data.password || data.password.length < 8) return false;
-        if (data.password !== data.password_confirmation) return false;
-        return true;
+    // Step 1: Real-time Email Availability Check
+    const checkEmailAvailability = async (emailToCheck?: string): Promise<boolean> => {
+        const emailValue = (emailToCheck !== undefined ? emailToCheck : data.email).trim();
+        if (!emailValue) {
+            setEmailError('Email address is required.');
+            setEmailAvailable(false);
+            return false;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(emailValue)) {
+            setEmailError('Please enter a valid email address.');
+            setEmailAvailable(false);
+            return false;
+        }
+
+        setIsCheckingEmail(true);
+        setEmailError(null);
+
+        try {
+            const response = await axios.post('/register/check-email', {
+                email: emailValue,
+            });
+
+            if (response.data.available) {
+                setEmailError(null);
+                setEmailAvailable(true);
+                return true;
+            } else {
+                setEmailError(response.data.message || 'This email address is already registered.');
+                setEmailAvailable(false);
+                return false;
+            }
+        } catch (err: any) {
+            const msg =
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                err.response?.data?.errors?.email?.[0] ||
+                'Unable to verify email availability.';
+            setEmailError(msg);
+            setEmailAvailable(false);
+            return false;
+        } finally {
+            setIsCheckingEmail(false);
+        }
     };
 
-    // Final Form Submission
+    // Step 1 Validation & Proceed
+    const handleProceedToStep2 = async () => {
+        setStep1Error(null);
+
+        if (!data.first_name.trim() || !data.last_name.trim()) {
+            setStep1Error('Please enter both your first name and last name.');
+            return;
+        }
+
+        if (!data.phone.trim()) {
+            setStep1Error('Please enter your mobile phone number.');
+            return;
+        }
+
+        if (!data.email.trim()) {
+            setStep1Error('Please enter your email address.');
+            return;
+        }
+
+        if (!data.password || data.password.length < 8) {
+            setStep1Error('Password must contain at least 8 characters.');
+            return;
+        }
+
+        if (data.password !== data.password_confirmation) {
+            setStep1Error('Password confirmation does not match.');
+            return;
+        }
+
+        const isAvailable = await checkEmailAvailability(data.email);
+        if (!isAvailable) {
+            setStep1Error('This email address cannot be used. Please provide a different email or sign in.');
+            return;
+        }
+
+        setCurrentStep(2);
+    };
+
+    // Final Form Submission with Outcome Notification & Sign-In Prompt
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
+        setSubmissionError(null);
+
         post('/register', {
+            onSuccess: (page) => {
+                const flashData = page.props.flash as any;
+                const regEmail = flashData?.registered_email || data.email;
+                const regName = flashData?.registered_name || `${data.first_name} ${data.last_name}`.trim();
+
+                setRegisteredUserData({
+                    email: regEmail,
+                    name: regName,
+                });
+                setShowSuccessModal(true);
+            },
+            onError: (formErrors) => {
+                const errorKeys = Object.keys(formErrors);
+                if (errorKeys.length > 0) {
+                    const primaryError = formErrors[errorKeys[0]];
+                    setSubmissionError(primaryError);
+
+                    if (formErrors.email) {
+                        setEmailError(formErrors.email);
+                        setCurrentStep(1);
+                    } else if (formErrors.id_image) {
+                        setCurrentStep(2);
+                    } else if (formErrors.live_selfie) {
+                        setCurrentStep(3);
+                    }
+                } else {
+                    setSubmissionError('Account creation could not be completed. Please review your details.');
+                }
+            },
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
 
+    const stepHeading =
+        currentStep === 1
+            ? 'Create account'
+            : currentStep === 2
+                ? 'Verify your ID'
+                : currentStep === 3
+                    ? 'Face biometrics'
+                    : 'Review & consent';
+
+    const stepSubheading =
+        currentStep === 1
+            ? 'Enter your canonical name and contact credentials as they appear on official records.'
+            : currentStep === 2
+                ? 'Upload an authentic Philippine Government ID for document inspection and OCR verification.'
+                : currentStep === 3
+                    ? 'Capture a live webcam portrait to verify your identity against your Government ID.'
+                    : 'Confirm your verified credentials and consent to Data Privacy Act (RA 10173) processing.';
+
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
-            <Head title="Parishioner Registration — Roman Catholic Archdiocese of Lipa" />
+        <div className="min-h-screen relative bg-[#fcfaf5] flex flex-col lg:flex-row font-sans overflow-x-hidden selection:bg-amber-400 selection:text-slate-950">
+            <Head title="Create Account — Roman Catholic Archdiocese of Lipa" />
 
-            {/* Top Navigation Bar */}
-            <header className="h-16 bg-[#0a0f1d] border-b-2 border-amber-500 px-4 sm:px-8 flex items-center justify-between z-30 shrink-0">
-                <div className="flex items-center gap-3">
-                    <img
-                        src="/images/logo.png"
-                        alt="Archdiocese of Lipa Logo"
-                        className="w-9 h-9 object-contain rounded-full shadow-xs"
-                    />
-                    <div>
-                        <h2 className="text-white font-bold text-xs sm:text-sm tracking-wide uppercase leading-tight">
-                            Archdiocese of Lipa
-                        </h2>
-                        <p className="text-slate-400 text-[10px] sm:text-xs">
-                            Centralized Records & Chancery System
-                        </p>
-                    </div>
-                </div>
+            {/* Diagonal clip-path helper for desktop split */}
+            <style>{`
+                @media (min-width: 1024px) {
+                    .rcal-diagonal-register-right {
+                        clip-path: polygon(0 0, 100% 0, 100% 100%, 14% 100%);
+                    }
+                }
+            `}</style>
 
-                <Link
-                    href="/"
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-slate-700 hover:border-slate-500 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-xs font-medium transition shadow-xs"
-                >
-                    <span>← Return to Home</span>
-                </Link>
-            </header>
-
-            {/* Main Stage with Church Interior Artwork Backdrop */}
-            <div className="relative flex-1 flex items-center justify-center min-h-[calc(100vh-64px)] overflow-hidden py-8 sm:py-12">
-                {/* Church Background Artwork */}
-                <img
-                    src="/images/church.png"
-                    alt="Cathedral Background"
-                    className="absolute inset-0 w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-[1px]" />
-
-                <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 relative z-10 flex flex-col lg:flex-row items-center justify-between gap-10 lg:gap-14">
-                    {/* Left Canvas: Floating Multi-Step Registration Wizard */}
-                    <div className="w-full max-w-xl bg-white rounded-[28px] shadow-2xl p-6 sm:p-9 border border-slate-100 flex flex-col items-center shrink-0">
-                        {/* Circular Archdiocese Seal */}
+            {/* ── LEFT CANVAS: Editorial Multi-Step Registration Form ── */}
+            <div className="w-full lg:w-[52%] min-h-screen flex flex-col justify-between px-6 sm:px-12 lg:px-14 xl:px-20 py-7 relative z-10">
+                {/* Top Brand & Mobile Home Link */}
+                <div className="flex items-center justify-between">
+                    <Link href="/" className="flex items-center gap-2.5 group">
                         <img
                             src="/images/logo.png"
-                            alt="Archdiocese Seal"
-                            className="w-14 h-14 object-contain rounded-full shadow-xs border border-amber-300"
+                            alt="Archdiocese of Lipa Logo"
+                            className="w-9 h-9 object-contain rounded-full border border-amber-400/60 shadow-xs"
                         />
-
-                        {/* Step Progress Pill */}
-                        <div className="mt-2.5 flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[10px] tracking-wider uppercase border border-amber-200">
-                            <span>Step {currentStep} of 4 • {
-                                currentStep === 1 ? 'Canonical Account Details' :
-                                currentStep === 2 ? 'Government ID & OCR' :
-                                currentStep === 3 ? 'Live Face Biometrics' :
-                                'Review & Consent'
-                            }</span>
+                        <div className="leading-tight">
+                            <span className="block text-xs font-bold tracking-wider uppercase text-[#0b1727]">
+                                RCAL PIMS
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                                Archdiocese of Lipa
+                            </span>
                         </div>
+                    </Link>
 
-                        {/* 4-Step Wizard Stepper Indicator */}
-                        <div className="w-full mt-4 mb-4 grid grid-cols-4 gap-1.5">
-                            {[
-                                { step: 1, label: 'Details' },
-                                { step: 2, label: 'Valid ID' },
-                                { step: 3, label: 'Face Scan' },
-                                { step: 4, label: 'Submit' },
-                            ].map((item) => (
-                                <div key={item.step} className="flex flex-col items-center">
-                                    <div
-                                        className={`w-full h-1.5 rounded-full transition-all duration-300 ${
-                                            currentStep >= item.step
-                                                ? 'bg-amber-400'
+                    <Link
+                        href="/"
+                        className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0b1727] transition"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        Home
+                    </Link>
+                </div>
+
+                {/* Main Wizard Container */}
+                <div className="w-full max-w-lg mx-auto my-auto py-6 animate-auth-form">
+                    {/* General Submission Outcome Notification Banner */}
+                    {submissionError && (
+                        <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 shadow-xs">
+                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                            <div className="flex-1 space-y-0.5">
+                                <div className="flex items-center justify-between">
+                                    <p className="font-bold text-rose-900">Account Creation Unsuccessful</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSubmissionError(null)}
+                                        className="text-rose-500 hover:text-rose-700 p-0.5"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                <p className="leading-relaxed">{submissionError}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Heading with Short Gold Accent Bar */}
+                    <div className="mb-5">
+                        <div className="flex items-center justify-between gap-2">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-[#0b1727] tracking-tight">
+                                {stepHeading}
+                            </h1>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100/80 border border-amber-300/60 px-2.5 py-0.5 rounded-full">
+                                Step {currentStep} of 4
+                            </span>
+                        </div>
+                        <div className="w-9 h-[3px] bg-amber-500 rounded-full mt-2 animate-auth-bar" />
+                        <p className="text-slate-600 text-xs mt-2.5 leading-relaxed">
+                            {stepSubheading}
+                        </p>
+                    </div>
+
+                    {/* Minimal 4-Step Progress Bar */}
+                    <div className="w-full mb-6 grid grid-cols-4 gap-2">
+                        {[
+                            { step: 1, label: 'Details' },
+                            { step: 2, label: 'Valid ID' },
+                            { step: 3, label: 'Face Scan' },
+                            { step: 4, label: 'Submit' },
+                        ].map((item) => (
+                            <div key={item.step} className="flex flex-col">
+                                <div
+                                    className={`w-full h-1 rounded-full transition-all duration-300 ${currentStep > item.step
+                                            ? 'bg-amber-500'
+                                            : currentStep === item.step
+                                                ? 'bg-[#0b1727]'
                                                 : 'bg-slate-200'
                                         }`}
-                                    />
-                                    <span
-                                        className={`text-[10px] font-bold mt-1 tracking-wider uppercase ${
-                                            currentStep === item.step
-                                                ? 'text-amber-600'
-                                                : currentStep > item.step
-                                                ? 'text-slate-800'
+                                />
+                                <span
+                                    className={`text-[10px] font-bold mt-1.5 tracking-wider uppercase ${currentStep === item.step
+                                            ? 'text-[#0b1727]'
+                                            : currentStep > item.step
+                                                ? 'text-amber-700'
                                                 : 'text-slate-400'
                                         }`}
-                                    >
-                                        {item.label}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
+                                >
+                                    {item.label}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
 
-                        {/* Heading & Subtitle */}
-                        <div className="text-center mb-4">
-                            <h3 className="font-bold text-slate-900 text-base sm:text-lg tracking-wide uppercase">
-                                {currentStep === 1 && 'Create Parishioner Profile'}
-                                {currentStep === 2 && 'Government ID & OCR Verification'}
-                                {currentStep === 3 && 'Biometric Face Match (Face++)'}
-                                {currentStep === 4 && 'Review & Archdiocesan Consent'}
-                            </h3>
-                            <p className="text-slate-500 text-xs mt-1 max-w-md leading-relaxed">
-                                {currentStep === 1 && 'Enter your canonical name and contact credentials as they appear on official records.'}
-                                {currentStep === 2 && 'Upload an authentic Philippine Government ID. We inspect document validity and extract matching credentials.'}
-                                {currentStep === 3 && 'Capture a live webcam portrait to verify your identity against your Government ID photograph.'}
-                                {currentStep === 4 && 'Confirm your verified credentials and consent to Data Privacy Act (RA 10173) processing.'}
-                            </p>
-                        </div>
-
-                        {/* ================= STEP 1: CANONICAL ACCOUNT DETAILS ================= */}
+                    {/* ================= STEP 1: CANONICAL ACCOUNT DETAILS ================= */}
+                    <div key={currentStep} className="animate-auth-step">
                         {currentStep === 1 && (
-                            <div className="w-full space-y-3.5">
-                                {/* First & Last Name */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-4">
+                                {step1Error && (
+                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                                        <div className="space-y-0.5">
+                                            <p className="font-bold">Cannot Proceed</p>
+                                            <p className="leading-relaxed">{step1Error}</p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            First Name: <span className="text-rose-500">*</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            First Name <span className="text-rose-500">*</span>
                                         </label>
                                         <input
                                             type="text"
                                             required
                                             value={data.first_name}
                                             onChange={(e) => setData('first_name', e.target.value)}
-                                            placeholder="e.g. Maria Clara"
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                            placeholder="Maria Clara"
+                                            className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
                                         />
-                                        {errors.first_name && <p className="text-rose-600 text-xs mt-1">{errors.first_name}</p>}
+                                        {errors.first_name && (
+                                            <p className="text-rose-600 text-xs mt-1">{errors.first_name}</p>
+                                        )}
                                     </div>
+
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Last Name: <span className="text-rose-500">*</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Last Name <span className="text-rose-500">*</span>
                                         </label>
                                         <input
                                             type="text"
                                             required
                                             value={data.last_name}
                                             onChange={(e) => setData('last_name', e.target.value)}
-                                            placeholder="e.g. Santos"
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                            placeholder="Santos"
+                                            className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
                                         />
-                                        {errors.last_name && <p className="text-rose-600 text-xs mt-1">{errors.last_name}</p>}
+                                        {errors.last_name && (
+                                            <p className="text-rose-600 text-xs mt-1">{errors.last_name}</p>
+                                        )}
                                     </div>
                                 </div>
 
-                                {/* Middle Name & Name Suffix */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div className="sm:col-span-2">
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Middle Name: <span className="text-slate-400 font-normal text-[10px]">(Optional)</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Middle Name <span className="text-slate-400 font-normal">(Optional)</span>
                                         </label>
                                         <input
                                             type="text"
                                             value={data.middle_name}
                                             onChange={(e) => setData('middle_name', e.target.value)}
-                                            placeholder="e.g. De los Reyes"
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                            placeholder="De los Reyes"
+                                            className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
                                         />
                                     </div>
+
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Suffix: <span className="text-slate-400 font-normal text-[10px]">(Optional)</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Suffix <span className="text-slate-400 font-normal">(Opt.)</span>
                                         </label>
                                         <input
                                             type="text"
                                             value={data.name_suffix}
                                             onChange={(e) => setData('name_suffix', e.target.value)}
                                             placeholder="Jr., III"
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                            className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
                                         />
                                     </div>
                                 </div>
 
-                                {/* Date of Birth & Phone */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Date of Birth:
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Date of Birth
                                         </label>
                                         <input
                                             type="date"
                                             value={data.date_of_birth}
                                             onChange={(e) => setData('date_of_birth', e.target.value)}
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                            className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 focus:ring-0 focus:outline-none transition-colors"
                                         />
                                     </div>
+
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Mobile Phone: <span className="text-rose-500">*</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Mobile Phone <span className="text-rose-500">*</span>
                                         </label>
                                         <input
                                             type="tel"
@@ -490,93 +662,149 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
                                             placeholder="0917 123 4567"
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                            className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
                                         />
-                                        {errors.phone && <p className="text-rose-600 text-xs mt-1">{errors.phone}</p>}
+                                        {errors.phone && (
+                                            <p className="text-rose-600 text-xs mt-1">{errors.phone}</p>
+                                        )}
                                     </div>
                                 </div>
 
-                                {/* Email Address */}
                                 <div>
-                                    <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                        Email Address: <span className="text-rose-500">*</span>
-                                    </label>
+                                    <div className="flex items-center justify-between">
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Email Address <span className="text-rose-500">*</span>
+                                        </label>
+                                        {isCheckingEmail && (
+                                            <span className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
+                                                <Loader2 className="w-3 h-3 animate-spin text-amber-600" />
+                                                <span>Checking availability...</span>
+                                            </span>
+                                        )}
+                                        {!isCheckingEmail && emailAvailable && !emailError && (
+                                            <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+                                                <CheckCircle2 className="w-3 h-3" />
+                                                <span>Available</span>
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="email"
                                         required
                                         value={data.email}
-                                        onChange={(e) => setData('email', e.target.value)}
-                                        placeholder="e.g. maria.santos@email.ph"
-                                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                        onChange={(e) => {
+                                            setData('email', e.target.value);
+                                            setEmailAvailable(false);
+                                            if (emailError) {
+                                                setEmailError(null);
+                                            }
+                                        }}
+                                        onBlur={() => {
+                                            if (data.email.trim()) {
+                                                checkEmailAvailability(data.email);
+                                            }
+                                        }}
+                                        placeholder="maria.santos@email.ph"
+                                        className={`w-full bg-transparent border-0 border-b px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors ${
+                                            emailError || errors.email
+                                                ? 'border-rose-500 focus:border-rose-600'
+                                                : emailAvailable
+                                                  ? 'border-emerald-500 focus:border-emerald-600'
+                                                  : 'border-slate-300 focus:border-amber-600'
+                                        }`}
                                     />
-                                    {errors.email && <p className="text-rose-600 text-xs mt-1">{errors.email}</p>}
+                                    {(emailError || errors.email) && (
+                                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
+                                            <p className="text-rose-600 font-medium">
+                                                {emailError || errors.email}
+                                            </p>
+                                            <Link
+                                                href={`/login?identifier=${encodeURIComponent(data.email)}`}
+                                                className="text-amber-700 hover:text-amber-800 underline font-semibold text-[11px]"
+                                            >
+                                                Sign in to this account &rarr;
+                                            </Link>
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Preferred Parish */}
                                 <div>
-                                    <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                        Home / Registered Parish: <span className="text-rose-500">*</span>
+                                    <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                        Home / Registered Parish <span className="text-rose-500">*</span>
                                     </label>
                                     <select
                                         required
                                         value={data.home_parish_id}
                                         onChange={(e) => setData('home_parish_id', Number(e.target.value))}
-                                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                        className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 focus:ring-0 focus:outline-none transition-colors"
                                     >
-                                        <option value="" disabled>Select your parish</option>
+                                        <option value="" disabled>
+                                            Select your parish
+                                        </option>
                                         {parishes.map((p) => (
                                             <option key={p.id} value={p.id}>
-                                                {p.name} {p.municipality || p.city_municipality ? `(${p.municipality || p.city_municipality})` : ''}
+                                                {p.name}{' '}
+                                                {p.municipality || p.city_municipality
+                                                    ? `(${p.municipality || p.city_municipality})`
+                                                    : ''}
                                             </option>
                                         ))}
                                     </select>
-                                    {errors.home_parish_id && <p className="text-rose-600 text-xs mt-1">{errors.home_parish_id}</p>}
+                                    {errors.home_parish_id && (
+                                        <p className="text-rose-600 text-xs mt-1">{errors.home_parish_id}</p>
+                                    )}
                                 </div>
 
-                                {/* Passwords */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Password (min 8): <span className="text-rose-500">*</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Password (min 8) <span className="text-rose-500">*</span>
                                         </label>
-                                        <div className="relative">
+                                        <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
                                             <input
                                                 type={showPassword ? 'text' : 'password'}
                                                 required
                                                 value={data.password}
                                                 onChange={(e) => setData('password', e.target.value)}
                                                 placeholder="••••••••••••"
-                                                className="w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                                className="w-full bg-transparent border-0 px-0 py-2 pr-7 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPassword(!showPassword)}
-                                                className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+                                                className="text-slate-400 hover:text-[#0b1727]"
                                             >
                                                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                             </button>
                                         </div>
-                                        {errors.password && <p className="text-rose-600 text-xs mt-1">{errors.password}</p>}
+                                        {errors.password && (
+                                            <p className="text-rose-600 text-xs mt-1">{errors.password}</p>
+                                        )}
                                     </div>
+
                                     <div>
-                                        <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                            Confirm Password: <span className="text-rose-500">*</span>
+                                        <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                            Confirm Password <span className="text-rose-500">*</span>
                                         </label>
-                                        <div className="relative">
+                                        <div className="relative flex items-center border-b border-slate-300 focus-within:border-amber-600 transition-colors">
                                             <input
                                                 type={showConfirmPassword ? 'text' : 'password'}
                                                 required
                                                 value={data.password_confirmation}
                                                 onChange={(e) => setData('password_confirmation', e.target.value)}
                                                 placeholder="••••••••••••"
-                                                className="w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                                className="w-full bg-transparent border-0 px-0 py-2 pr-7 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none"
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                                className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+                                                className="text-slate-400 hover:text-[#0b1727]"
                                             >
-                                                {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                {showConfirmPassword ? (
+                                                    <EyeOff className="w-4 h-4" />
+                                                ) : (
+                                                    <Eye className="w-4 h-4" />
+                                                )}
                                             </button>
                                         </div>
                                     </div>
@@ -584,27 +812,31 @@ export default function Register({ parishes = [] }: RegisterProps) {
 
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        if (!validateStep1()) {
-                                            alert('Please fill all required account details and ensure your password has at least 8 characters and matches confirmation.');
-                                            return;
-                                        }
-                                        setCurrentStep(2);
-                                    }}
-                                    className="w-full mt-4 py-3 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                                    disabled={isCheckingEmail}
+                                    onClick={handleProceedToStep2}
+                                    className="w-full mt-2 py-3 bg-[#0b1727] hover:bg-[#14253d] disabled:opacity-50 text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                    <span>Proceed to Step 2: Government ID Verification</span>
-                                    <ArrowRight className="w-4 h-4" />
+                                    {isCheckingEmail ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                                            <span>Validating Email...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>Proceed to Step 2: Government ID</span>
+                                            <ArrowRight className="w-4 h-4 text-amber-400" />
+                                        </>
+                                    )}
                                 </button>
                             </div>
                         )}
 
                         {/* ================= STEP 2: GOVERNMENT ID UPLOAD & OCR ================= */}
                         {currentStep === 2 && (
-                            <div className="w-full space-y-4">
+                            <div className="space-y-4">
                                 <div>
-                                    <label className="block text-[11px] font-bold text-slate-700 tracking-wider uppercase mb-1">
-                                        Select Philippine Government ID Type: <span className="text-rose-500">*</span>
+                                    <label className="block text-[10px] font-bold text-slate-500 tracking-wider uppercase">
+                                        Philippine Government ID Type <span className="text-rose-500">*</span>
                                     </label>
                                     <select
                                         value={data.id_type}
@@ -612,7 +844,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                             setData('id_type', e.target.value);
                                             setIdVerified(false);
                                         }}
-                                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 focus:border-amber-500 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/50 transition shadow-xs"
+                                        className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 focus:ring-0 focus:outline-none transition-colors"
                                     >
                                         {PHILIPPINE_IDS.map((item) => (
                                             <option key={item.value} value={item.value}>
@@ -622,7 +854,6 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                     </select>
                                 </div>
 
-                                {/* Hidden File Input */}
                                 <input
                                     ref={fileInputRef}
                                     type="file"
@@ -631,9 +862,8 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                     className="hidden"
                                 />
 
-                                {/* Document Staging / Upload Box */}
                                 {idPreview ? (
-                                    <div className="relative w-full aspect-16/10 rounded-2xl overflow-hidden border-2 border-slate-300 bg-slate-900 flex flex-col items-center justify-center shadow-inner group">
+                                    <div className="relative w-full aspect-16/10 rounded-2xl overflow-hidden border border-slate-300 bg-slate-900 flex flex-col items-center justify-center shadow-inner">
                                         <img
                                             src={idPreview}
                                             alt="Uploaded ID Preview"
@@ -642,7 +872,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                         <button
                                             type="button"
                                             onClick={() => fileInputRef.current?.click()}
-                                            className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-slate-200 text-xs font-semibold backdrop-blur-xs border border-slate-700 transition"
+                                            className="absolute top-2.5 right-2.5 px-3 py-1 rounded-full bg-slate-950/80 hover:bg-slate-900 text-slate-200 text-xs font-semibold backdrop-blur-xs border border-slate-700 transition"
                                         >
                                             Change Photo
                                         </button>
@@ -650,12 +880,12 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 ) : (
                                     <div
                                         onClick={() => fileInputRef.current?.click()}
-                                        className="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl p-7 text-center cursor-pointer transition bg-slate-50/60 hover:bg-amber-50/20 group"
+                                        className="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl p-7 text-center cursor-pointer transition bg-white/70 hover:bg-amber-50/40 group"
                                     >
                                         <div className="w-12 h-12 mx-auto rounded-full bg-amber-100 text-amber-700 flex items-center justify-center transition group-hover:scale-105">
                                             <UploadCloud className="w-6 h-6" />
                                         </div>
-                                        <h4 className="font-semibold text-slate-800 text-sm mt-2.5">
+                                        <h4 className="font-semibold text-[#0b1727] text-sm mt-2.5">
                                             Upload Front of Government ID
                                         </h4>
                                         <p className="text-slate-500 text-xs mt-1">
@@ -664,17 +894,15 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                     </div>
                                 )}
 
-                                {/* OCR Scanning Progress Indicator */}
                                 {idOcrScanning && (
-                                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs shadow-2xs animate-pulse">
+                                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs animate-pulse">
                                         <Loader2 className="w-4 h-4 animate-spin text-sky-600 shrink-0" />
                                         <span>Reading document text and credentials via OCR...</span>
                                     </div>
                                 )}
 
-                                {/* Error Alert */}
                                 {idError && (
-                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 shadow-2xs">
+                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
                                         <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                                         <div className="space-y-1">
                                             <p className="font-bold">Verification Rejected</p>
@@ -683,37 +911,39 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                     </div>
                                 )}
 
-                                {/* Verified Document Card */}
                                 {idVerified && idDetails && (
-                                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1.5 shadow-2xs">
+                                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1.5">
                                         <div className="flex items-center gap-2 font-bold text-xs text-emerald-800">
                                             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                                            <span>Document Verified & Facial Photo Detected</span>
+                                            <span>Document Verified &amp; Facial Photo Detected</span>
                                         </div>
                                         <div className="text-[11px] text-slate-700 space-y-0.5">
-                                            <p><strong>Verified Legal Name:</strong> {idDetails.extracted_name}</p>
-                                            <p><strong>Document ID Number:</strong> {idDetails.id_number_masked}</p>
+                                            <p>
+                                                <strong>Verified Legal Name:</strong> {idDetails.extracted_name}
+                                            </p>
+                                            <p>
+                                                <strong>Document ID Number:</strong> {idDetails.id_number_masked}
+                                            </p>
                                         </div>
                                     </div>
                                 )}
 
-                                {/* Verification Action Button */}
                                 {!idVerified ? (
                                     <button
                                         type="button"
                                         onClick={handleVerifyIdDocument}
                                         disabled={!idPreview || idVerifying || idOcrScanning}
-                                        className="w-full py-3 bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full py-3 bg-[#0b1727] hover:bg-[#14253d] disabled:opacity-50 text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         {idVerifying ? (
                                             <>
-                                                <Loader2 className="w-4 h-4 animate-spin text-slate-950" />
-                                                <span>Inspecting Document & Matching Credentials...</span>
+                                                <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                                                <span>Inspecting Document...</span>
                                             </>
                                         ) : (
                                             <>
-                                                <ShieldCheck className="w-4 h-4" />
-                                                <span>Verify Document & Match Credentials</span>
+                                                <ShieldCheck className="w-4 h-4 text-amber-400" />
+                                                <span>Verify Document &amp; Match Credentials</span>
                                             </>
                                         )}
                                     </button>
@@ -721,7 +951,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                     <button
                                         type="button"
                                         onClick={() => setCurrentStep(3)}
-                                        className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-full shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         <span>Next Step: Live Face Biometrics</span>
                                         <ArrowRight className="w-4 h-4" />
@@ -731,7 +961,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 <button
                                     type="button"
                                     onClick={() => setCurrentStep(1)}
-                                    className="w-full text-slate-500 hover:text-slate-800 text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
+                                    className="w-full text-slate-500 hover:text-[#0b1727] text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
                                 >
                                     <ArrowLeft className="w-3.5 h-3.5" />
                                     <span>Back to Account Details</span>
@@ -741,11 +971,10 @@ export default function Register({ parishes = [] }: RegisterProps) {
 
                         {/* ================= STEP 3: HANDS-FREE ACTIVE LIVENESS & FACE BIOMETRICS ================= */}
                         {currentStep === 3 && (
-                            <div className="w-full space-y-4">
+                            <div className="space-y-4">
                                 {faceVerified ? (
                                     <div className="space-y-4">
-                                        {/* Captured Reference Card */}
-                                        <div className="p-4 rounded-2xl bg-slate-900 border border-emerald-400/50 shadow-md text-white flex items-center gap-4">
+                                        <div className="p-4 rounded-2xl bg-[#0b1727] border border-emerald-400/50 shadow-md text-white flex items-center gap-4">
                                             {selfiePreview && (
                                                 <img
                                                     src={selfiePreview}
@@ -759,7 +988,8 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                                     <span>Biometric Liveness &amp; ID Match Confirmed</span>
                                                 </div>
                                                 <p className="text-slate-300 text-[11px] leading-relaxed">
-                                                    Live biometric scan verified against your Government ID photograph via Face++ (Match Confidence: <strong>{faceConfidence}%</strong>).
+                                                    Live biometric scan verified against your Government ID photograph via Face++ (Match Confidence:{' '}
+                                                    <strong>{faceConfidence}%</strong>).
                                                 </p>
                                                 <span className="text-[10px] text-slate-400 block">
                                                     Strict 1e-5 FAR biometric threshold validated.
@@ -770,7 +1000,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                         <button
                                             type="button"
                                             onClick={() => setCurrentStep(4)}
-                                            className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                                            className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-full shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
                                         >
                                             <span>Next Step: Final Review &amp; Consent</span>
                                             <ArrowRight className="w-4 h-4" />
@@ -784,7 +1014,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                                 setData('live_selfie', '');
                                                 setFaceError(null);
                                             }}
-                                            className="w-full text-slate-500 hover:text-slate-800 text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
+                                            className="w-full text-slate-500 hover:text-[#0b1727] text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
                                         >
                                             <RefreshCw className="w-3.5 h-3.5" />
                                             <span>Retake Live Face Scan</span>
@@ -813,7 +1043,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 <button
                                     type="button"
                                     onClick={() => setCurrentStep(2)}
-                                    className="w-full text-slate-500 hover:text-slate-800 text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
+                                    className="w-full text-slate-500 hover:text-[#0b1727] text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
                                 >
                                     <ArrowLeft className="w-3.5 h-3.5" />
                                     <span>Back to Government ID Upload</span>
@@ -823,11 +1053,10 @@ export default function Register({ parishes = [] }: RegisterProps) {
 
                         {/* ================= STEP 4: REVIEW, CONSENT & SUBMISSION ================= */}
                         {currentStep === 4 && (
-                            <form onSubmit={submit} className="w-full space-y-4">
-                                {/* Summary Review Box */}
-                                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+                            <form onSubmit={submit} className="space-y-4">
+                                <div className="p-4 rounded-2xl bg-white/80 border border-slate-200 space-y-3">
                                     <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                                        <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                                        <span className="text-xs font-bold text-[#0b1727] uppercase tracking-wide">
                                             Verified Registration Summary
                                         </span>
                                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
@@ -836,26 +1065,41 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                         </span>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-2 text-xs">
+                                    <div className="grid grid-cols-2 gap-2.5 text-xs">
                                         <div>
-                                            <span className="block text-[10px] uppercase font-bold text-slate-400">Legal Name</span>
-                                            <span className="font-semibold text-slate-800">{data.first_name} {data.last_name}</span>
+                                            <span className="block text-[10px] uppercase font-bold text-slate-400">
+                                                Legal Name
+                                            </span>
+                                            <span className="font-semibold text-slate-800">
+                                                {data.first_name} {data.last_name}
+                                            </span>
                                         </div>
                                         <div>
-                                            <span className="block text-[10px] uppercase font-bold text-slate-400">Email Address</span>
-                                            <span className="font-semibold text-slate-800 truncate block">{data.email}</span>
+                                            <span className="block text-[10px] uppercase font-bold text-slate-400">
+                                                Email Address
+                                            </span>
+                                            <span className="font-semibold text-slate-800 truncate block">
+                                                {data.email}
+                                            </span>
                                         </div>
                                         <div>
-                                            <span className="block text-[10px] uppercase font-bold text-slate-400">ID Document</span>
-                                            <span className="font-semibold text-slate-800">{PHILIPPINE_IDS.find(i => i.value === data.id_type)?.label || data.id_type}</span>
+                                            <span className="block text-[10px] uppercase font-bold text-slate-400">
+                                                ID Document
+                                            </span>
+                                            <span className="font-semibold text-slate-800">
+                                                {PHILIPPINE_IDS.find((i) => i.value === data.id_type)?.label || data.id_type}
+                                            </span>
                                         </div>
                                         <div>
-                                            <span className="block text-[10px] uppercase font-bold text-slate-400">Document Number</span>
-                                            <span className="font-semibold text-slate-800">{idDetails?.id_number_masked || 'Verified ID'}</span>
+                                            <span className="block text-[10px] uppercase font-bold text-slate-400">
+                                                Document Number
+                                            </span>
+                                            <span className="font-semibold text-slate-800">
+                                                {idDetails?.id_number_masked || 'Verified ID'}
+                                            </span>
                                         </div>
                                     </div>
 
-                                    {/* Small preview of live reference photo */}
                                     {selfiePreview && (
                                         <div className="pt-2 border-t border-slate-200 flex items-center gap-3">
                                             <img
@@ -864,14 +1108,17 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                                 className="w-11 h-11 rounded-xl object-cover border border-amber-400 shadow-2xs"
                                             />
                                             <div className="text-[11px] leading-tight">
-                                                <span className="font-bold text-slate-800 block">Biometric Reference Enrolled</span>
-                                                <span className="text-slate-500">You will be able to sign in instantly using this Face ID.</span>
+                                                <span className="font-bold text-slate-800 block">
+                                                    Biometric Reference Enrolled
+                                                </span>
+                                                <span className="text-slate-500">
+                                                    You will be able to sign in instantly using this Face ID.
+                                                </span>
                                             </div>
                                         </div>
                                     )}
                                 </div>
 
-                                {/* Mandatory RA 10173 Consent */}
                                 <div className="pt-1">
                                     <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer select-none">
                                         <input
@@ -879,17 +1126,20 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                             required
                                             checked={data.privacy_consent}
                                             onChange={(e) => setData('privacy_consent', e.target.checked)}
-                                            className="mt-0.5 rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-4 h-4 shrink-0"
+                                            className="mt-0.5 rounded border-slate-300 text-[#0b1727] focus:ring-amber-500 w-4 h-4 shrink-0 accent-[#0b1727]"
                                         />
                                         <span className="leading-relaxed text-xs">
                                             I solemnly affirm that the submitted credentials belong to me. I provide explicit, informed consent to the collection, verification, and encrypted storage of my government ID and biometric facial templates pursuant to{' '}
-                                            <strong className="text-slate-900">Republic Act No. 10173 (Data Privacy Act of 2012)</strong>, subject to the Archdiocesan Biometric Retention & Data Privacy Policy.{' '}
+                                            <strong className="text-slate-900">
+                                                Republic Act No. 10173 (Data Privacy Act of 2012)
+                                            </strong>
+                                            , subject to the Archdiocesan Biometric Retention &amp; Data Privacy Policy.{' '}
                                             <button
                                                 type="button"
                                                 onClick={() => setPrivacyModalOpen(true)}
-                                                className="text-amber-600 underline hover:text-amber-700 font-semibold"
+                                                className="text-amber-700 underline hover:text-amber-800 font-semibold"
                                             >
-                                                Read policy & retention rules
+                                                Read policy &amp; retention rules
                                             </button>
                                         </span>
                                     </label>
@@ -898,7 +1148,6 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                     )}
                                 </div>
 
-                                {/* Server Errors */}
                                 {errors.id_image && (
                                     <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                                         {errors.id_image}
@@ -909,22 +1158,30 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                         {errors.live_selfie}
                                     </div>
                                 )}
+                                {submissionError && (
+                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                                        <div className="space-y-0.5">
+                                            <p className="font-bold">Account Creation Unsuccessful</p>
+                                            <p className="leading-relaxed">{submissionError}</p>
+                                        </div>
+                                    </div>
+                                )}
 
-                                {/* Submit Button */}
                                 <button
                                     type="submit"
                                     disabled={processing || !data.privacy_consent}
-                                    className="w-full mt-2 py-3.5 bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                                    className="w-full py-3.5 bg-[#0b1727] hover:bg-[#14253d] disabled:opacity-50 text-white font-semibold text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                     {processing ? (
                                         <>
-                                            <Loader2 className="w-4 h-4 animate-spin text-slate-950" />
+                                            <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
                                             <span>Creating Verified Account...</span>
                                         </>
                                     ) : (
                                         <>
-                                            <Sparkles className="w-4 h-4" />
-                                            <span>Complete Registration & Enter Portal</span>
+                                            <Sparkles className="w-4 h-4 text-amber-400" />
+                                            <span>Complete Registration &amp; Enter Portal</span>
                                         </>
                                     )}
                                 </button>
@@ -932,96 +1189,204 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 <button
                                     type="button"
                                     onClick={() => setCurrentStep(3)}
-                                    className="w-full text-slate-500 hover:text-slate-800 text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
+                                    className="w-full text-slate-500 hover:text-[#0b1727] text-xs font-semibold py-1 flex items-center justify-center gap-1 cursor-pointer"
                                 >
                                     <ArrowLeft className="w-3.5 h-3.5" />
                                     <span>Back to Face Biometrics</span>
                                 </button>
                             </form>
                         )}
-
-                        {/* Sign In Link */}
-                        <div className="w-full mt-4 pt-3 border-t border-slate-100 text-center">
-                            <p className="text-xs text-slate-600">
-                                Already registered as a parishioner?{' '}
-                                <Link
-                                    href="/login"
-                                    className="text-amber-600 hover:text-amber-700 font-bold hover:underline"
-                                >
-                                    Sign In to Portal
-                                </Link>
-                            </p>
-                        </div>
                     </div>
 
-                    {/* Right Canvas: Liturgical Archdiocesan Hero Presentation */}
-                    <div className="w-full lg:max-w-xl text-left text-white py-4">
-                        {/* Chancery Badge */}
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-amber-500/40 text-amber-400 text-xs font-semibold tracking-wider uppercase mb-5 backdrop-blur-md shadow-sm">
-                            <Church className="w-4 h-4 text-amber-400" />
-                            <span>Archdiocese of Lipa • Chancery • Est. 1810</span>
+                    {/* Editorial Sign In Link */}
+                    <p className="text-center text-xs text-slate-600 mt-6">
+                        Already have an account?{' '}
+                        <Link
+                            href="/login"
+                            className="font-bold text-[#0b1727] hover:text-amber-700 underline decoration-amber-500 underline-offset-4 transition-colors"
+                        >
+                            Sign in
+                        </Link>
+                    </p>
+                </div>
+
+                <p className="text-[11px] text-slate-400 text-center lg:text-left">
+                    Parish staff and clergy credentials are provisioned by the Archdiocesan Chancery.
+                </p>
+            </div>
+
+            {/* ── RIGHT DIAGONAL CANVAS: Deep Navy + Church Backdrop ── */}
+            <div className="rcal-diagonal-register-right animate-auth-panel relative w-full lg:fixed lg:inset-y-0 lg:right-0 lg:w-[52%] min-h-[460px] lg:min-h-screen bg-[#0b1727] text-white flex flex-col justify-between p-8 sm:p-12 lg:pl-28 lg:pr-12 xl:pl-32 xl:pr-16 overflow-hidden">
+                {/* Church Interior Artwork Backdrop */}
+                <img
+                    src="/images/church.png"
+                    alt="Cathedral Background"
+                    className="absolute inset-0 w-full h-full object-cover object-center opacity-30 animate-auth-bg"
+                />
+                {/* Deep Navy / Gold Ambient Gradient Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-br from-[#0b1727]/90 via-[#0b1727]/78 to-[#050b14]/95" />
+                <div className="hidden lg:block absolute -top-24 -right-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+
+                {/* Top Right Navigation Link */}
+                <div className="relative z-10 hidden lg:flex justify-end">
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-white/15 hover:border-amber-400/50 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-medium backdrop-blur-sm transition"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Return to Home</span>
+                    </Link>
+                </div>
+
+                {/* Editorial Center Hero Copy */}
+                <div className="relative z-10 my-auto max-w-md py-6 animate-auth-hero auth-delay-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-400 mb-4">
+                        Archdiocese of Lipa • Est. 1810
+                    </p>
+
+                    <h2 className="font-serif text-4xl sm:text-5xl xl:text-[52px] font-normal tracking-tight leading-[1.08] text-white">
+                        Join our
+                        <span className="block italic text-amber-400 mt-1">parish portal.</span>
+                    </h2>
+
+                    <p className="text-slate-300 text-sm leading-relaxed mt-5">
+                        Registering as a verified parishioner grants you direct self-service access to official church records, sacrament scheduling, and certified document requests across Batangas.
+                    </p>
+
+                    {/* Compact Glass Feature Pills */}
+                    <div className="mt-7 space-y-2.5 animate-auth-hero auth-delay-2">
+                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                            <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                                <strong className="text-white">RA 10173 &amp; Canon Law</strong> — Encrypted ID &amp; biometric security
+                            </span>
                         </div>
-
-                        {/* Big Headline */}
-                        <h1 className="font-serif text-4xl sm:text-5xl font-bold tracking-tight leading-tight">
-                            <span className="block text-white">Join our connected</span>
-                            <span className="block text-amber-400 mt-1">parish community.</span>
-                        </h1>
-
-                        {/* Mission Description */}
-                        <p className="text-slate-200 text-sm leading-relaxed max-w-xl mt-4">
-                            Registering as a verified parishioner grants you direct self-service access to official church records, appointment scheduling, and certified document requests across all parishes in Batangas.
-                        </p>
-
-                        {/* Three Translucent Glass Cards */}
-                        <div className="mt-6 space-y-3">
-                            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-3.5 flex items-start gap-3 shadow-md">
-                                <Shield className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-                                <div>
-                                    <h3 className="font-semibold text-white text-xs">
-                                        RA 10173 &amp; Canon Law Protected
-                                    </h3>
-                                    <p className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-                                        Your identity and sacramental history are protected under Philippine privacy statutes and ecclesiastical confidentiality.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-3.5 flex items-start gap-3 shadow-md">
-                                <FileText className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                                <div>
-                                    <h3 className="font-semibold text-white text-xs">
-                                        Online Certified Copies
-                                    </h3>
-                                    <p className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-                                        Request baptismal, confirmation, marriage, and burial certificates with automated tracking and verification seals.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-3.5 flex items-start gap-3 shadow-md">
-                                <Building2 className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
-                                <div>
-                                    <h3 className="font-semibold text-white text-xs">
-                                        Biometric-Verified Access
-                                    </h3>
-                                    <p className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-                                        Seamless, fast sign-in using Face++ facial recognition verified against your genuine government identification.
-                                    </p>
-                                </div>
-                            </div>
+                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                            <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                                <strong className="text-white">Online Certified Copies</strong> — Track claims with verification seals
+                            </span>
                         </div>
-
-                        {/* Motto Footer */}
-                        <div className="mt-6 flex items-center gap-2 text-xs text-amber-400/95 font-serif italic">
-                            <span className="font-bold text-amber-400">†</span>
-                            <span>"Ut unum sint" — "That they may all be one" • In faithful service of the Church</span>
+                        <div className="flex items-center gap-3 text-xs text-slate-200 bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 backdrop-blur-sm">
+                            <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                                <strong className="text-white">Biometric-Verified Access</strong> — Seamless Face++ sign-in
+                            </span>
                         </div>
                     </div>
                 </div>
+
+                {/* Bottom Motto Footer */}
+                <div className="relative z-10 flex items-center gap-2 text-xs text-amber-400/90 font-serif italic animate-auth-hero auth-delay-3">
+                    <span className="font-bold text-amber-400">†</span>
+                    <span>&ldquo;Ut unum sint&rdquo; — In faithful service of the Church</span>
+                </div>
             </div>
 
-            {/* Privacy Policy Modal */}
+            {/* ── Account Creation Success Notification & Sign-In Prompt Modal ── */}
+            {showSuccessModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md transition-opacity animate-in fade-in duration-200"
+                    role="dialog"
+                    aria-modal="true"
+                >
+                    <div
+                        className="w-full max-w-lg rounded-3xl bg-white border border-amber-400/50 p-6 sm:p-8 shadow-2xl text-slate-900 space-y-5 relative animate-in zoom-in-95 duration-200 overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Gold Ambient Accent Top Bar */}
+                        <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-600" />
+
+                        {/* Modal Header */}
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="w-12 h-12 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center shadow-xs shrink-0">
+                                    <Sparkles className="w-6 h-6 text-emerald-600" />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                        Verification Succeeded
+                                    </span>
+                                    <h3 className="font-serif font-bold text-xl text-[#0b1727] mt-1">
+                                        Account Created Successfully!
+                                    </h3>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowSuccessModal(false)}
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition"
+                                aria-label="Close"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        {/* Notification Message */}
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Mabuhay! Your parishioner account has been successfully created. Your official government ID and facial biometrics have been authenticated in canonical records.
+                        </p>
+
+                        {/* Credential Confirmation Summary Card */}
+                        <div className="p-4 rounded-2xl bg-[#0b1727]/[0.03] border border-slate-200 space-y-2 text-xs">
+                            <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                                <span className="text-slate-500 font-medium">Registered Name</span>
+                                <span className="font-semibold text-slate-900">
+                                    {registeredUserData?.name || `${data.first_name} ${data.last_name}`}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                                <span className="text-slate-500 font-medium">Email Address</span>
+                                <span className="font-semibold text-slate-900">
+                                    {registeredUserData?.email || data.email}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1">
+                                <span className="text-slate-500 font-medium">Canonical Status</span>
+                                <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Verified Parishioner (Biometrics Active)</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Sign-In Prompt Box */}
+                        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 space-y-1">
+                            <h4 className="font-bold text-xs uppercase tracking-wide text-amber-900">
+                                Ready to Access the Portal?
+                            </h4>
+                            <p className="text-xs text-amber-800 leading-relaxed">
+                                Would you like to sign in to your account now? You can authenticate with your password or use your enrolled Face ID for instant biometric sign-in.
+                            </p>
+                        </div>
+
+                        {/* Prompt Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const emailToUse = registeredUserData?.email || data.email;
+                                    router.visit(`/login?identifier=${encodeURIComponent(emailToUse)}&registered=1`);
+                                }}
+                                className="flex-1 py-3 px-4 bg-[#0b1727] hover:bg-[#14253d] text-white font-semibold text-xs sm:text-sm rounded-full shadow-lg shadow-slate-900/20 border border-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                            >
+                                <LogIn className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
+                                <span>Yes, Sign In Now</span>
+                                <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => router.visit('/')}
+                                className="py-3 px-5 border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm rounded-full transition cursor-pointer text-center"
+                            >
+                                Return to Home
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Privacy Policy Modal ── */}
             {privacyModalOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
@@ -1043,7 +1408,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 onClick={() => setPrivacyModalOpen(false)}
                                 className="text-slate-400 hover:text-slate-600"
                             >
-                                ✕
+                                <X className="w-5 h-5" />
                             </button>
                         </div>
 
@@ -1052,13 +1417,13 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                 The <strong>Roman Catholic Archdiocese of Lipa (RCAL)</strong> respects your privacy and is committed to protecting your personal information pursuant to the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>, its Implementing Rules and Regulations, and the <strong>Code of Canon Law (Can. 535)</strong>.
                             </p>
                             <p>
-                                <strong>Sensitive Personal Information & Biometrics:</strong> Government-issued ID cards and facial biometric templates are classified as Sensitive Personal Information under RA 10173. These are collected strictly to verify canonical identity against sacramental registries and protect against identity theft, false certificates, and presentation attacks.
+                                <strong>Sensitive Personal Information &amp; Biometrics:</strong> Government-issued ID cards and facial biometric templates are classified as Sensitive Personal Information under RA 10173. These are collected strictly to verify canonical identity against sacramental registries and protect against identity theft, false certificates, and presentation attacks.
                             </p>
                             <p>
-                                <strong>Encryption & Storage Security:</strong> All biometric facial data and government ID records are stored with AES-256 cryptographic encryption at rest on private disks, inaccessible via public web paths, and transmitted exclusively over verified TLS connections.
+                                <strong>Encryption &amp; Storage Security:</strong> All biometric facial data and government ID records are stored with AES-256 cryptographic encryption at rest on private disks, inaccessible via public web paths, and transmitted exclusively over verified TLS connections.
                             </p>
                             <p>
-                                <strong>Retention & Deletion Policy:</strong> Biometric facial templates are retained exclusively during the active life of your verified diocesan parishioner account to provide passwordless face login and certificate issuance verification. Upon verified written request to the Archdiocesan Data Protection Officer (DPO) or account closure, non-canonical biometric templates are permanently purged from the system.
+                                <strong>Retention &amp; Deletion Policy:</strong> Biometric facial templates are retained exclusively during the active life of your verified diocesan parishioner account to provide passwordless face login and certificate issuance verification. Upon verified written request to the Archdiocesan Data Protection Officer (DPO) or account closure, non-canonical biometric templates are permanently purged from the system.
                             </p>
                             <p>
                                 <strong>Confidentiality:</strong> Records are guarded under strict ecclesiastical secrecy. Canonical sacramental entries remain permanent and immutable under universal Canon Law and are never commercialized, distributed, or disclosed without legitimate canonical interest or lawful court order.

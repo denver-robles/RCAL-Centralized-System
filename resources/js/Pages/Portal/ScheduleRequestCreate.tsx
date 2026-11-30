@@ -67,11 +67,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             business_name: '',
 
             // Confirmation
-            child_name: '',
             candidate_name: '',
-            dob: '',
             candidate_dob: '',
-            place_of_birth: '',
             address: '',
             candidate_address: '',
             home_parish: '',
@@ -79,9 +76,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             baptism_date: '',
             place_of_baptism: '',
             baptism_parish: '',
-            father_name: '',
             candidate_father_name: '',
-            mother_name: '',
             candidate_mother_name: '',
             godfather_name: '',
             godfather_pob: '',
@@ -116,10 +111,6 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             bride_parish: '',
             bride_is_foreign_or_ofw: 'no', // 'yes' | 'no'
 
-            godfather_name: '',
-            godfather_address: '',
-            godmother_name: '',
-            godmother_address: '',
             witnesses: '',
 
             nuptial_add_ons: {
@@ -331,7 +322,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             data.specific_data.parents_marital_status = data.specific_data.parents_status;
 
             if (!data.requester_name) {
-                data.requester_name = data.specific_data.child_name || auth.user?.display_name || auth.user?.name || 'Applicant';
+                data.requester_name = data.specific_data.child_name || auth.user?.display_name || 'Applicant';
             }
             if (!data.requester_email) {
                 data.requester_email = auth.user?.email || 'parishioner@rcal.ph';
@@ -397,7 +388,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             data.specific_data.baptism_date = data.specific_data.date_baptized;
 
             if (!data.requester_name) {
-                data.requester_name = data.specific_data.father_name || data.specific_data.mother_name || auth.user?.display_name || auth.user?.name || 'Parent / Guardian';
+                data.requester_name = data.specific_data.father_name || data.specific_data.mother_name || auth.user?.display_name || 'Parent / Guardian';
             }
             if (!data.requester_relationship) {
                 data.requester_relationship = 'Parent / Guardian';
@@ -461,7 +452,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             data.specific_data.donation_amount = total;
 
             if (!data.requester_name) {
-                data.requester_name = groomName || brideName || auth.user?.display_name || auth.user?.name || 'Groom / Bride';
+                data.requester_name = groomName || brideName || auth.user?.display_name || 'Groom / Bride';
             }
             if (!data.requester_relationship) {
                 data.requester_relationship = 'Groom';
@@ -498,7 +489,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             }
             data.requester_contact = contactNumber;
             data.specific_data.informant_contact = contactNumber;
-            const informantName = data.requester_name?.trim() || data.specific_data.informant_name?.trim() || auth.user?.display_name || auth.user?.name || 'Nagpalista';
+            const informantName = data.requester_name?.trim() || data.specific_data.informant_name?.trim() || auth.user?.display_name || 'Nagpalista';
             data.requester_name = informantName;
             data.specific_data.informant_name = informantName;
             data.requester_relationship = data.requester_relationship || 'Pamilya / Kamag-anak';

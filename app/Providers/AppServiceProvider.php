@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\GmailApiTransport;
+use App\Models\CertificateTemplate;
+use App\Policies\CertificateTemplatePolicy;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,8 +24,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(CertificateTemplate::class, CertificateTemplatePolicy::class);
+
         if ($this->app->environment('production')) {
             \URL::forceScheme('https');
         }
+        Mail::extend('gmail-api', function () {
+            return new GmailApiTransport(
+                (string) config('services.gmail.client_id'),
+                (string) config('services.gmail.client_secret'),
+                (string) config('services.gmail.refresh_token'),
+            );
+        });
     }
 }

@@ -3,7 +3,7 @@ import { Phone, Mail, Clock, MapPin, ShieldCheck, Lock } from 'lucide-react';
 
 export const CuriaFooter: React.FC = () => {
     return (
-        <footer className="border-t border-slate-800 bg-[#070b14] text-slate-300 text-sm selection:bg-amber-400 selection:text-slate-950">
+        <footer className="border-t border-slate-800 bg-[#0b1727] text-slate-300 text-sm selection:bg-amber-400 selection:text-slate-950">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
                     {/* Brand & Chancery Identity */}
@@ -12,14 +12,14 @@ export const CuriaFooter: React.FC = () => {
                             <img
                                 src="/images/logo.png"
                                 alt="Archdiocese of Lipa Seal"
-                                className="w-10 h-10 object-contain rounded-full border border-amber-400/40 shadow-xs"
+                                className="w-10 h-10 object-contain rounded-full border border-amber-400/50 shadow-xs"
                             />
                             <div>
                                 <h3 className="text-white font-serif font-bold text-base tracking-wide uppercase">
                                     Archdiocese of Lipa
                                 </h3>
                                 <p className="text-amber-400 text-xs font-semibold tracking-wide uppercase">
-                                    Curia Chancery & Archives
+                                    Curia Chancery &amp; Archives
                                 </p>
                             </div>
                         </div>
@@ -30,7 +30,7 @@ export const CuriaFooter: React.FC = () => {
 
                     {/* Chancery Contact Info */}
                     <div className="space-y-2.5 text-sm">
-                        <h4 className="text-white font-serif font-semibold text-sm tracking-wide uppercase text-amber-300 mb-2">
+                        <h4 className="font-serif font-semibold text-sm tracking-wide uppercase text-amber-300 mb-2">
                             Chancery Office
                         </h4>
                         <div className="flex items-start gap-2.5 text-slate-300">
@@ -58,24 +58,24 @@ export const CuriaFooter: React.FC = () => {
 
                     {/* Governance & Privacy Compliance */}
                     <div className="space-y-3">
-                        <h4 className="text-white font-serif font-semibold text-sm tracking-wide uppercase text-amber-300 mb-2">
-                            Governance & Compliance
+                        <h4 className="font-serif font-semibold text-sm tracking-wide uppercase text-amber-300 mb-2">
+                            Governance &amp; Compliance
                         </h4>
-                        <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                        <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1 backdrop-blur-sm">
                             <div className="flex items-center gap-2 text-white font-medium text-xs">
-                                <Lock className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                                <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                 <span>Republic Act No. 10173 (DPA 2012)</span>
                             </div>
-                            <p className="text-slate-400 text-xs leading-relaxed">
+                            <p className="text-slate-300 text-xs leading-relaxed">
                                 End-to-end cryptographic audit trails and privacy-protected document requests.
                             </p>
                         </div>
-                        <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                        <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1 backdrop-blur-sm">
                             <div className="flex items-center gap-2 text-amber-300 font-medium text-xs">
                                 <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                 <span>Canon 535 §2 Record Immutability</span>
                             </div>
-                            <p className="text-slate-400 text-xs leading-relaxed">
+                            <p className="text-slate-300 text-xs leading-relaxed">
                                 Permanent sacramental registers with verified marginal annotations.
                             </p>
                         </div>
@@ -84,7 +84,7 @@ export const CuriaFooter: React.FC = () => {
             </div>
 
             {/* Bottom Institutional Bar */}
-            <div className="border-t border-slate-800/80 bg-[#05080f] py-4 px-4 sm:px-6 lg:px-8">
+            <div className="border-t border-white/10 bg-[#070f1a] py-4 px-4 sm:px-6 lg:px-8">
                 <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                     <p className="text-slate-400 text-xs">
                         © {new Date().getFullYear()} Roman Catholic Archdiocese of Lipa (RCAL). All Rights Reserved.

@@ -292,8 +292,9 @@ class UnifiedRegistrationTest extends TestCase
             'privacy_consent' => true,
         ]);
 
-        $response->assertRedirect(route('portal.dashboard'));
-        $this->assertAuthenticated();
+        $response->assertRedirect(route('register'));
+        $response->assertSessionHas('success');
+        $this->assertGuest();
 
         $user = User::where('email', 'clara.santos@test.ph')->first();
         $this->assertNotNull($user);
@@ -399,8 +400,9 @@ class UnifiedRegistrationTest extends TestCase
             'privacy_consent' => true,
         ]);
 
-        $registerResponse->assertRedirect(route('portal.dashboard'));
-        $this->assertAuthenticated();
+        $registerResponse->assertRedirect(route('register'));
+        $registerResponse->assertSessionHas('success');
+        $this->assertGuest();
         $this->assertFalse(session()->has('verified_id_registration'));
 
         // Step 2 invokes Face++ /detect once; Step 4 skips ID/OCR re-check and only invokes selfie liveness + /compare
@@ -478,8 +480,9 @@ class UnifiedRegistrationTest extends TestCase
             'privacy_consent' => true,
         ]);
 
-        $response->assertRedirect(route('portal.dashboard'));
-        $this->assertAuthenticated();
+        $response->assertRedirect(route('register'));
+        $response->assertSessionHas('success');
+        $this->assertGuest();
         Http::assertNothingSent();
     }
 
