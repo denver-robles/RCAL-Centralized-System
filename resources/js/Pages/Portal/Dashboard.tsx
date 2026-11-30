@@ -915,6 +915,7 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                             label: 'Actions',
                             align: 'right',
                             hideable: false,
+                            cellClassName: 'whitespace-nowrap',
                             render: (schedule) => {
                                 const neededDocs = getNeededDocuments(schedule.document_checklist);
                                 const scheduleAmount =
@@ -927,7 +928,7 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                                     Boolean(schedule.staff_notes && schedule.staff_notes.trim()) ||
                                     Boolean(scheduleAmount);
                                 return (
-                                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                    <div className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
                                         {hasNotice && (
                                             <button
                                                 type="button"

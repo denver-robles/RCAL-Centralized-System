@@ -22,7 +22,6 @@ import {
     X,
     LayoutDashboard,
     ChevronRight,
-    CalendarDays,
     Receipt,
 } from 'lucide-react';
 
@@ -120,19 +119,10 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             <Link
                                 href="/schedules"
                                 onClick={onItemClick}
-                                className={linkClass(activeTab === 'schedules')}
+                                className={linkClass(activeTab === 'schedules' || activeTab === 'schedules_calendar')}
                             >
                                 <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
                                 <span>Sacrament Schedules</span>
-                            </Link>
-
-                            <Link
-                                href="/schedules/calendar"
-                                onClick={onItemClick}
-                                className={linkClass(activeTab === 'schedules_calendar')}
-                            >
-                                <CalendarDays className="w-4 h-4 shrink-0 text-amber-400" />
-                                <span>Pasrish Calendar</span>
                             </Link>
 
                             <Link

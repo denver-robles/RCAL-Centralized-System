@@ -6,6 +6,7 @@ use App\Enums\AuditActionEnum;
 use App\Enums\LegitimacyStatusEnum;
 use App\Enums\SacramentTypeEnum;
 use App\Enums\ScheduleStatusEnum;
+use App\Enums\ScheduleTypeEnum;
 use App\Mail\CashPaymentReceiptMail;
 use App\Mail\ScheduleBookingConfirmedMail;
 use App\Models\Clergy;
@@ -14,8 +15,10 @@ use App\Models\Person;
 use App\Models\SacramentalRecord;
 use App\Models\SacramentSchedule;
 use App\Models\SacramentSetting;
+use App\Models\User;
 use App\Models\Venue;
 use App\Services\AuditService;
+use App\Services\Canon535Service;
 use App\Services\DataTableService;
 use App\Services\ParishScopingService;
 use App\Services\SacramentScheduleService;
@@ -26,6 +29,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,7 +37,8 @@ class SchedulesController extends Controller
 {
     public function __construct(
         protected SacramentScheduleService $scheduleService,
-        protected DataTableService $dataTable
+        protected DataTableService $dataTable,
+        protected Canon535Service $canonService
     ) {}
 
     /**
@@ -183,11 +188,25 @@ class SchedulesController extends Controller
             ->count();
         $nextOrNumber = sprintf('OR-%s-%04d', $currentYear, $paidCount + 1);
 
+        $nextCanonicalSlots = [];
+        foreach ($schedules->getCollection() as $scheduleItem) {
+            $typeStr = $scheduleItem->sacrament_type instanceof \BackedEnum
+                ? $scheduleItem->sacrament_type->value
+                : (string) $scheduleItem->sacrament_type;
+            $slotKey = "{$scheduleItem->parish_id}:{$typeStr}";
+            if (! isset($nextCanonicalSlots[$slotKey])) {
+                $canonicalType = $this->canonService->resolveCanonicalType($typeStr);
+                $nextCanonicalSlots[$slotKey] = $this->canonService->suggestNextSlot((int) $scheduleItem->parish_id, $canonicalType);
+            }
+        }
+
         return Inertia::render('Schedules/Index', [
             'schedules' => $schedules,
             'venues' => $venues,
             'clergy' => $clergy,
             'nextOrNumber' => $nextOrNumber,
+            'nextCanonicalSlots' => $nextCanonicalSlots,
+            'calendarData' => $this->buildCalendarPayload($request, $user, true),
             'filters' => [
                 'search' => $search,
                 'status' => $status,
@@ -208,7 +227,22 @@ class SchedulesController extends Controller
      */
     public function calendar(Request $request): Response
     {
-        $user = $request->user();
+        return Inertia::render(
+            'Schedules/Calendar',
+            $this->buildCalendarPayload($request, $request->user(), false)
+        );
+    }
+
+    /**
+     * Build shared calendar payload for both /schedules (default view) and /schedules/calendar.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildCalendarPayload(Request $request, User $user, bool $prefixed): array
+    {
+        $parishParam = $prefixed ? 'cal_parish_id' : 'parish_id';
+        $sacramentParam = $prefixed ? 'cal_sacrament_type' : 'sacrament_type';
+        $statusParam = $prefixed ? 'cal_status' : 'status';
 
         $year = $request->integer('year', (int) now()->year);
         $month = $request->integer('month', (int) now()->month);
@@ -244,18 +278,18 @@ class SchedulesController extends Controller
 
         ParishScopingService::scopeParish($query, $user, 'parish_id');
 
-        if ($request->filled('parish_id') && $request->query('parish_id') !== 'all') {
-            $query->where('parish_id', $request->query('parish_id'));
+        if ($request->filled($parishParam) && $request->query($parishParam) !== 'all') {
+            $query->where('parish_id', $request->query($parishParam));
         }
 
-        if ($request->filled('sacrament_type') && $request->query('sacrament_type') !== 'all') {
-            $query->where('sacrament_type', $request->query('sacrament_type'));
+        if ($request->filled($sacramentParam) && $request->query($sacramentParam) !== 'all') {
+            $query->where('sacrament_type', $request->query($sacramentParam));
         }
 
-        if ($request->filled('status') && $request->query('status') !== 'all') {
-            if ($request->query('status') === 'scheduled') {
+        if ($request->filled($statusParam) && $request->query($statusParam) !== 'all') {
+            if ($request->query($statusParam) === 'scheduled') {
                 $query->whereIn('status', [ScheduleStatusEnum::SCHEDULED, ScheduleStatusEnum::CONFIRMED]);
-            } elseif ($request->query('status') === 'completed') {
+            } elseif ($request->query($statusParam) === 'completed') {
                 $query->where('status', ScheduleStatusEnum::COMPLETED);
             }
         }
@@ -276,8 +310,8 @@ class SchedulesController extends Controller
 
         ParishScopingService::scopeParish($monthQuery, $user, 'parish_id');
 
-        if ($request->filled('parish_id') && $request->query('parish_id') !== 'all') {
-            $monthQuery->where('parish_id', $request->query('parish_id'));
+        if ($request->filled($parishParam) && $request->query($parishParam) !== 'all') {
+            $monthQuery->where('parish_id', $request->query($parishParam));
         }
 
         $scheduledCount = (clone $monthQuery)
@@ -292,22 +326,22 @@ class SchedulesController extends Controller
             ? Parish::where('is_active', true)->orderBy('name')->get()
             : Parish::where('id', $user->home_parish_id)->get();
 
-        return Inertia::render('Schedules/Calendar', [
+        return [
             'schedules' => $schedules,
             'parishes' => $parishes,
             'filters' => [
                 'year' => $year,
                 'month' => $month,
-                'parish_id' => $request->query('parish_id', ''),
-                'sacrament_type' => $request->query('sacrament_type', 'all'),
-                'status' => $request->query('status', 'all'),
+                'parish_id' => (string) $request->query($parishParam, ''),
+                'sacrament_type' => (string) $request->query($sacramentParam, 'all'),
+                'status' => (string) $request->query($statusParam, 'all'),
             ],
             'metrics' => [
                 'scheduled_count' => $scheduledCount,
                 'completed_count' => $completedCount,
                 'total_count' => $scheduledCount + $completedCount,
             ],
-        ]);
+        ];
     }
 
     /**
@@ -521,27 +555,45 @@ class SchedulesController extends Controller
                 ? $schedule->sacrament_type->value
                 : (string) $schedule->sacrament_type;
 
-            if (in_array($sacramentTypeValue, ['matrimony', 'wedding', 'marriage'], true)) {
-                $canonicalType = SacramentTypeEnum::MARRIAGE;
-            } else {
-                $canonicalType = SacramentTypeEnum::tryFrom($sacramentTypeValue);
-            }
+            $canonicalType = $this->canonService->resolveCanonicalType($sacramentTypeValue);
 
             $book = (int) ($validated['book_number'] ?? 0);
             $page = (int) ($validated['page_number'] ?? 0);
             $entry = (int) ($validated['entry_number'] ?? 0);
 
             if ($book < 1 || $page < 1 || $entry < 1) {
-                $latest = SacramentalRecord::query()
+                $suggested = $this->canonService->suggestNextSlot((int) $schedule->parish_id, $canonicalType);
+                $book = $book >= 1 ? $book : $suggested['book_number'];
+                $page = $page >= 1 ? $page : $suggested['page_number'];
+                $entry = $entry >= 1 ? $entry : $suggested['entry_number'];
+            }
+
+            if ($canonicalType !== null) {
+                $citationOccupied = SacramentalRecord::query()
                     ->where('originating_parish_id', $schedule->parish_id)
                     ->where('sacrament_type', $canonicalType)
-                    ->orderByDesc('book_number')
-                    ->orderByDesc('entry_number')
-                    ->first();
+                    ->where('book_number', $book)
+                    ->where('page_number', $page)
+                    ->where('entry_number', $entry)
+                    ->exists();
 
-                $book = $book >= 1 ? $book : ($latest?->book_number ?: 1);
-                $entry = $entry >= 1 ? $entry : (($latest?->entry_number ?: 0) + 1);
-                $page = $page >= 1 ? $page : (int) ceil($entry / 5);
+                if ($citationOccupied) {
+                    throw ValidationException::withMessages([
+                        'entry_number' => "Book {$book}, Page {$page}, Entry {$entry} is already occupied in this parish register.",
+                    ]);
+                }
+            }
+
+            if ($schedule->sacrament_type === ScheduleTypeEnum::BAPTISM && $schedule->amount === null) {
+                $specificData = $schedule->specific_data ?? [];
+                $isWeekday = $schedule->starts_at && ! $schedule->starts_at->isWeekend();
+                $baptismType = $specificData['baptism_type'] ?? ($isWeekday ? 'solo' : 'regular');
+                $amount = $isWeekday && $baptismType === 'solo' ? 1500 : 800;
+
+                $specificData['baptism_type'] = $baptismType;
+                $specificData['amount'] = $amount;
+                $specificData['donation_amount'] = $amount;
+                $schedule->update(['specific_data' => $specificData]);
             }
 
             $godparentsVal = $schedule->specific_data['godparent_name']
@@ -566,8 +618,13 @@ class SchedulesController extends Controller
                 ?? ($schedule->presidingClergy?->full_name
                 ?? ($schedule->guest_priest_name ?? ''));
 
-            $stipendPesos = isset($schedule->specific_data['stipend_pesos']) ? (string) $schedule->specific_data['stipend_pesos'] : ($schedule->amount ? (string) floor($schedule->amount) : '0');
-            $stipendCts = isset($schedule->specific_data['stipend_cts']) ? (string) $schedule->specific_data['stipend_cts'] : '00';
+            $amountInCentavos = $schedule->amount !== null ? (int) round($schedule->amount * 100) : 0;
+            $stipendPesos = isset($schedule->specific_data['stipend_pesos'])
+                ? (string) $schedule->specific_data['stipend_pesos']
+                : (string) intdiv($amountInCentavos, 100);
+            $stipendCts = isset($schedule->specific_data['stipend_cts'])
+                ? (string) $schedule->specific_data['stipend_cts']
+                : ($schedule->amount !== null ? sprintf('%02d', $amountInCentavos % 100) : '00');
 
             if ($canonicalType === SacramentTypeEnum::MARRIAGE) {
                 // Groom Person

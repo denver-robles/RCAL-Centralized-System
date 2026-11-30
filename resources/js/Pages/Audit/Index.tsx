@@ -224,6 +224,7 @@ export default function Index({
             label: 'Payload',
             align: 'right',
             hideable: false,
+            cellClassName: 'whitespace-nowrap',
             render: (log) =>
                 log.old_values || log.new_values ? (
                     <button

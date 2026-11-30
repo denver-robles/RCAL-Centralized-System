@@ -193,6 +193,7 @@ export default function Index({ users, parishes = [], filters, tableState, group
             label: 'Actions',
             align: 'right',
             hideable: false,
+            cellClassName: 'whitespace-nowrap',
             render: (u) => {
                 const isSelf = u.id === currentUserId;
                 return isSelf ? (

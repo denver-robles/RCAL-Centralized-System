@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
+import SacramentCalendarBoard, {
+    SacramentCalendarFilters,
+    SacramentCalendarMetrics,
+} from '@/Components/SacramentCalendarBoard';
 import DataTable, {
     DataTableColumn,
     DataTableFilterField,
@@ -10,8 +14,9 @@ import DataTable, {
     DataTablePagination,
     DataTableState,
 } from '@/Components/DataTable';
-import { Clergy, PageProps, SacramentSchedule, ScheduleStatus, Venue } from '@/types';
-import RecordCashPaymentModal from '@/Components/RecordCashPaymentModal';
+import TableRowActions from '@/Components/TableRowActions';
+import type { TableRowOverflowItem } from '@/Components/TableRowActions';
+import { Clergy, PageProps, Parish, SacramentSchedule, ScheduleStatus, Venue } from '@/types';
 import {
     parseSacramentDate,
     formatSacramentDate,
@@ -44,10 +49,25 @@ import {
     Church,
     CreditCard,
     Receipt,
+    Ban,
+    SlidersHorizontal,
 } from 'lucide-react';
 
 interface PaginatedData<T> extends DataTablePagination {
     data: T[];
+}
+
+interface CanonicalSlot {
+    book_number: number;
+    page_number: number;
+    entry_number: number;
+}
+
+interface CalendarDataProp {
+    schedules: SacramentSchedule[];
+    parishes: Parish[];
+    filters: SacramentCalendarFilters;
+    metrics?: SacramentCalendarMetrics;
 }
 
 interface Props extends PageProps {
@@ -55,6 +75,8 @@ interface Props extends PageProps {
     venues: Venue[];
     clergy: Clergy[];
     nextOrNumber?: string;
+    nextCanonicalSlots?: Record<string, CanonicalSlot>;
+    calendarData?: CalendarDataProp;
     filters: {
         search?: string;
         status?: string;
@@ -90,7 +112,10 @@ export default function Index({
     tableState,
     groupSummaries = [],
     nextOrNumber,
+    nextCanonicalSlots = {},
+    calendarData,
 }: Props) {
+    const pageErrors = (usePage<PageProps>().props.errors || {}) as Record<string, string>;
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelReason, setCancelReason] = useState('');
     const [viewingSchedule, setViewingSchedule] = useState<SacramentSchedule | null>(null);
@@ -250,11 +275,13 @@ export default function Index({
     };
 
     const openCompleteModal = (schedule: SacramentSchedule) => {
+        const slotKey = `${schedule.parish_id}:${schedule.sacrament_type}`;
+        const suggested = nextCanonicalSlots[slotKey];
         setCompletingSchedule(schedule);
         setCompletionForm({
-            book_number: '1',
-            page_number: '1',
-            entry_number: '1',
+            book_number: String(suggested?.book_number ?? 1),
+            page_number: String(suggested?.page_number ?? 1),
+            entry_number: String(suggested?.entry_number ?? 1),
         });
     };
 
@@ -265,13 +292,21 @@ export default function Index({
             return;
         }
 
-        router.post(`/schedules/${completingSchedule.id}/status`, {
-            status: 'completed',
-            book_number: parseInt(completionForm.book_number),
-            page_number: parseInt(completionForm.page_number),
-            entry_number: parseInt(completionForm.entry_number),
-        });
-        setCompletingSchedule(null);
+        router.post(
+            `/schedules/${completingSchedule.id}/status`,
+            {
+                status: 'completed',
+                book_number: parseInt(completionForm.book_number, 10),
+                page_number: parseInt(completionForm.page_number, 10),
+                entry_number: parseInt(completionForm.entry_number, 10),
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setCompletingSchedule(null);
+                },
+            }
+        );
     };
 
     const handleFilter = (updates: Partial<typeof filters>) => {
@@ -306,13 +341,35 @@ export default function Index({
         }
     };
 
-    // Cash Payment Modal state
+    // Sub-tab defaults to Calendar View unless list/payments query params are active
     const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    const [activeTab, setActiveTab] = useState<'schedules' | 'payments'>(
-        urlParams?.get('tab') === 'payments' ? 'payments' : 'schedules'
+    const tabParam = urlParams?.get('tab');
+    const hasListQuery = Boolean(
+        urlParams?.get('search') ||
+            urlParams?.get('sort') ||
+            urlParams?.get('group_by') ||
+            urlParams?.get('page') ||
+            urlParams?.get('per_page') ||
+            urlParams?.get('clergy_id') ||
+            urlParams?.get('payment_status') ||
+            urlParams?.get('date') ||
+            urlParams?.get('date_from') ||
+            urlParams?.get('date_to')
     );
-    const [cashPaymentSchedule, setCashPaymentSchedule] = useState<SacramentSchedule | null>(null);
-    const [selectedPaymentSacrament, setSelectedPaymentSacrament] = useState<string>('all');
+    const [activeTab, setActiveTab] = useState<'calendar' | 'schedules'>(
+        tabParam === 'list' || (tabParam !== 'calendar' && hasListQuery)
+            ? 'schedules'
+            : 'calendar'
+    );
+
+    const switchMainTab = (nextTab: 'calendar' | 'schedules') => {
+        setActiveTab(nextTab);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', nextTab === 'schedules' ? 'list' : nextTab);
+            window.history.replaceState({}, '', url.toString());
+        }
+    };
 
     return (
         <PortalLayout
@@ -323,7 +380,7 @@ export default function Index({
             <Head title="Sacrament Schedules - RCAL PIMS" />
 
             {/* Non-negotiable invariant indicator banner */}
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-center justify-between text-xs text-amber-900 mb-5 shadow-xs">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 mb-5 shadow-xs">
                 <div className="flex items-center gap-2.5">
                     <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>
@@ -347,12 +404,24 @@ export default function Index({
                 </div>
             </div>
 
-            {/* Sub-Navigation Tabs */}
-            <div className="flex items-center gap-2 border-b border-slate-200 mb-5 pb-2">
+            {/* Sub-Navigation Tabs: Calendar View first, then Appointments List */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 mb-5 pb-2">
                 <button
                     type="button"
-                    onClick={() => setActiveTab('schedules')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+                    onClick={() => switchMainTab('calendar')}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        activeTab === 'calendar'
+                            ? 'bg-amber-500 text-slate-950 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                >
+                    <CalendarDays className="w-4 h-4" />
+                    <span>Calendar View</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => switchMainTab('schedules')}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                         activeTab === 'schedules'
                             ? 'bg-amber-500 text-slate-950 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -361,25 +430,6 @@ export default function Index({
                     <FileText className="w-4 h-4" />
                     <span>Appointments List</span>
                 </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('payments')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-                        activeTab === 'payments'
-                            ? 'bg-amber-500 text-slate-950 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                    }`}
-                >
-                    <Receipt className="w-4 h-4 text-emerald-600" />
-                    <span>Payment Records (Cash)</span>
-                </button>
-                <Link
-                    href="/schedules/calendar"
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                >
-                    <CalendarDays className="w-4 h-4 text-amber-600" />
-                    <span>Calendar View</span>
-                </Link>
                 <Link
                     href="/schedules/settings"
                     className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
@@ -389,157 +439,20 @@ export default function Index({
                 </Link>
             </div>
 
-            {activeTab === 'payments' ? (
-                <div className="space-y-5">
-                    <DataTable<SacramentSchedule>
-                        title={
-                            <>
-                                <Receipt className="w-4 h-4 text-emerald-600" />
-                                <span>Cash Payment Records Ledger</span>
-                            </>
+            {activeTab === 'calendar' ? (
+                <SacramentCalendarBoard
+                    schedules={calendarData?.schedules || []}
+                    parishes={calendarData?.parishes || []}
+                    filters={
+                        calendarData?.filters || {
+                            year: new Date().getFullYear(),
+                            month: new Date().getMonth() + 1,
                         }
-                        headerRight={
-                            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
-                                <span className="text-[11px] text-emerald-800 font-semibold uppercase">Total Recorded:</span>
-                                <span className="font-serif font-bold text-emerald-900 text-sm">
-                                    ₱
-                                    {schedules.data
-                                        .filter((s) => s.payment_status === 'paid')
-                                        .filter((s) => selectedPaymentSacrament === 'all' || s.sacrament_type === selectedPaymentSacrament)
-                                        .reduce((acc, curr) => acc + Number(curr.payment_amount || 0), 0)
-                                        .toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                            </div>
-                        }
-                        toolbarTopSlot={
-                            <div className="flex items-center gap-2 flex-wrap pb-2 border-b border-slate-100">
-                                <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mr-1">
-                                    Filter by Sacrament:
-                                </span>
-                                {['all', 'baptism', 'confirmation', 'marriage', 'funeral', 'blessing'].map((sac) => (
-                                    <button
-                                        key={sac}
-                                        type="button"
-                                        onClick={() => setSelectedPaymentSacrament(sac)}
-                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition cursor-pointer ${
-                                            selectedPaymentSacrament === sac
-                                                ? 'bg-slate-900 text-white shadow-xs'
-                                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                        }`}
-                                    >
-                                        {sac}
-                                    </button>
-                                ))}
-                            </div>
-                        }
-                        mode="client"
-                        data={schedules.data
-                            .filter((s) => selectedPaymentSacrament === 'all' || s.sacrament_type === selectedPaymentSacrament)
-                            .filter((s) => s.payment_status === 'paid' || Boolean(s.payment_reference))}
-                        rowKey={(s) => s.id}
-                        searchPlaceholder="Search OR #, candidate, receiver..."
-                        itemLabel="payments"
-                        groupOptions={[
-                            {
-                                value: 'sacrament_type',
-                                label: 'Sacrament',
-                                getGroup: (s) => ({
-                                    key: s.sacrament_type || 'other',
-                                    label: (s.sacrament_type || 'Other').toUpperCase(),
-                                }),
-                            },
-                            {
-                                value: 'paid_at',
-                                label: 'Payment Date',
-                                getGroup: (s) => {
-                                    const d = (s.paid_at || s.created_at || '').slice(0, 10);
-                                    return { key: d || '__none__', label: d || 'Undated' };
-                                },
-                            },
-                        ]}
-                        renderGroupMetrics={(_, groupRows) => {
-                            const sum = groupRows.reduce((acc, s) => acc + Number(s.payment_amount || 0), 0);
-                            return (
-                                <span className="font-mono text-emerald-700 font-bold">
-                                    Total: ₱{sum.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                            );
-                        }}
-                        columns={[
-                            {
-                                key: 'payment_reference',
-                                label: 'OR / Ref No.',
-                                sortable: true,
-                                cellClassName: 'font-mono font-bold text-slate-900',
-                                render: (s) => s.payment_reference || 'N/A',
-                            },
-                            {
-                                key: 'sacrament_type',
-                                label: 'Sacrament',
-                                sortable: true,
-                                render: (s) => (
-                                    <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold capitalize">
-                                        {s.sacrament_type}
-                                    </span>
-                                ),
-                            },
-                            {
-                                key: 'requester_name',
-                                label: 'Requester / Candidate',
-                                sortable: true,
-                                cellClassName: 'font-medium',
-                                sortAccessor: (s) => s.requester_name || s.title,
-                                render: (s) => s.requester_name || s.title,
-                            },
-                            {
-                                key: 'payment_amount',
-                                label: 'Amount Paid',
-                                sortable: true,
-                                align: 'right',
-                                cellClassName: 'font-bold text-emerald-700 font-mono',
-                                sortAccessor: (s) => Number(s.payment_amount || 0),
-                                render: (s) =>
-                                    `₱${Number(s.payment_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-                            },
-                            {
-                                key: 'paid_at',
-                                label: 'Payment Date',
-                                sortable: true,
-                                cellClassName: 'text-xs text-slate-600',
-                                sortAccessor: (s) => s.paid_at || s.created_at,
-                                render: (s) => s.paid_at || new Date(s.created_at).toLocaleDateString(),
-                            },
-                            {
-                                key: 'cashier',
-                                label: 'Cashier / Staff',
-                                cellClassName: 'text-xs text-slate-700',
-                                render: (s) => {
-                                    const match = s.payment_notes?.match(/Received by: ([^•]+)/);
-                                    const receiver = match
-                                        ? match[1].trim()
-                                        : s.payment_recorder?.display_name || s.payment_recorder?.username || 'Parish Staff';
-                                    const initials = getParishInitials(s.parish?.name || auth?.user?.home_parish_name);
-                                    return (
-                                        <span>
-                                            <strong className="text-slate-900">{receiver}</strong> -{' '}
-                                            <span className="font-bold text-amber-800">{initials}</span>
-                                        </span>
-                                    );
-                                },
-                            },
-                            {
-                                key: 'payment_status',
-                                label: 'Status',
-                                align: 'center',
-                                render: () => (
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                                        Paid (Cash)
-                                    </span>
-                                ),
-                            },
-                        ]}
-                    />
-                </div>
+                    }
+                    metrics={calendarData?.metrics}
+                    endpoint="/schedules"
+                    usePrefixedParams
+                />
             ) : (
                 <DataTable<SacramentSchedule>
                     title={
@@ -553,6 +466,7 @@ export default function Index({
                     rowKey={(s) => s.id}
                     mode="server"
                     endpoint="/schedules"
+                    extraParams={{ tab: 'list' }}
                     filters={filters}
                     tableState={tableState}
                     searchPlaceholder="Search ceremony, requester, OR #, staff notes..."
@@ -697,7 +611,7 @@ export default function Index({
                     pagination={schedules}
                     itemLabel="appointments"
                     emptyTitle="No sacrament appointments found for the selected criteria."
-                    onResetAll={() => router.get('/schedules', {}, { preserveState: true, replace: true })}
+                    onResetAll={() => router.get('/schedules', { tab: 'list' }, { preserveState: true, replace: true })}
                     columns={[
                         {
                             key: 'starts_at',
@@ -866,59 +780,62 @@ export default function Index({
                             label: 'Actions',
                             align: 'right',
                             hideable: false,
+                            headerClassName: 'sticky right-0 z-20 min-w-[88px] bg-slate-50 border-l border-slate-200',
+                            cellClassName: 'sticky right-0 z-10 whitespace-nowrap min-w-[88px] bg-white border-l border-slate-200',
                             render: (schedule) => {
                                 const isCompletedWithoutRecord = schedule.status === 'completed' && !schedule.record_id;
+                                const isScheduledOrConfirmed =
+                                    schedule.status === 'scheduled' || schedule.status === 'confirmed';
+                                const canProcess =
+                                    schedule.status !== 'completed' && schedule.status !== 'cancelled';
+                                const canCancel =
+                                    schedule.status !== 'cancelled' && schedule.status !== 'completed';
+                                const actions: TableRowOverflowItem[] = [
+                                    {
+                                        key: 'view',
+                                        label: 'View',
+                                        icon: <Eye className="w-3.5 h-3.5" />,
+                                        onClick: () => setViewingSchedule(schedule),
+                                    },
+                                ];
+
+                                if (isScheduledOrConfirmed) {
+                                    actions.push({
+                                        key: 'complete',
+                                        label: 'Complete',
+                                        icon: <BookOpen className="w-3.5 h-3.5" />,
+                                        onClick: () => openCompleteModal(schedule),
+                                    });
+                                } else if (isCompletedWithoutRecord) {
+                                    actions.push({
+                                        key: 'transcribe',
+                                        label: 'Transcribe',
+                                        icon: <BookOpen className="w-3.5 h-3.5" />,
+                                        onClick: () => openCompleteModal(schedule),
+                                    });
+                                } else if (canProcess) {
+                                    actions.push({
+                                        key: 'process',
+                                        label: 'Process',
+                                        icon: <SlidersHorizontal className="w-3.5 h-3.5" />,
+                                        onClick: () => openProcessModal(schedule),
+                                    });
+                                }
+
+                                if (canCancel) {
+                                    actions.push({
+                                        key: 'cancel',
+                                        label: schedule.status === 'requested' ? 'Reject Request' : 'Cancel Schedule',
+                                        icon: <Ban className="w-3.5 h-3.5" />,
+                                        onClick: () => setCancellingId(schedule.id),
+                                        tone: 'danger',
+                                    });
+                                }
+
                                 return (
-                                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                                        <button
-                                            type="button"
-                                            onClick={() => setViewingSchedule(schedule)}
-                                            className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium transition-colors cursor-pointer"
-                                        >
-                                            View
-                                        </button>
-
-                                        {schedule.status !== 'completed' && schedule.status !== 'cancelled' && (
-                                            <button
-                                                type="button"
-                                                onClick={() => openProcessModal(schedule)}
-                                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] transition-colors shadow-2xs cursor-pointer"
-                                            >
-                                                Process
-                                            </button>
-                                        )}
-
-                                        {(schedule.status === 'scheduled' || schedule.status === 'confirmed') && (
-                                            <button
-                                                type="button"
-                                                onClick={() => openCompleteModal(schedule)}
-                                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-[11px] transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-                                            >
-                                                <BookOpen className="w-3 h-3" />
-                                                Complete
-                                            </button>
-                                        )}
-
-                                        {isCompletedWithoutRecord && (
-                                            <button
-                                                type="button"
-                                                onClick={() => openCompleteModal(schedule)}
-                                                className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-medium cursor-pointer"
-                                            >
-                                                Transcribe
-                                            </button>
-                                        )}
-
-                                        {schedule.status !== 'cancelled' && schedule.status !== 'completed' && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setCancellingId(schedule.id)}
-                                                className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[11px] transition-colors cursor-pointer"
-                                            >
-                                                {schedule.status === 'requested' ? 'Reject' : 'Cancel'}
-                                            </button>
-                                        )}
-                                    </div>
+                                    <TableRowActions overflowItems={actions} overflowLabel="Schedule actions">
+                                        <span className="sr-only">Actions</span>
+                                    </TableRowActions>
                                 );
                             },
                         },
@@ -948,6 +865,42 @@ export default function Index({
                                 <XCircle className="w-5 h-5" />
                             </button>
                         </div>
+
+                        {/* Payment CTA strip — shown at top when not yet paid */}
+                        {viewingSchedule.payment_status !== 'paid' && viewingSchedule.status !== 'cancelled' && (
+                            <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+                                <div className="flex items-center gap-2 text-xs text-emerald-900">
+                                    <Receipt className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>
+                                        Payment status:{' '}
+                                        <strong className="uppercase">{viewingSchedule.payment_status?.replace(/_/g, ' ') || 'UNPAID'}</strong>
+                                    </span>
+                                </div>
+                                <Link
+                                    href={`/ledger?open=receipt&schedule_id=${viewingSchedule.id}&contact_name=${encodeURIComponent(viewingSchedule.requester_name || '')}&description=${encodeURIComponent(`${viewingSchedule.sacrament_type?.toUpperCase()} – ${viewingSchedule.title}`)}&amount=${encodeURIComponent(String(viewingSchedule.amount ?? viewingSchedule.donation_amount ?? viewingSchedule.specific_data?.amount ?? viewingSchedule.specific_data?.donation_amount ?? ''))}`}
+                                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                >
+                                    <Receipt className="w-3.5 h-3.5" />
+                                    <span>Record Payment in Ledger</span>
+                                </Link>
+                            </div>
+                        )}
+                        {viewingSchedule.payment_status === 'paid' && (
+                            <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center gap-2 text-xs text-emerald-800 font-bold shrink-0">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                <span>Payment Verified &amp; Recorded</span>
+                                {viewingSchedule.payment_receipt_path && (
+                                    <a
+                                        href={`/schedules/${viewingSchedule.id}/receipt`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="ml-2 text-amber-700 underline font-semibold hover:text-amber-800"
+                                    >
+                                        View Receipt ↗
+                                    </a>
+                                )}
+                            </div>
+                        )}
 
                         <div className="p-6 space-y-5 overflow-y-auto">
 
@@ -1264,65 +1217,16 @@ export default function Index({
                                 )}
                             </div>
 
-                            {/* Staff Notes & Checklist Status */}
+                            {/* Staff Notes */}
                             {viewingSchedule.staff_notes && (
                                 <div className="sm:col-span-2 bg-amber-50/60 border border-amber-200 p-3 rounded-xl">
                                     <strong className="text-amber-900 block mb-1">Staff Notes / Reminders Sent:</strong>
                                     <p className="text-amber-950 whitespace-pre-wrap">{viewingSchedule.staff_notes}</p>
                                 </div>
                             )}
-
-                            {/* Payment Info & Receipt Review */}
-                            <div className="sm:col-span-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-                                <h4 className="font-bold text-slate-800 border-b pb-1">Payment &amp; Receipt Verification</h4>
-                                <div className="grid grid-cols-2 gap-2 text-xs">
-                                    <p><strong>Method:</strong> {viewingSchedule.payment_method || 'N/A'}</p>
-                                    <p>
-                                        <strong>Status:</strong>{' '}
-                                        <span className="uppercase font-bold text-slate-900">
-                                            {viewingSchedule.payment_status?.replace(/_/g, ' ') || 'UNPAID'}
-                                        </span>
-                                    </p>
-                                </div>
-
-                                {viewingSchedule.payment_receipt_path && (
-                                    <div className="pt-1">
-                                        <a
-                                            href={`/schedules/${viewingSchedule.id}/receipt`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="text-xs text-amber-700 underline font-semibold hover:text-amber-800"
-                                        >
-                                            View Uploaded Payment Receipt (Secure)
-                                        </a>
-                                    </div>
-                                )}
-
-                                {viewingSchedule.payment_status !== 'paid' ? (
-                                    <div className="pt-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const sch = viewingSchedule;
-                                                setViewingSchedule(null);
-                                                setCashPaymentSchedule(sch);
-                                            }}
-                                            className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-                                        >
-                                            <Receipt className="w-3.5 h-3.5" />
-                                            <span>Record Cash Payment (OR #)</span>
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div className="pt-2 text-xs text-emerald-800 font-bold flex items-center gap-1.5">
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                        <span>Payment Verified &amp; Recorded</span>
-                                    </div>
-                                )}
-                            </div>
                         </div>
 
-                        <div className="flex justify-between items-center pt-3 border-t border-slate-200">
+                        <div className="flex justify-between items-center px-6 py-4 border-t border-slate-200 shrink-0">
                             <button
                                 onClick={() => {
                                     const sch = viewingSchedule;
@@ -2257,8 +2161,15 @@ export default function Index({
                         <div className="p-6 space-y-4 overflow-y-auto">
 
                         <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed">
-                            <strong>Mandatory Canonical Requirement:</strong> The parish staff must first handwrite this sacramental entry into the parish canonical register book. Enter the physical citation details below to complete the transcription.
+                            <strong>Mandatory Canonical Requirement:</strong> The parish staff must first handwrite this sacramental entry into the parish canonical register book. The next open register coordinates are pre-filled automatically below and may be adjusted if needed.
                         </div>
+
+                        {(pageErrors.entry_number || pageErrors.book_number || pageErrors.page_number) && (
+                            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-semibold flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                <span>{pageErrors.entry_number || pageErrors.page_number || pageErrors.book_number}</span>
+                            </div>
+                        )}
 
                         <div className="grid grid-cols-3 gap-3">
                             <div>
@@ -2471,14 +2382,6 @@ export default function Index({
                     </div>
                 </div>
             )}
-
-            {/* Cash Payment Prompt Modal */}
-            <RecordCashPaymentModal
-                isOpen={!!cashPaymentSchedule}
-                onClose={() => setCashPaymentSchedule(null)}
-                schedule={cashPaymentSchedule}
-                suggestedOrNumber={nextOrNumber}
-            />
 
         </PortalLayout>
     );

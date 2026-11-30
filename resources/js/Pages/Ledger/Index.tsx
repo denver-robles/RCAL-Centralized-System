@@ -79,7 +79,14 @@ export default function LedgerIndex({
     kpis,
     currentParish,
 }: Props) {
-    const [activeForm, setActiveForm] = useState<'receipt' | 'check' | null>(null);
+    // Auto-open receipt form when redirected from schedules with ?open=receipt
+    const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const prefillContactName = urlParams?.get('contact_name') ?? '';
+    const prefillDescription = urlParams?.get('description') ?? '';
+    const prefillAmount = urlParams?.get('amount') ?? '';
+    const shouldAutoOpenReceipt = urlParams?.get('open') === 'receipt';
+
+    const [activeForm, setActiveForm] = useState<'receipt' | 'check' | null>(shouldAutoOpenReceipt ? 'receipt' : null);
     const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
 
     const formatCurrency = (amount: number | string | undefined) => {
@@ -512,6 +519,9 @@ export default function LedgerIndex({
                         <OfficialReceiptForm
                             accounts={accounts}
                             initialReferenceNo={suggestedOr}
+                            initialContactName={prefillContactName}
+                            initialDescription={prefillDescription}
+                            initialAmount={prefillAmount}
                             submitUrl="/ledger/transactions"
                             onCancel={() => setActiveForm(null)}
                             onSuccess={() => setActiveForm(null)}
