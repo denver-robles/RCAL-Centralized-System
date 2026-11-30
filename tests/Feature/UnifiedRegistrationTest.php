@@ -298,6 +298,7 @@ class UnifiedRegistrationTest extends TestCase
 
         $user = User::where('email', 'clara.santos@test.ph')->first();
         $this->assertNotNull($user);
+        $this->assertSame('+639179876543', $user->phone);
         $this->assertEquals('Clara', $user->first_name);
         $this->assertEquals('Santos', $user->last_name);
         $this->assertEquals('verified', $user->identity_status);
@@ -311,6 +312,25 @@ class UnifiedRegistrationTest extends TestCase
             'user_id' => $user->id,
             'action' => AuditActionEnum::CREATE->value,
         ]);
+    }
+
+    public function test_registration_rejects_non_philippine_mobile_numbers(): void
+    {
+        $response = $this->post('/register', [
+            'first_name' => 'Clara',
+            'last_name' => 'Santos',
+            'email' => 'invalid.phone@test.ph',
+            'phone' => '12345678901',
+            'home_parish_id' => $this->parish->id,
+            'password' => 'SecurePass123!',
+            'password_confirmation' => 'SecurePass123!',
+            'privacy_consent' => true,
+        ]);
+
+        $response->assertSessionHasErrors([
+            'phone' => 'Please enter a valid Philippine mobile number.',
+        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'invalid.phone@test.ph']);
     }
 
     public function test_registration_fails_when_face_biometrics_do_not_match(): void

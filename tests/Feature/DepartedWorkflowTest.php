@@ -109,7 +109,7 @@ class DepartedWorkflowTest extends TestCase
         $this->assertSame('Mass & Blessing for Departed - Clara Reyes Dela Cruz', $schedule->title);
         $this->assertSame('follow_up_office', $schedule->certificate_submission_mode);
         $this->assertSame('Maria Santos', $schedule->requester_name);
-        $this->assertSame('09171234567', $schedule->requester_contact);
+        $this->assertSame('+639171234567', $schedule->requester_contact);
         $this->assertSame($this->clergy->id, $schedule->requested_clergy_id);
 
         $specific = $schedule->specific_data;

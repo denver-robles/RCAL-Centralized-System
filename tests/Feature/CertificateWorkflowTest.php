@@ -275,6 +275,8 @@ class CertificateWorkflowTest extends TestCase
             'sacrament_type' => 'baptism',
             'name_on_record' => 'Maria Santos',
             'date_of_birth' => '2006-03-03',
+            'father_name' => 'Juan Santos',
+            'mother_name' => 'Maria Cruz',
             'relationship_to_owner' => 'Self',
             'purpose' => 'Personal Copy',
             'consent_given' => true,

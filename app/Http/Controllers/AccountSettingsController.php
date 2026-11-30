@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AuditActionEnum;
 use App\Models\Parish;
 use App\Models\User;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,7 +77,7 @@ class AccountSettingsController extends Controller
             'last_name' => ['nullable', 'string', 'max:60'],
             'name_suffix' => ['nullable', 'string', 'max:20'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
             'postal_address' => ['nullable', 'string', 'max:500'],
             'date_of_birth' => ['nullable', 'date'],
         ]);
@@ -101,7 +102,7 @@ class AccountSettingsController extends Controller
             'last_name' => $lastName,
             'name_suffix' => $suffix,
             'email' => strtolower(trim($validated['email'])),
-            'phone' => trim($validated['phone']),
+            'phone' => PhilippineMobileNumber::normalize($validated['phone']),
             'postal_address' => isset($validated['postal_address']) ? trim($validated['postal_address']) : null,
             'date_of_birth' => $validated['date_of_birth'] ?? null,
         ]);

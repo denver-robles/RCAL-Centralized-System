@@ -319,7 +319,7 @@ class MarriageWorkflowTest extends TestCase
         // Check fallback requester fields
         $this->assertEquals('Gabriel Alonzo', $schedule->requester_name);
         $this->assertEquals('couple@gmail.com', $schedule->requester_email);
-        $this->assertEquals('09171234567', $schedule->requester_contact);
+        $this->assertEquals('+639171234567', $schedule->requester_contact);
         $this->assertEquals('Groom', $schedule->requester_relationship);
         $this->assertEquals('Brgy. Kumintang Ilaya, Batangas City', $schedule->requester_address);
     }

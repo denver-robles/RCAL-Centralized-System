@@ -13,6 +13,7 @@ use App\Models\Parish;
 use App\Models\SacramentSchedule;
 use App\Models\SacramentSetting;
 use App\Models\ScheduleAttachment;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\DocumentWorkflowService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,79 @@ use Inertia\Response;
 
 class PortalController extends Controller
 {
+    private const PERSON_NAME_PATTERN = '/^(?=.*\p{L})[\p{L}\p{M}\d\s.\x27’&(),\-]+$/u';
+
+    private const LETTER_PATTERN = '/\p{L}/u';
+
+    private const SCHEDULE_NAME_FIELDS = [
+        'child_name',
+        'name_to_be_baptized',
+        'candidate_name',
+        'father_name',
+        'mother_name',
+        'candidate_father_name',
+        'candidate_mother_name',
+        'godfather_name',
+        'godmother_name',
+        'godparent_name',
+        'groom_name',
+        'bride_name',
+        'groom_father_name',
+        'groom_mother_name',
+        'bride_father_name',
+        'bride_mother_name',
+        'witnesses',
+        'informant_name',
+        'spouse_name',
+        'deceased_name',
+        'representative_name',
+        'onsite_contact_name',
+        'guest_priest_name',
+        'requested_guest_priest_name',
+        'sponsored_thanksgiving_of',
+        'sponsored_wedding_anniversary_of',
+        'sponsored_birthday_of',
+    ];
+
+    private const SCHEDULE_PLACE_FIELDS = [
+        'place_of_birth',
+        'birthplace',
+        'father_pob',
+        'mother_pob',
+        'godfather_pob',
+        'godmother_pob',
+        'groom_pob',
+        'bride_pob',
+    ];
+
+    private const SCHEDULE_ADDRESS_FIELDS = [
+        'address',
+        'candidate_address',
+        'father_address',
+        'mother_address',
+        'groom_address',
+        'bride_address',
+        'godfather_address',
+        'godmother_address',
+        'deceased_address',
+        'representative_address',
+        'complete_address',
+    ];
+
+    private const SCHEDULE_DATE_OF_BIRTH_FIELDS = [
+        'dob',
+        'candidate_dob',
+        'father_dob',
+        'mother_dob',
+        'groom_dob',
+        'bride_dob',
+    ];
+
+    private const SCHEDULE_CONTACT_FIELDS = [
+        'informant_contact',
+        'onsite_contact_number',
+    ];
+
     public function __construct(
         protected DocumentWorkflowService $workflowService
     ) {}
@@ -51,6 +125,8 @@ class PortalController extends Controller
                 'sacrament_type' => $cert->record?->sacrament_type ?? SacramentTypeEnum::BAPTISM,
                 'name_on_record' => $cert->record?->person?->full_name ?? $cert->requester_name,
                 'date_of_birth' => $cert->record?->person?->date_of_birth ?? now()->subYears(20)->toDateString(),
+                'father_name' => $cert->record?->person?->father_name,
+                'mother_name' => $cert->record?->person?->mother_name,
                 'date_of_sacrament' => $cert->record?->event_date,
                 'place_of_sacrament' => $cert->record?->originatingParish?->name,
                 'relationship_to_owner' => 'Requester',
@@ -130,15 +206,24 @@ class PortalController extends Controller
         $validated = $request->validate([
             'targeted_parish_id' => ['nullable', 'integer', 'exists:parishes,id'],
             'sacrament_type' => ['required', 'string', 'in:baptism,confirmation,marriage,death'],
-            'name_on_record' => ['required', 'string', 'max:255'],
-            'date_of_birth' => ['required', 'date'],
+            'name_on_record' => ['required', 'string', 'max:160', 'regex:'.self::PERSON_NAME_PATTERN],
+            'date_of_birth' => ['required', 'date', 'before_or_equal:today'],
+            'father_name' => ['required', 'string', 'max:160', 'regex:'.self::PERSON_NAME_PATTERN],
+            'mother_name' => ['required', 'string', 'max:160', 'regex:'.self::PERSON_NAME_PATTERN],
             'date_of_sacrament' => ['nullable', 'date'],
-            'place_of_sacrament' => ['nullable', 'string', 'max:255'],
-            'parents_or_spouse' => ['nullable', 'string', 'max:255'],
+            'place_of_sacrament' => ['nullable', 'string', 'max:255', 'regex:'.self::LETTER_PATTERN],
+            'parents_or_spouse' => ['nullable', 'string', 'max:255', 'regex:'.self::PERSON_NAME_PATTERN],
             'relationship_to_owner' => ['required', 'string', 'max:100'],
             'purpose' => ['required', 'string', 'max:500'],
             'consent_given' => ['required', 'accepted'],
             'id_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ], [
+            'name_on_record.regex' => 'Enter a name using letters and common name punctuation.',
+            'date_of_birth.before_or_equal' => 'Date of birth cannot be in the future.',
+            'father_name.regex' => 'Enter the father’s full name using letters and common name punctuation.',
+            'mother_name.regex' => 'Enter the mother’s full name using letters and common name punctuation.',
+            'place_of_sacrament.regex' => 'Enter a place that includes at least one letter.',
+            'parents_or_spouse.regex' => 'Enter a valid spouse or additional parent name.',
         ]);
 
         $user = $request->user();
@@ -199,12 +284,12 @@ class PortalController extends Controller
 
         $isCustomSacrament = $isBaptism || $isConfirmation || $isMatrimony || $isFuneral || $isSponsoredMass || $isBoneTransfer || $isBlessing;
 
-        $validated = $request->validate([
-            'requester_name' => [$isCustomSacrament ? 'nullable' : 'required', 'string', 'max:160'],
-            'requester_contact' => ['required', 'string', 'max:255'],
+        $validationRules = [
+            'requester_name' => [$isCustomSacrament ? 'nullable' : 'required', 'string', 'max:160', 'regex:'.self::PERSON_NAME_PATTERN],
+            'requester_contact' => ['required', 'string', 'max:255', new PhilippineMobileNumber],
             'requester_email' => [$isCustomSacrament ? 'nullable' : 'required', 'nullable', 'email', 'max:160'],
             'requester_relationship' => [$isCustomSacrament ? 'nullable' : 'required', 'string', 'max:100'],
-            'requester_address' => [$isCustomSacrament ? 'nullable' : 'required', 'string'],
+            'requester_address' => [$isCustomSacrament ? 'nullable' : 'required', 'string', 'regex:'.self::LETTER_PATTERN],
             'parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'sacrament_type' => ['required', 'string'],
             'starts_at' => [$isConfirmation ? 'nullable' : 'required', 'date'],
@@ -212,7 +297,37 @@ class PortalController extends Controller
             'requested_clergy_id' => ['nullable', 'integer', 'exists:clergy,id'],
             'certificate_submission_mode' => ['nullable', 'string', 'in:online,follow_up_office'],
             'specific_data' => ['nullable', 'array'],
+        ];
+        foreach (self::SCHEDULE_NAME_FIELDS as $field) {
+            $validationRules["specific_data.{$field}"] = ['nullable', 'string', 'regex:'.self::PERSON_NAME_PATTERN];
+        }
+        foreach (self::SCHEDULE_PLACE_FIELDS as $field) {
+            $validationRules["specific_data.{$field}"] = ['nullable', 'string', 'regex:'.self::LETTER_PATTERN];
+        }
+        foreach (self::SCHEDULE_ADDRESS_FIELDS as $field) {
+            $validationRules["specific_data.{$field}"] = ['nullable', 'string', 'regex:'.self::LETTER_PATTERN];
+        }
+        foreach (self::SCHEDULE_DATE_OF_BIRTH_FIELDS as $field) {
+            $validationRules["specific_data.{$field}"] = ['nullable', 'date', 'before_or_equal:today'];
+        }
+        foreach (self::SCHEDULE_CONTACT_FIELDS as $field) {
+            $validationRules["specific_data.{$field}"] = ['nullable', 'string', new PhilippineMobileNumber];
+        }
+
+        $validated = $request->validate($validationRules, [
+            'requester_name.regex' => 'Enter a name using letters and common name punctuation.',
+            'requester_address.regex' => 'Enter an address that includes at least one letter.',
+            'specific_data.*.regex' => 'Enter valid letters and common punctuation for this name, place, or address.',
+            'specific_data.*.before_or_equal' => 'Date of birth cannot be in the future.',
         ]);
+        $validated['requester_contact'] = PhilippineMobileNumber::normalize($validated['requester_contact']);
+        $specificData = $request->input('specific_data', []);
+        foreach (self::SCHEDULE_CONTACT_FIELDS as $field) {
+            if (isset($specificData[$field]) && is_string($specificData[$field])) {
+                $specificData[$field] = PhilippineMobileNumber::normalize($specificData[$field]);
+            }
+        }
+        $validated['specific_data'] = $specificData;
 
         // Validate allowed days for the selected parish and sacrament (if date is supplied)
         if (! empty($validated['starts_at'])) {

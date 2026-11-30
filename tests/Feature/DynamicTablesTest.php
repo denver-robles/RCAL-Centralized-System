@@ -19,7 +19,9 @@ use App\Models\Transaction;
 use App\Models\TransactionLine;
 use App\Models\User;
 use App\Models\Vicariate;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -111,6 +113,33 @@ class DynamicTablesTest extends TestCase
             ->where('records.data.0.sacrament_type', 'baptism')
             ->where('records.data.1.sacrament_type', 'confirmation')
         );
+    }
+
+    public function test_record_group_summary_does_not_select_ungrouped_record_columns(): void
+    {
+        $person = Person::create(['first_name' => 'Group', 'last_name' => 'Summary', 'sex' => 'male']);
+        SacramentalRecord::create([
+            'originating_parish_id' => $this->parish->id,
+            'person_id' => $person->id,
+            'sacrament_type' => SacramentTypeEnum::BAPTISM,
+            'event_date' => '2025-05-10',
+            'book_number' => 1,
+            'page_number' => 1,
+            'entry_number' => 1,
+            'status' => 'registered',
+        ]);
+
+        $groupSummarySql = null;
+        DB::listen(function (QueryExecuted $query) use (&$groupSummarySql): void {
+            if (str_contains($query->sql, 'group_count')) {
+                $groupSummarySql = strtolower(str_replace('"', '', $query->sql));
+            }
+        });
+
+        $this->actingAs($this->admin)->get('/records?group_by=parish')->assertOk();
+
+        $this->assertNotNull($groupSummarySql);
+        $this->assertStringNotContainsString('sacramental_records.*', $groupSummarySql);
     }
 
     public function test_ledger_table_supports_filters_sorting_and_grouped_financial_metrics(): void

@@ -126,7 +126,7 @@ class ConfirmationWorkflowTest extends TestCase
     {
         $response = $this->actingAs($this->parishioner)->post('/portal/schedule-requests', [
             'requester_name' => 'Elena Bautista',
-            'requester_contact' => '7561122',
+            'requester_contact' => '09171234567',
             'requester_email' => 'elena.bautista@example.com',
             'requester_relationship' => 'Self',
             'requester_address' => 'Poblacion, Lipa City',
@@ -197,7 +197,7 @@ class ConfirmationWorkflowTest extends TestCase
             'sacrament_type' => 'confirmation',
             'title' => 'Confirmation Request - Gabriel Mercado',
             'starts_at' => null,
-            'requester_contact' => '09179876543',
+            'requester_contact' => '+639179876543',
             'certificate_submission_mode' => 'follow_up_office',
             'status' => ScheduleStatusEnum::REQUESTED->value,
         ]);

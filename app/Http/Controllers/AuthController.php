@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Mail\NewPasswordGeneratedMail;
 use App\Models\Parish;
 use App\Models\User;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\AuditService;
 use App\Services\IdentityVerificationService;
 use Illuminate\Http\JsonResponse;
@@ -583,7 +584,7 @@ class AuthController extends Controller
             'name_suffix' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', new PhilippineMobileNumber],
             'home_parish_id' => ['required', 'integer', 'exists:parishes,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'privacy_consent' => ['accepted'],
@@ -594,6 +595,7 @@ class AuthController extends Controller
         ], [
             'email.unique' => 'This email address is already registered. Please sign in or use a different email.',
         ]);
+        $validated['phone'] = PhilippineMobileNumber::normalize($validated['phone']);
 
         $fingerprint = $this->buildIdVerificationFingerprint(
             $validated['id_image'],
@@ -677,7 +679,7 @@ class AuthController extends Controller
                 'role' => RoleEnum::PARISHIONER,
                 'password' => Hash::make($validated['password']),
                 'home_parish_id' => $validated['home_parish_id'],
-                'phone' => trim($validated['phone']),
+                'phone' => $validated['phone'],
                 'is_active' => true,
                 'identity_status' => 'verified',
                 'id_verified_at' => now(),

@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import FormActions from '@/Components/FormActions';
 import { PageProps, Parish, SacramentType } from '@/types';
 import { FileText, ShieldCheck, AlertCircle } from 'lucide-react';
+import { containsLetter, getLocalDateString, isValidPersonName } from '@/utils/portalValidation';
 
 interface Props extends PageProps {
     parishes: Parish[];
@@ -15,6 +16,8 @@ export default function RequestCreate({ parishes }: Props) {
         sacrament_type: 'baptism' as SacramentType,
         name_on_record: '',
         date_of_birth: '',
+        father_name: '',
+        mother_name: '',
         date_of_sacrament: '',
         place_of_sacrament: '',
         parents_or_spouse: '',
@@ -23,11 +26,39 @@ export default function RequestCreate({ parishes }: Props) {
         consent_given: false,
         id_document: null as File | null,
     });
-    
-    const today = new Date().toISOString().split('T')[0];
+
+    const [clientValidationError, setClientValidationError] = useState('');
+    const today = getLocalDateString();
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (!isValidPersonName(data.name_on_record)) {
+            setClientValidationError('Enter the record holder’s name using letters and common name punctuation.');
+            return;
+        }
+        if (!data.date_of_birth || data.date_of_birth > today) {
+            setClientValidationError('Enter a valid date of birth that is not in the future.');
+            return;
+        }
+        if (!isValidPersonName(data.father_name)) {
+            setClientValidationError('Enter the father’s full name using letters and common name punctuation.');
+            return;
+        }
+        if (!isValidPersonName(data.mother_name)) {
+            setClientValidationError('Enter the mother’s full name using letters and common name punctuation.');
+            return;
+        }
+        if (data.place_of_sacrament.trim() && !containsLetter(data.place_of_sacrament)) {
+            setClientValidationError('Enter a sacrament location that includes at least one letter.');
+            return;
+        }
+        if (data.parents_or_spouse.trim() && !isValidPersonName(data.parents_or_spouse)) {
+            setClientValidationError('Enter a valid spouse or additional parent name.');
+            return;
+        }
+
+        setClientValidationError('');
         post('/portal/requests', {
             forceFormData: true,
         });
@@ -56,6 +87,11 @@ export default function RequestCreate({ parishes }: Props) {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-6">
+                    {clientValidationError && (
+                        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                            {clientValidationError}
+                        </div>
+                    )}
                     {/* Step 1: Target Parish & Sacrament */}
                     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">
                         <h2 className="font-serif text-lg font-bold text-[#0b1727] flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -120,6 +156,8 @@ export default function RequestCreate({ parishes }: Props) {
                                 </label>
                                 <input
                                     type="text"
+                                    required
+                                    maxLength={160}
                                     value={data.name_on_record}
                                     onChange={(e) => setData('name_on_record', e.target.value)}
                                     placeholder="e.g. Maria Theresa Cruz Santos"
@@ -136,6 +174,7 @@ export default function RequestCreate({ parishes }: Props) {
                                 </label>
                                 <input
                                     type="date"
+                                    required
                                     max={today}
                                     value={data.date_of_birth}
                                     onChange={(e) => setData('date_of_birth', e.target.value)}
@@ -154,11 +193,13 @@ export default function RequestCreate({ parishes }: Props) {
                                 </label>
                                 <input
                                     type="date"
-                                    max={today}
                                     value={data.date_of_sacrament}
                                     onChange={(e) => setData('date_of_sacrament', e.target.value)}
                                     className="w-full bg-white border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition"
                                 />
+                                {errors.date_of_sacrament && (
+                                    <p className="text-rose-600 text-xs mt-1.5 font-medium">{errors.date_of_sacrament}</p>
+                                )}
                             </div>
 
                             <div>
@@ -172,20 +213,63 @@ export default function RequestCreate({ parishes }: Props) {
                                     placeholder="e.g. San Sebastian Cathedral, Lipa City"
                                     className="w-full bg-white border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition placeholder:text-slate-400"
                                 />
+                                {errors.place_of_sacrament && (
+                                    <p className="text-rose-600 text-xs mt-1.5 font-medium">{errors.place_of_sacrament}</p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+                                    Father’s Full Name <span className="text-rose-600">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    maxLength={160}
+                                    value={data.father_name}
+                                    onChange={(e) => setData('father_name', e.target.value)}
+                                    placeholder="Enter the father’s full name"
+                                    className="w-full bg-white border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition placeholder:text-slate-400"
+                                />
+                                {errors.father_name && (
+                                    <p className="text-rose-600 text-xs mt-1.5 font-medium">{errors.father_name}</p>
+                                )}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+                                    Mother’s Full Name <span className="text-rose-600">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    maxLength={160}
+                                    value={data.mother_name}
+                                    onChange={(e) => setData('mother_name', e.target.value)}
+                                    placeholder="Enter the mother’s full name"
+                                    className="w-full bg-white border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition placeholder:text-slate-400"
+                                />
+                                {errors.mother_name && (
+                                    <p className="text-rose-600 text-xs mt-1.5 font-medium">{errors.mother_name}</p>
+                                )}
                             </div>
                         </div>
 
                         <div>
                             <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                                Parents' Full Names (or Spouse if Marriage)
+                                Spouse or Additional Parent Details (Optional)
                             </label>
                             <input
                                 type="text"
                                 value={data.parents_or_spouse}
                                 onChange={(e) => setData('parents_or_spouse', e.target.value)}
-                                placeholder="Father's Name & Mother's Maiden Name (or Spouse's Name)"
+                                placeholder="Spouse name, if applicable"
                                 className="w-full bg-white border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition placeholder:text-slate-400"
                             />
+                            {errors.parents_or_spouse && (
+                                <p className="text-rose-600 text-xs mt-1.5 font-medium">{errors.parents_or_spouse}</p>
+                            )}
                         </div>
                     </div>
 

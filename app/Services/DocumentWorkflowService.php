@@ -209,6 +209,8 @@ class DocumentWorkflowService
                 'sacrament_type' => $data['sacrament_type'],
                 'name_on_record' => $data['name_on_record'],
                 'date_of_birth' => $data['date_of_birth'],
+                'father_name' => $data['father_name'] ?? null,
+                'mother_name' => $data['mother_name'] ?? null,
                 'date_of_sacrament' => $data['date_of_sacrament'] ?? null,
                 'place_of_sacrament' => $data['place_of_sacrament'] ?? null,
                 'parents_or_spouse' => $data['parents_or_spouse'] ?? null,

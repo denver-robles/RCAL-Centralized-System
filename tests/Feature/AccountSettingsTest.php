@@ -117,7 +117,7 @@ class AccountSettingsTest extends TestCase
 
         $this->parishioner->refresh();
         $this->assertEquals('mariatheresa@gmail.com', $this->parishioner->email);
-        $this->assertEquals('09199998888', $this->parishioner->phone);
+        $this->assertEquals('+639199998888', $this->parishioner->phone);
         $this->assertEquals('456 Cathedral Way, Lipa City, Batangas', $this->parishioner->postal_address);
         $this->assertEquals('Maria Theresa Santos', $this->parishioner->display_name);
         $this->assertEquals('Maria Theresa', $this->parishioner->first_name);
@@ -127,6 +127,27 @@ class AccountSettingsTest extends TestCase
             'subject_id' => $this->parishioner->id,
             'action' => 'update',
         ]);
+    }
+
+    public function test_profile_update_rejects_invalid_mobile_numbers_and_trims_valid_numbers(): void
+    {
+        $invalidResponse = $this->actingAs($this->parishioner)->patch('/account/settings/profile', [
+            'email' => $this->parishioner->email,
+            'phone' => '09111111111',
+        ]);
+
+        $invalidResponse->assertSessionHasErrors([
+            'phone' => 'Please enter a valid Philippine mobile number.',
+        ]);
+        $this->assertSame('09171234567', $this->parishioner->fresh()->phone);
+
+        $validResponse = $this->actingAs($this->parishioner)->patch('/account/settings/profile', [
+            'email' => $this->parishioner->email,
+            'phone' => ' +639171234567 ',
+        ]);
+
+        $validResponse->assertSessionHasNoErrors();
+        $this->assertSame('+639171234567', $this->parishioner->fresh()->phone);
     }
 
     public function test_user_can_update_username_without_changing_password(): void

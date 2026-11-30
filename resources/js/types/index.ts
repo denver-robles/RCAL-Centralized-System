@@ -225,6 +225,8 @@ export interface DocumentRequest {
     sacrament_type: SacramentType;
     name_on_record: string;
     date_of_birth: string;
+    father_name?: string | null;
+    mother_name?: string | null;
     date_of_sacrament?: string | null;
     place_of_sacrament?: string | null;
     parents_or_spouse?: string | null;

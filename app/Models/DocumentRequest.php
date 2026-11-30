@@ -20,6 +20,8 @@ class DocumentRequest extends Model
         'sacrament_type',
         'name_on_record',
         'date_of_birth',
+        'father_name',
+        'mother_name',
         'date_of_sacrament',
         'place_of_sacrament',
         'parents_or_spouse',

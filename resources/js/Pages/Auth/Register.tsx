@@ -3,6 +3,7 @@ import { Head, useForm, Link, usePage, router } from '@inertiajs/react';
 import axios from 'axios';
 import { Parish, PageProps } from '@/types';
 import BiometricLivenessScanner from '@/Components/BiometricLivenessScanner';
+import { isValidContactNumber } from '@/utils/portalValidation';
 import {
     Shield,
     FileText,
@@ -368,6 +369,11 @@ export default function Register({ parishes = [] }: RegisterProps) {
             return;
         }
 
+        if (!isValidContactNumber(data.phone)) {
+            setStep1Error('Please enter a valid Philippine mobile number.');
+            return;
+        }
+
         if (!data.email.trim()) {
             setStep1Error('Please enter your email address.');
             return;
@@ -660,7 +666,7 @@ export default function Register({ parishes = [] }: RegisterProps) {
                                             required
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
-                                            placeholder="0917 123 4567"
+                                            placeholder="09171234567 or +639171234567"
                                             className="w-full bg-transparent border-0 border-b border-slate-300 focus:border-amber-600 px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none transition-colors"
                                         />
                                         {errors.phone && (

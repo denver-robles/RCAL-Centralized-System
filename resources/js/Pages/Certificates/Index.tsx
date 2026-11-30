@@ -821,6 +821,14 @@ export default function Index({ certificateRequests, documentRequests, available
                                     <span className="text-slate-800 text-sm">{matchModalDoc.date_of_birth || 'Not specified'}</span>
                                 </div>
                                 <div>
+                                    <span className="text-slate-600 block text-xs font-medium">Father:</span>
+                                    <span className="text-slate-800 text-sm">{matchModalDoc.father_name || 'Not specified'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-slate-600 block text-xs font-medium">Mother:</span>
+                                    <span className="text-slate-800 text-sm">{matchModalDoc.mother_name || 'Not specified'}</span>
+                                </div>
+                                <div>
                                     <span className="text-slate-600 block text-xs font-medium">Target Parish:</span>
                                     <span className="text-slate-800 text-sm">{matchModalDoc.targeted_parish?.name || 'Curia Chancery'}</span>
                                 </div>

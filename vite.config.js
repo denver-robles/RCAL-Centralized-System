@@ -17,6 +17,20 @@ export default defineConfig({
             '@': '/resources/js',
         },
     },
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'recharts',
+                            test: /node_modules[\\/]recharts[\\/]/,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     server: {
         host: '127.0.0.1',
         port: 5173,

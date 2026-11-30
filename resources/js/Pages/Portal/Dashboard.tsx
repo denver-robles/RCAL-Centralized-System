@@ -1112,6 +1112,14 @@ export default function Dashboard({ auth, documentRequests, schedules, metrics, 
                                 <strong className="text-slate-900 capitalize">{selectedDoc.sacrament_type}</strong>
                             </div>
                             <div>
+                                <span className="text-slate-500 text-[11px] block">Father:</span>
+                                <span className="text-slate-800">{selectedDoc.father_name || 'Not specified'}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 text-[11px] block">Mother:</span>
+                                <span className="text-slate-800">{selectedDoc.mother_name || 'Not specified'}</span>
+                            </div>
+                            <div>
                                 <span className="text-slate-500 text-[11px] block">Parish Jurisdiction:</span>
                                 <span className="text-slate-800">
                                     {selectedDoc.targeted_parish?.name || 'Curia Chancery'}

@@ -87,7 +87,7 @@ class BaptismalWorkflowTest extends TestCase
 
         $response = $this->actingAs($this->parishioner)->post('/portal/schedule-requests', [
             'requester_name' => 'Maria Dela Cruz',
-            'requester_contact' => '7562572',
+            'requester_contact' => '09171234567',
             'requester_email' => 'maria@example.com',
             'requester_relationship' => 'Parent',
             'requester_address' => 'Barangay 1, Lipa City',
@@ -152,7 +152,7 @@ class BaptismalWorkflowTest extends TestCase
             'parish_id' => $this->parish->id,
             'sacrament_type' => 'baptism',
             'starts_at' => $nextSunday->format('Y-m-d H:i:s'),
-            'requester_contact' => '7562572',
+            'requester_contact' => '09171234567',
             'specific_data' => [
                 // Name of Child/Adult to be Baptized
                 'child_name' => 'John Paul Bautista',
@@ -192,7 +192,7 @@ class BaptismalWorkflowTest extends TestCase
             'parish_id' => $this->parish->id,
             'requester_user_id' => $this->parishioner->id,
             'sacrament_type' => 'baptism',
-            'requester_contact' => '7562572',
+            'requester_contact' => '+639171234567',
             'status' => ScheduleStatusEnum::REQUESTED->value,
             'title' => 'Baptism Request - John Paul Bautista',
         ]);
@@ -231,7 +231,7 @@ class BaptismalWorkflowTest extends TestCase
             'parish_id' => $this->parish->id,
             'sacrament_type' => 'baptism',
             'starts_at' => $nextSaturday->format('Y-m-d H:i:s'),
-            'requester_contact' => '7562572',
+            'requester_contact' => '09171234567',
             'specific_data' => [
                 'child_name' => 'Angelica Santos Cruz',
                 'dob' => '2026-03-01',
@@ -297,7 +297,7 @@ class BaptismalWorkflowTest extends TestCase
 
         $response = $this->actingAs($this->parishioner)->post('/portal/schedule-requests', [
             'requester_name' => 'Maria Dela Cruz',
-            'requester_contact' => '7562572',
+            'requester_contact' => '09171234567',
             'requester_email' => 'maria@example.com',
             'requester_relationship' => 'Parent',
             'requester_address' => 'Barangay 1, Lipa City',

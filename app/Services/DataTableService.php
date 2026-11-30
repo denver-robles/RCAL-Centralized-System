@@ -152,6 +152,7 @@ class DataTableService
         }
 
         $rows = $summaryQuery
+            ->select([])
             ->selectRaw(implode(', ', $selectParts))
             ->groupByRaw($groupExpr)
             ->orderByRaw("{$groupExpr} ASC")

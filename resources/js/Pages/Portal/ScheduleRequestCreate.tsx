@@ -5,9 +5,64 @@ import FormActions from '@/Components/FormActions';
 import ClergySelector from '@/Components/ClergySelector';
 import { Clergy, PageProps, Parish, SacramentSetting } from '@/types';
 import { parseSacramentDate } from '@/utils/date';
+import { containsLetter, getLocalDateString, isValidContactNumber, isValidPersonName } from '@/utils/portalValidation';
 import { Calendar, User, FileText, Upload, AlertTriangle, ShieldCheck, CheckCircle2, Info, Heart, Users, CheckSquare, AlertCircle, Sparkles } from 'lucide-react';
 
 const BASE_NUPTIAL_TOTAL = 7210;
+const SCHEDULE_NAME_FIELDS = [
+    'child_name',
+    'name_to_be_baptized',
+    'candidate_name',
+    'father_name',
+    'mother_name',
+    'candidate_father_name',
+    'candidate_mother_name',
+    'godfather_name',
+    'godmother_name',
+    'godparent_name',
+    'groom_name',
+    'bride_name',
+    'groom_father_name',
+    'groom_mother_name',
+    'bride_father_name',
+    'bride_mother_name',
+    'witnesses',
+    'informant_name',
+    'spouse_name',
+    'deceased_name',
+    'representative_name',
+    'onsite_contact_name',
+    'guest_priest_name',
+    'requested_guest_priest_name',
+    'sponsored_thanksgiving_of',
+    'sponsored_wedding_anniversary_of',
+    'sponsored_birthday_of',
+];
+const SCHEDULE_PLACE_FIELDS = [
+    'place_of_birth',
+    'birthplace',
+    'father_pob',
+    'mother_pob',
+    'godfather_pob',
+    'godmother_pob',
+    'groom_pob',
+    'bride_pob',
+];
+const SCHEDULE_ADDRESS_FIELDS = [
+    'address',
+    'candidate_address',
+    'father_address',
+    'mother_address',
+    'groom_address',
+    'bride_address',
+    'godfather_address',
+    'godmother_address',
+    'deceased_address',
+    'representative_address',
+    'complete_address',
+];
+const DATE_OF_BIRTH_FIELDS = ['dob', 'candidate_dob', 'father_dob', 'mother_dob', 'groom_dob', 'bride_dob'];
+const CONTACT_FIELDS = ['informant_contact', 'onsite_contact_number'];
 
 const NUPTIAL_ADD_ONS = [
     { key: 'live_stream', label: 'Live Stream', price: 500, description: 'Parish liturgical multi-camera live stream' },
@@ -166,6 +221,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             requested_guest_priest_name: '',
         } as Record<string, any>,
     });
+    const [clientValidationError, setClientValidationError] = useState('');
+    const today = getLocalDateString();
 
     const calculateAge = (dobString?: string): number | null => {
         if (!dobString) return null;
@@ -253,6 +310,55 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
     const isStartInvalid = data.starts_at ? !isDateAllowed(data.starts_at) : false;
     const isAltInvalid = data.alternative_starts_at ? !isDateAllowed(data.alternative_starts_at) : false;
 
+    const validateParishionerInputs = (): string | null => {
+        if (!isValidContactNumber(data.requester_contact)) {
+            return 'Please enter a valid Philippine mobile number.';
+        }
+        if (data.requester_name.trim() && !isValidPersonName(data.requester_name)) {
+            return 'Enter a valid requester name using letters and common name punctuation.';
+        }
+        if (data.requester_address.trim() && !containsLetter(data.requester_address)) {
+            return 'Enter a present address that includes at least one letter.';
+        }
+
+        for (const field of SCHEDULE_NAME_FIELDS) {
+            const value = data.specific_data[field];
+            if (typeof value === 'string' && value.trim() && !isValidPersonName(value)) {
+                return `Enter a valid name for ${field.replaceAll('_', ' ')}.`;
+            }
+        }
+
+        for (const field of SCHEDULE_PLACE_FIELDS) {
+            const value = data.specific_data[field];
+            if (typeof value === 'string' && value.trim() && !containsLetter(value)) {
+                return `Enter a ${field.replaceAll('_', ' ')} that includes at least one letter.`;
+            }
+        }
+
+        for (const field of SCHEDULE_ADDRESS_FIELDS) {
+            const value = data.specific_data[field];
+            if (typeof value === 'string' && value.trim() && !containsLetter(value)) {
+                return `Enter an address for ${field.replaceAll('_', ' ')} that includes at least one letter.`;
+            }
+        }
+
+        for (const field of DATE_OF_BIRTH_FIELDS) {
+            const value = data.specific_data[field];
+            if (typeof value === 'string' && value && value > today) {
+                return 'Date of birth cannot be in the future.';
+            }
+        }
+
+        for (const field of CONTACT_FIELDS) {
+            const value = data.specific_data[field];
+            if (typeof value === 'string' && value.trim() && !isValidContactNumber(value)) {
+                return 'Please enter a valid Philippine mobile number.';
+            }
+        }
+
+        return null;
+    };
+
     const isSingleParent = data.sacrament_type === 'baptism' && (
         data.specific_data.parents_status === 'Single Parent' ||
         (typeof data.specific_data.parents_status === 'string' && data.specific_data.parents_status.toLowerCase().includes('single'))
@@ -260,6 +366,13 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        const inputError = validateParishionerInputs();
+        if (inputError) {
+            setClientValidationError(inputError);
+            return;
+        }
+        setClientValidationError('');
 
         if (data.sacrament_type === 'baptism') {
             if (!data.parish_id) {
@@ -622,7 +735,14 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
             <Head title="Book Schedule - RCAL PIMS" />
             <div className="max-w-3xl mx-auto space-y-6 pb-12">
                 <form onSubmit={handleSubmit} className="space-y-6">
-
+                    {(clientValidationError || Object.keys(errors).length > 0) && (
+                        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 space-y-1">
+                            {clientValidationError && <p>{clientValidationError}</p>}
+                            {Object.entries(errors as Record<string, string>).map(([field, message]) => (
+                                <p key={field}>{message}</p>
+                            ))}
+                        </div>
+                    )}
                     {/* DEDICATED BAPTISM SACRAMENT FORM */}
                     {data.sacrament_type === 'baptism' ? (
                         <div className="space-y-6">
@@ -716,7 +836,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 09171234567 or 7562572"
+                                            placeholder="09171234567 or +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
@@ -749,6 +869,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         </label>
                                         <input
                                             type="date"
+                                            max={today}
                                             value={data.specific_data.dob || ''}
                                             onChange={e => handleSpecificDataChange('dob', e.target.value)}
                                             required
@@ -810,6 +931,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             <label className="text-xs font-bold text-slate-800 mb-1 block">Birthdate</label>
                                             <input
                                                 type="date"
+                                                max={today}
                                                 value={data.specific_data.father_dob || ''}
                                                 onChange={e => handleSpecificDataChange('father_dob', e.target.value)}
                                                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white focus:ring-1 focus:ring-amber-500"
@@ -860,6 +982,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             <label className="text-xs font-bold text-slate-800 mb-1 block">Birthdate</label>
                                             <input
                                                 type="date"
+                                                max={today}
                                                 value={data.specific_data.mother_dob || ''}
                                                 onChange={e => handleSpecificDataChange('mother_dob', e.target.value)}
                                                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white focus:ring-1 focus:ring-amber-500"
@@ -1113,7 +1236,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 09171234567 or 7562572"
+                                            placeholder="09171234567 or +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
@@ -1185,6 +1308,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         </div>
                                         <input
                                             type="date"
+                                            max={today}
                                             value={data.specific_data.dob || ''}
                                             onChange={e => handleSpecificDataChange('dob', e.target.value)}
                                             required
@@ -1534,7 +1658,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 09171234567 or 7562572"
+                                            placeholder="09171234567 or +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-purple-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
@@ -2306,7 +2430,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                                 handleSpecificDataChange('informant_contact', e.target.value);
                                             }}
                                             required
-                                            placeholder="Hal. 09171234567 o telepono"
+                                            placeholder="09171234567 o +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                     </div>
@@ -2818,7 +2942,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 09171234567 o 7562572"
+                                            placeholder="09171234567 o +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
@@ -3045,7 +3169,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 09171234567 o 7562572"
+                                            placeholder="09171234567 o +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
@@ -3294,7 +3418,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 09171234567 o 7562572"
+                                            placeholder="09171234567 o +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
@@ -3445,13 +3569,13 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         {errors.requester_name && <p className="text-xs text-rose-500 mt-1">{errors.requester_name}</p>}
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-slate-700">Contact Number (Landline or Mobile)</label>
+                                        <label className="block text-xs font-semibold mb-1 text-slate-700">Contact Number (Philippine Mobile)</label>
                                         <input
                                             type="text"
                                             value={data.requester_contact}
                                             onChange={e => setData('requester_contact', e.target.value)}
                                             required
-                                            placeholder="e.g. 7562572 or 09171234567"
+                                            placeholder="09171234567 or +639171234567"
                                             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-amber-500"
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}

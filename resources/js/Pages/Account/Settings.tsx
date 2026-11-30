@@ -3,6 +3,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { PortalLayout } from '@/Layouts/PortalLayout';
 import { PageProps } from '@/types';
 import FaceEnrollmentModal from '@/Components/FaceEnrollmentModal';
+import { normalizePhilippineMobileNumber } from '@/utils/portalValidation';
 import {
     User,
     Mail,
@@ -64,6 +65,7 @@ export default function AccountSettings({ userProfile, parishes }: Props) {
     const { flash } = usePage<PageProps>().props;
     const [activeSection, setActiveSection] = useState<'profile' | 'credentials' | 'identity'>('profile');
     const [faceModalOpen, setFaceModalOpen] = useState(false);
+    const [phoneValidationError, setPhoneValidationError] = useState<string | null>(null);
 
     // Password visibility toggles
     const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -93,8 +95,18 @@ export default function AccountSettings({ userProfile, parishes }: Props) {
 
     const handleProfileSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        const normalizedPhone = normalizePhilippineMobileNumber(profileForm.data.phone);
+        if (!normalizedPhone) {
+            setPhoneValidationError('Please enter a valid Philippine mobile number.');
+            return;
+        }
+
+        setPhoneValidationError(null);
+        profileForm.transform((formData) => ({ ...formData, phone: normalizedPhone }));
         profileForm.patch('/account/settings/profile', {
             preserveScroll: true,
+            onSuccess: () => profileForm.setData('phone', normalizedPhone),
+            onFinish: () => profileForm.transform((formData) => formData),
         });
     };
 
@@ -226,9 +238,12 @@ export default function AccountSettings({ userProfile, parishes }: Props) {
                                                 type="text"
                                                 required
                                                 value={profileForm.data.phone}
-                                                onChange={(e) => profileForm.setData('phone', e.target.value)}
+                                                onChange={(e) => {
+                                                    setPhoneValidationError(null);
+                                                    profileForm.setData('phone', e.target.value);
+                                                }}
                                                 className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 pl-10 text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 shadow-2xs"
-                                                placeholder="e.g. 0917-123-4567 or +63 917 123 4567"
+                                                placeholder="09171234567 or +639171234567"
                                             />
                                             <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
                                         </div>
@@ -239,6 +254,12 @@ export default function AccountSettings({ userProfile, parishes }: Props) {
                                             <p className="text-xs text-rose-600 mt-1 flex items-center gap-1">
                                                 <AlertCircle className="w-3.5 h-3.5" />
                                                 <span>{profileForm.errors.phone}</span>
+                                            </p>
+                                        )}
+                                        {phoneValidationError && (
+                                            <p className="text-xs text-rose-600 mt-1 flex items-center gap-1">
+                                                <AlertCircle className="w-3.5 h-3.5" />
+                                                <span>{phoneValidationError}</span>
                                             </p>
                                         )}
                                     </div>

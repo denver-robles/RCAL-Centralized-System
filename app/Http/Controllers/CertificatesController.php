@@ -367,6 +367,8 @@ class CertificatesController extends Controller
                 'sacrament_type' => $record->sacrament_type,
                 'name_on_record' => $record->person?->full_name ?: $validated['requester_name'],
                 'date_of_birth' => $record->person?->date_of_birth ?: now()->subYears(20)->toDateString(),
+                'father_name' => $record->person?->father_name,
+                'mother_name' => $record->person?->mother_name,
                 'date_of_sacrament' => $record->event_date,
                 'place_of_sacrament' => $record->originatingParish?->name,
                 'relationship_to_owner' => 'Requester',
@@ -427,6 +429,8 @@ class CertificatesController extends Controller
         $doc->update([
             'matched_record_id' => $record->id,
             'certificate_request_id' => $certificate->id,
+            'father_name' => $doc->father_name ?: $record->person?->father_name,
+            'mother_name' => $doc->mother_name ?: $record->person?->mother_name,
             'status' => DocumentRequestStatusEnum::UNDER_REVIEW,
             'internal_note' => "Claim matched to Register Record #{$record->id} ({$record->citation}) by {$user->username}.",
         ]);
