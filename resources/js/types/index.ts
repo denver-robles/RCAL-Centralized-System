@@ -73,6 +73,10 @@ export interface User {
     extracted_id_type?: string | null;
     id_number_masked?: string | null;
     has_face_reference?: boolean;
+    phone?: string | null;
+    postal_address?: string | null;
+    created_at?: string | null;
+    last_login_at?: string | null;
 }
 
 export interface Vicariate {
@@ -394,6 +398,10 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
         success?: string | null;
         error?: string | null;
         warning?: string | null;
+        status?: string | null;
+        dev_password?: string | null;
+        registered_email?: string | null;
+        registered_name?: string | null;
     };
     curia: {
         name: string;

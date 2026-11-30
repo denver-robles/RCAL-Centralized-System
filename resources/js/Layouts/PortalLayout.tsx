@@ -31,7 +31,7 @@ interface PortalLayoutProps {
     children: React.ReactNode;
     title?: string;
     subtitle?: string;
-    activeTab?: 'dashboard' | 'records' | 'certificates' | 'certificate_templates' | 'schedules' | 'schedules_calendar' | 'schedules_settings' | 'ledger' | 'clergy' | 'users' | 'audit' | 'analytics' | 'portal' | 'portal_request' | 'portal_schedule';
+    activeTab?: 'dashboard' | 'records' | 'certificates' | 'certificate_templates' | 'schedules' | 'schedules_calendar' | 'schedules_settings' | 'ledger' | 'clergy' | 'users' | 'audit' | 'analytics' | 'portal' | 'portal_request' | 'portal_schedule' | 'account_settings';
 }
 
 export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, subtitle, activeTab }) => {
@@ -213,6 +213,22 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                             )}
                         </nav>
                     </div>
+
+                    <div>
+                        <div className="px-3.5 mb-2 text-xs uppercase font-bold tracking-wide text-slate-300">
+                            My Account
+                        </div>
+                        <nav className="space-y-1">
+                            <Link
+                                href="/account/settings"
+                                onClick={onItemClick}
+                                className={linkClass(activeTab === 'account_settings')}
+                            >
+                                <Settings className="w-4 h-4 shrink-0 text-amber-400" />
+                                <span>Account Settings</span>
+                            </Link>
+                        </nav>
+                    </div>
                 </div>
             );
         }
@@ -250,6 +266,15 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                         >
                             <Calendar className="w-4 h-4 shrink-0 text-amber-400" />
                             <span>Book Sacrament Schedule</span>
+                        </Link>
+
+                        <Link
+                            href="/account/settings"
+                            onClick={onItemClick}
+                            className={linkClass(activeTab === 'account_settings')}
+                        >
+                            <Settings className="w-4 h-4 shrink-0 text-amber-400" />
+                            <span>Account Settings</span>
                         </Link>
                     </nav>
                 </div>
@@ -326,12 +351,16 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                     )}
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">
+                        <Link
+                            href="/account/settings"
+                            className="flex items-center gap-2.5 min-w-0 group hover:opacity-90 transition-opacity"
+                            title="Open Account Settings"
+                        >
+                            <div className="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0 group-hover:border-amber-400 group-hover:scale-105 transition-all">
                                 {user?.display_name ? user.display_name.charAt(0).toUpperCase() : 'U'}
                             </div>
                             <div className="min-w-0 flex-1">
-                                <span className="block text-xs font-bold text-slate-100 truncate">
+                                <span className="block text-xs font-bold text-slate-100 truncate group-hover:text-amber-300 transition-colors">
                                     {user?.display_name || user?.username}
                                 </span>
                                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -344,28 +373,35 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                                                 ✓ ID Verified
                                             </span>
                                         ) : (
-                                            <Link
-                                                href="/identity/verify"
-                                                className="text-xs text-amber-300 hover:text-amber-200 bg-amber-950/80 border border-amber-500/40 px-1.5 py-0.5 rounded-full font-medium hover:underline inline-flex items-center gap-0.5"
-                                            >
+                                            <span className="text-xs text-amber-300 bg-amber-950/80 border border-amber-500/40 px-1.5 py-0.5 rounded-full font-medium inline-flex items-center gap-0.5">
                                                 Verify ID
-                                            </Link>
+                                            </span>
                                         )
                                     )}
                                 </div>
                             </div>
-                        </div>
+                        </Link>
 
-                        <form onSubmit={handleLogout}>
-                            <button
-                                type="submit"
-                                className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-white/10 transition-colors"
-                                title="Sign Out"
-                                aria-label="Sign Out"
+                        <div className="flex items-center gap-0.5">
+                            <Link
+                                href="/account/settings"
+                                className="p-2 rounded-xl text-slate-400 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                                title="Account Settings"
+                                aria-label="Account Settings"
                             >
-                                <LogOut className="w-4 h-4" />
-                            </button>
-                        </form>
+                                <Settings className="w-4 h-4" />
+                            </Link>
+                            <form onSubmit={handleLogout}>
+                                <button
+                                    type="submit"
+                                    className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-white/10 transition-colors"
+                                    title="Sign Out"
+                                    aria-label="Sign Out"
+                                >
+                                    <LogOut className="w-4 h-4" />
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </aside>
@@ -407,6 +443,14 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 </div>
 
                 <div className="flex items-center gap-2">
+                    <Link
+                        href="/account/settings"
+                        className="p-1.5 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                        title="Account Settings"
+                        aria-label="Account Settings"
+                    >
+                        <Settings className="w-4 h-4" />
+                    </Link>
                     <span className="text-xs font-bold text-amber-400 bg-amber-400/15 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
                         {user?.role_label}
                     </span>
@@ -471,18 +515,32 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
 
                         <div className="pt-4 border-t border-white/10">
                             <div className="flex items-center justify-between">
-                                <div className="text-xs">
-                                    <span className="block font-bold text-slate-100">{user?.display_name || user?.username}</span>
+                                <Link
+                                    href="/account/settings"
+                                    onClick={() => setMobileDrawerOpen(false)}
+                                    className="text-xs group"
+                                >
+                                    <span className="block font-bold text-slate-100 group-hover:text-amber-300">{user?.display_name || user?.username}</span>
                                     <span className="block text-xs text-amber-400">{user?.role_label}</span>
-                                </div>
-                                <form onSubmit={handleLogout}>
-                                    <button
-                                        type="submit"
-                                        className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/10"
+                                </Link>
+                                <div className="flex items-center gap-1">
+                                    <Link
+                                        href="/account/settings"
+                                        onClick={() => setMobileDrawerOpen(false)}
+                                        className="p-2 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                                        title="Account Settings"
                                     >
-                                        <LogOut className="w-4 h-4" />
-                                    </button>
-                                </form>
+                                        <Settings className="w-4 h-4" />
+                                    </Link>
+                                    <form onSubmit={handleLogout}>
+                                        <button
+                                            type="submit"
+                                            className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/10"
+                                        >
+                                            <LogOut className="w-4 h-4" />
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         </div>
                     </div>

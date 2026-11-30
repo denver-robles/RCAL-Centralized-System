@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\AuthController;
@@ -32,6 +33,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register.post');
+    Route::post('/register/check-email', [AuthController::class, 'checkEmail'])->middleware('throttle:30,1')->name('register.check-email');
 
     // Self-Service Password Recovery
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
@@ -55,6 +57,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/change-password', [AuthController::class, 'showChangePassword'])->name('password.change');
     Route::post('/change-password', [AuthController::class, 'updateInitialPassword'])->name('password.change.update');
     Route::post('/user/face-reference', [AuthController::class, 'updateFaceReference'])->name('user.face-reference');
+
+    // Universal Account Settings for all users (Staff & Parishioners)
+    Route::get('/account/settings', [AccountSettingsController::class, 'edit'])->name('account.settings');
+    Route::get('/settings', fn () => redirect()->route('account.settings'))->name('settings');
+    Route::patch('/account/settings/profile', [AccountSettingsController::class, 'updateProfile'])->name('account.settings.profile');
+    Route::put('/account/settings/credentials', [AccountSettingsController::class, 'updateCredentials'])->name('account.settings.credentials');
 
     // Secure Sacrament Schedule Attachment Viewing & Download (Bypasses symlink permission issues)
     Route::get('/schedule-attachments/{attachment}/view', [ScheduleAttachmentController::class, 'view'])->name('schedule-attachments.view');
@@ -96,6 +104,7 @@ Route::middleware(['auth'])->prefix('portal')->name('portal.')->group(function (
     Route::post('/schedule-requests/{schedule}/payment', [PortalController::class, 'submitPayment'])->name('schedule-requests.payment.submit');
 
     // Aliases under portal prefix for backward-compatibility
+    Route::get('/settings', fn () => redirect()->route('account.settings'))->name('settings');
     Route::get('/identity/verify', [StripeIdentityController::class, 'onboarding'])->name('identity.verify');
     Route::post('/identity/create-session', [StripeIdentityController::class, 'createSession']);
     Route::get('/identity/status', [StripeIdentityController::class, 'status']);
