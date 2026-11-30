@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import DataTable, {
     DataTableColumn,
@@ -10,7 +10,7 @@ import DataTable, {
     DataTableState,
 } from '@/Components/DataTable';
 import StatusBadge from '@/Components/StatusBadge';
-import { SacramentalRecord, Parish, Clergy } from '@/types';
+import { SacramentalRecord, Parish, Clergy, PageProps } from '@/types';
 import {
     BookOpen,
     Plus,
@@ -84,6 +84,8 @@ export default function Index({
     tableState,
     groupSummaries = [],
 }: RecordsIndexProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isAdmin = auth.user?.is_admin || auth.user?.role === 'admin';
     const [viewMode, setViewMode] = useState<'standard' | 'ledger'>('standard');
     const [ledgerSacrament, setLedgerSacrament] = useState<'baptism' | 'confirmation'>('baptism');
     const [editingRecord, setEditingRecord] = useState<SacramentalRecord | null>(null);
@@ -388,15 +390,17 @@ export default function Index({
             cellClassName: 'whitespace-nowrap',
             render: (record) => (
                 <div className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
-                    <button
-                        type="button"
-                        onClick={() => setEditingRecord(record)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shadow-2xs cursor-pointer"
-                        title="Record to Physical Book / Edit Coordinates"
-                    >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Record</span>
-                    </button>
+                    {!isAdmin && (
+                        <button
+                            type="button"
+                            onClick={() => setEditingRecord(record)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shadow-2xs cursor-pointer"
+                            title="Record to Physical Book / Edit Coordinates"
+                        >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Record</span>
+                        </button>
+                    )}
 
                     <Link
                         href={`/records/${record.id}`}
@@ -496,10 +500,17 @@ export default function Index({
                         </button>
                     </div>
 
-                    <Link href="/records/create" className="btn-primary flex items-center gap-1.5 whitespace-nowrap text-sm py-2 px-5">
-                        <Plus className="w-4 h-4 text-amber-400" />
-                        <span>Transcribe Entry</span>
-                    </Link>
+                    {!isAdmin ? (
+                        <Link href="/records/create" className="btn-primary flex items-center gap-1.5 whitespace-nowrap text-sm py-2 px-5">
+                            <Plus className="w-4 h-4 text-amber-400" />
+                            <span>Transcribe Entry</span>
+                        </Link>
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold">
+                            <ShieldCheck className="w-4 h-4 text-amber-600" />
+                            <span>View-Only • Organized by Parish</span>
+                        </span>
+                    )}
                 </div>
             </div>
 

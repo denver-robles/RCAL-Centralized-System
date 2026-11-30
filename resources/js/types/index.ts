@@ -63,6 +63,7 @@ export interface User {
     role: Role;
     role_label: string;
     is_staff: boolean;
+    is_admin?: boolean;
     is_parishioner: boolean;
     is_archdiocese_wide: boolean;
     can_issue_certificates: boolean;
@@ -73,6 +74,7 @@ export interface User {
     extracted_id_type?: string | null;
     id_number_masked?: string | null;
     has_face_reference?: boolean;
+    is_active?: boolean;
     phone?: string | null;
     postal_address?: string | null;
     created_at?: string | null;

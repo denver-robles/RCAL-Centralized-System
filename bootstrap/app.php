@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureOperationalRole;
 use App\Http\Middleware\EnsureParishionerIsolation;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureStaffRole;
@@ -36,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'staff' => EnsureStaffRole::class,
+            'operational' => EnsureOperationalRole::class,
             'parishioner.isolate' => EnsureParishionerIsolation::class,
         ]);
     })

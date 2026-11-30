@@ -128,30 +128,53 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::post('/records/{record}/void', [RecordsController::class, 'voidRecord'])->name('records.void');
     Route::post('/records/{record}/book', [RecordsController::class, 'updateBook'])->name('records.update-book');
 
-    // Certificate Processing & Issuance
-    Route::get('/certificates', [CertificatesController::class, 'index'])->name('certificates.index');
-    Route::post('/certificates', [CertificatesController::class, 'store'])->name('certificates.store');
-    Route::post('/certificates/match-claim', [CertificatesController::class, 'matchClaim'])->name('certificates.match-claim');
-    Route::post('/certificates/reject-claim', [CertificatesController::class, 'rejectClaim'])->name('certificates.reject-claim');
-    Route::get('/certificates/{certificate}', [CertificatesController::class, 'show'])->name('certificates.show');
-    Route::post('/certificates/{certificate}/transition', [CertificatesController::class, 'transition'])->name('certificates.transition');
-    Route::get('/certificates/{certificate}/print', [CertificatesController::class, 'printCertificate'])->name('certificates.print');
+    // Operational Parish Modules (Excluded from System Administrator interface)
+    Route::middleware(['operational'])->group(function () {
+        // Certificate Processing & Issuance
+        Route::get('/certificates', [CertificatesController::class, 'index'])->name('certificates.index');
+        Route::post('/certificates', [CertificatesController::class, 'store'])->name('certificates.store');
+        Route::post('/certificates/match-claim', [CertificatesController::class, 'matchClaim'])->name('certificates.match-claim');
+        Route::post('/certificates/reject-claim', [CertificatesController::class, 'rejectClaim'])->name('certificates.reject-claim');
+        Route::get('/certificates/{certificate}', [CertificatesController::class, 'show'])->name('certificates.show');
+        Route::post('/certificates/{certificate}/transition', [CertificatesController::class, 'transition'])->name('certificates.transition');
+        Route::get('/certificates/{certificate}/print', [CertificatesController::class, 'printCertificate'])->name('certificates.print');
 
-    // Sacrament Schedules (Zero Mass Intentions)
-    Route::get('/schedules', [SchedulesController::class, 'index'])->name('schedules.index');
-    Route::get('/schedules/calendar', [SchedulesController::class, 'calendar'])->name('schedules.calendar');
-    Route::get('/schedules/create', [SchedulesController::class, 'create'])->name('schedules.create');
-    Route::get('/schedules/settings', [SchedulesController::class, 'settings'])->name('schedules.settings');
-    Route::post('/schedules/settings', [SchedulesController::class, 'storeSettings'])->name('schedules.settings.store');
-    Route::get('/schedules/check-conflict', [SchedulesController::class, 'checkConflict'])->name('schedules.check-conflict');
-    Route::post('/schedules', [SchedulesController::class, 'store'])->name('schedules.store');
-    Route::post('/schedules/{schedule}/status', [SchedulesController::class, 'updateStatus'])->name('schedules.status');
-    Route::post('/schedules/{schedule}/verify-payment', [SchedulesController::class, 'verifyPayment'])->name('schedules.verify-payment');
+        // Sacrament Schedules (Zero Mass Intentions)
+        Route::get('/schedules', [SchedulesController::class, 'index'])->name('schedules.index');
+        Route::get('/schedules/calendar', [SchedulesController::class, 'calendar'])->name('schedules.calendar');
+        Route::get('/schedules/create', [SchedulesController::class, 'create'])->name('schedules.create');
+        Route::get('/schedules/settings', [SchedulesController::class, 'settings'])->name('schedules.settings');
+        Route::post('/schedules/settings', [SchedulesController::class, 'storeSettings'])->name('schedules.settings.store');
+        Route::get('/schedules/check-conflict', [SchedulesController::class, 'checkConflict'])->name('schedules.check-conflict');
+        Route::post('/schedules', [SchedulesController::class, 'store'])->name('schedules.store');
+        Route::post('/schedules/{schedule}/status', [SchedulesController::class, 'updateStatus'])->name('schedules.status');
+        Route::post('/schedules/{schedule}/verify-payment', [SchedulesController::class, 'verifyPayment'])->name('schedules.verify-payment');
+
+        // Certificate Template Management (CRUD + Preview + Generate)
+        Route::get('/certificate-templates', [CertificateTemplateController::class, 'index'])->name('certificate-templates.index');
+        Route::get('/certificate-templates/create', [CertificateTemplateController::class, 'create'])->name('certificate-templates.create');
+        Route::get('/certificate-templates/preview', [CertificateTemplateController::class, 'preview'])->name('certificate-templates.preview');
+        Route::get('/certificate-templates/search-records', [CertificateTemplateController::class, 'searchRecords'])->name('certificate-templates.search-records');
+        Route::post('/certificate-templates/preview-pdf', [CertificateTemplateController::class, 'previewPdf'])->name('certificate-templates.preview-pdf');
+        Route::post('/certificate-templates', [CertificateTemplateController::class, 'store'])->name('certificate-templates.store');
+        Route::get('/certificate-templates/{certificateTemplate}/preview', [CertificateTemplateController::class, 'preview'])->name('certificate-templates.template-preview')->whereNumber('certificateTemplate');
+        Route::post('/certificate-templates/{certificateTemplate}/generate', [CertificateTemplateController::class, 'generate'])->name('certificate-templates.generate')->whereNumber('certificateTemplate');
+        Route::get('/certificate-templates/{certificateTemplate}/edit', [CertificateTemplateController::class, 'edit'])->name('certificate-templates.edit')->whereNumber('certificateTemplate');
+        Route::put('/certificate-templates/{certificateTemplate}', [CertificateTemplateController::class, 'update'])->name('certificate-templates.update')->whereNumber('certificateTemplate');
+        Route::delete('/certificate-templates/{certificateTemplate}', [CertificateTemplateController::class, 'destroy'])->name('certificate-templates.destroy')->whereNumber('certificateTemplate');
+        Route::get('/certificate-templates/{certificateTemplate}', [CertificateTemplateController::class, 'show'])->name('certificate-templates.show')->whereNumber('certificateTemplate');
+
+        // Group for the Parish Ledger
+        Route::get('/ledger', [TransactionsController::class, 'index'])->name('ledger.index');
+        Route::post('/ledger/transactions', [TransactionsController::class, 'store'])->name('transactions.store');
+        Route::post('/transactions', [TransactionsController::class, 'store']); // Friendly alias
+    });
 
     // Directories: Clergy & Account Directory
     Route::get('/clergy', [ClergyController::class, 'index'])->name('clergy.index');
     Route::post('/clergy', [ClergyController::class, 'store'])->name('clergy.store');
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
     // Chancery Curia Audit & Analytics
@@ -160,23 +183,4 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::get('/analytics/report', [AnalyticsController::class, 'report'])->name('analytics.report');
     Route::get('/analytics/export/csv', [AnalyticsController::class, 'exportCsv'])->name('analytics.export.csv');
-
-    // Certificate Template Management (CRUD + Preview + Generate)
-    Route::get('/certificate-templates', [CertificateTemplateController::class, 'index'])->name('certificate-templates.index');
-    Route::get('/certificate-templates/create', [CertificateTemplateController::class, 'create'])->name('certificate-templates.create');
-    Route::get('/certificate-templates/preview', [CertificateTemplateController::class, 'preview'])->name('certificate-templates.preview');
-    Route::get('/certificate-templates/search-records', [CertificateTemplateController::class, 'searchRecords'])->name('certificate-templates.search-records');
-    Route::post('/certificate-templates/preview-pdf', [CertificateTemplateController::class, 'previewPdf'])->name('certificate-templates.preview-pdf');
-    Route::post('/certificate-templates', [CertificateTemplateController::class, 'store'])->name('certificate-templates.store');
-    Route::get('/certificate-templates/{certificateTemplate}/preview', [CertificateTemplateController::class, 'preview'])->name('certificate-templates.template-preview')->whereNumber('certificateTemplate');
-    Route::post('/certificate-templates/{certificateTemplate}/generate', [CertificateTemplateController::class, 'generate'])->name('certificate-templates.generate')->whereNumber('certificateTemplate');
-    Route::get('/certificate-templates/{certificateTemplate}/edit', [CertificateTemplateController::class, 'edit'])->name('certificate-templates.edit')->whereNumber('certificateTemplate');
-    Route::put('/certificate-templates/{certificateTemplate}', [CertificateTemplateController::class, 'update'])->name('certificate-templates.update')->whereNumber('certificateTemplate');
-    Route::delete('/certificate-templates/{certificateTemplate}', [CertificateTemplateController::class, 'destroy'])->name('certificate-templates.destroy')->whereNumber('certificateTemplate');
-    Route::get('/certificate-templates/{certificateTemplate}', [CertificateTemplateController::class, 'show'])->name('certificate-templates.show')->whereNumber('certificateTemplate');
-
-    // Group for the Parish Ledger
-    Route::get('/ledger', [TransactionsController::class, 'index'])->name('ledger.index');
-    Route::post('/ledger/transactions', [TransactionsController::class, 'store'])->name('transactions.store');
-    Route::post('/transactions', [TransactionsController::class, 'store']); // Friendly alias
 });
