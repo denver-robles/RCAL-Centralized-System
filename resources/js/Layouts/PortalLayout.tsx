@@ -34,10 +34,16 @@ interface PortalLayoutProps {
 
 export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, subtitle, activeTab }) => {
     const page = usePage<PageProps>();
-    const { auth, flash, curia } = page.props;
+    const { auth, flash, curia, inactivityTimeoutMinutes = 5 } = page.props;
     const user = auth.user;
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
     const [flashVisible, setFlashVisible] = useState(Boolean(flash?.success || flash?.error));
+    const [inactivityWarningOpen, setInactivityWarningOpen] = useState(false);
+    const [remainingSeconds, setRemainingSeconds] = useState(60);
+    const [keepingAlive, setKeepingAlive] = useState(false);
+    const lastActivityRef = React.useRef<number>(Date.now());
+    const warningOpenRef = React.useRef<boolean>(false);
+    const autoLoggedOutRef = React.useRef<boolean>(false);
 
     const handleLogout = (e: React.FormEvent) => {
         e.preventDefault();
@@ -74,6 +80,75 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
 
         return () => window.clearTimeout(timeout);
     }, [flash, page.url]);
+
+    React.useEffect(() => {
+        warningOpenRef.current = inactivityWarningOpen;
+    }, [inactivityWarningOpen]);
+
+    React.useEffect(() => {
+        if (!user) {
+            return;
+        }
+
+        const timeoutMs = Math.max(1, inactivityTimeoutMinutes) * 60 * 1000;
+        const warningLeadMs = Math.min(60_000, Math.floor(timeoutMs / 2));
+
+        const recordActivity = () => {
+            if (!warningOpenRef.current) {
+                lastActivityRef.current = Date.now();
+            }
+        };
+
+        const events: Array<keyof WindowEventMap> = ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'];
+        events.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
+
+        const interval = window.setInterval(() => {
+            const elapsed = Date.now() - lastActivityRef.current;
+
+            if (elapsed >= timeoutMs) {
+                if (!autoLoggedOutRef.current) {
+                    autoLoggedOutRef.current = true;
+                    setInactivityWarningOpen(false);
+                    router.post('/logout', {}, {
+                        onFinish: () => {
+                            window.location.replace('/login');
+                        },
+                    });
+                }
+                return;
+            }
+
+            if (elapsed >= timeoutMs - warningLeadMs) {
+                setInactivityWarningOpen(true);
+                setRemainingSeconds(Math.max(1, Math.ceil((timeoutMs - elapsed) / 1000)));
+            }
+        }, 1000);
+
+        return () => {
+            events.forEach((evt) => window.removeEventListener(evt, recordActivity));
+            window.clearInterval(interval);
+        };
+    }, [user, inactivityTimeoutMinutes]);
+
+    const handleStaySignedIn = async () => {
+        setKeepingAlive(true);
+        try {
+            const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
+            await fetch('/session/keep-alive', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                credentials: 'same-origin',
+            });
+            lastActivityRef.current = Date.now();
+            setInactivityWarningOpen(false);
+        } finally {
+            setKeepingAlive(false);
+        }
+    };
 
     const isStaff = user?.is_staff ?? false;
     const isAdmin = user?.is_admin || user?.role === 'admin';
@@ -601,6 +676,54 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ children, title, sub
                 {/* Archdiocesan Curia Footer */}
                 <CuriaFooter />
             </div>
+
+            {inactivityWarningOpen && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="inactivity-warning-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1727]/75 backdrop-blur-xs"
+                >
+                    <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+                        <div className="bg-[#0b1727] px-6 py-4 flex items-center gap-3 border-b-2 border-amber-500 text-white">
+                            <Clock className="w-5 h-5 text-amber-400 shrink-0" />
+                            <h3 id="inactivity-warning-title" className="font-serif font-bold text-base">
+                                Session Expiring Soon
+                            </h3>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <p className="text-sm text-slate-700 leading-relaxed">
+                                For your security, you will be automatically signed out due to inactivity in{' '}
+                                <span className="font-mono font-bold text-amber-700">{remainingSeconds}s</span>.
+                            </p>
+                            <div className="flex items-center justify-end gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        autoLoggedOutRef.current = true;
+                                        router.post('/logout', {}, {
+                                            onFinish: () => {
+                                                window.location.replace('/login');
+                                            },
+                                        });
+                                    }}
+                                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
+                                >
+                                    Sign Out Now
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={keepingAlive}
+                                    onClick={handleStaySignedIn}
+                                    className="px-4 py-2 rounded-xl bg-[#0b1727] hover:bg-[#14253d] text-amber-400 border border-amber-500/30 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                                >
+                                    {keepingAlive ? 'Extending...' : 'Stay Signed In'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

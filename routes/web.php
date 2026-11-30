@@ -55,6 +55,7 @@ Route::post('/stripe/webhook', [StripeIdentityController::class, 'handleWebhook'
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/session/keep-alive', [AuthController::class, 'keepAlive'])->name('session.keep-alive');
     Route::get('/change-password', [AuthController::class, 'showChangePassword'])->name('password.change');
     Route::post('/change-password', [AuthController::class, 'updateInitialPassword'])->name('password.change.update');
     Route::post('/user/face-reference', [AuthController::class, 'updateFaceReference'])->name('user.face-reference');
