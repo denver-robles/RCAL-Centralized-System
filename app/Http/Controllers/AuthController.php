@@ -16,7 +16,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
@@ -273,31 +272,35 @@ class AuthController extends Controller
             ]);
         }
 
-        // Call Face++ Compare Endpoint
+        // Call Face++ Compare Endpoint via serialized, retryable client
         try {
-            $client = Http::asForm()->timeout(15);
-            if (! config('services.facepp.verify_ssl', true)) {
-                $client = $client->withoutVerifying();
-            }
-
-            $response = $client->post('https://api-us.faceplusplus.com/facepp/v3/compare', [
-                'api_key' => $apiKey,
-                'api_secret' => $apiSecret,
-                'image_base64_1' => $capturedImage,
-                'image_base64_2' => $referenceImage,
-            ]);
-
-            $result = $response->json();
+            $result = IdentityVerificationService::callFacePlusPlus(
+                'https://api-us.faceplusplus.com/facepp/v3/compare',
+                [
+                    'api_key' => $apiKey,
+                    'api_secret' => $apiSecret,
+                    'image_base64_1' => $capturedImage,
+                    'image_base64_2' => $referenceImage,
+                ],
+                (bool) config('services.facepp.verify_ssl', true)
+            );
         } catch (\Throwable $e) {
             return back()->withErrors([
                 'captured_image' => 'Face recognition network error: '.$e->getMessage(),
             ]);
         }
 
-        // Handle Face++ API errors (e.g. no face detected in one of the images)
+        // Handle Face++ API errors (e.g. concurrency limit or no face detected)
         if (isset($result['error_message'])) {
+            $errorMsg = (string) $result['error_message'];
+            if (str_contains($errorMsg, 'CONCURRENCY_LIMIT_EXCEEDED')) {
+                return back()->withErrors([
+                    'captured_image' => 'Biometric verification is temporarily busy. Please wait a couple of seconds and try again.',
+                ]);
+            }
+
             return back()->withErrors([
-                'captured_image' => 'Face++ API Error: '.$result['error_message'],
+                'captured_image' => 'Face++ API Error: '.$errorMsg,
             ]);
         }
 

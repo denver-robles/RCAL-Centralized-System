@@ -346,4 +346,79 @@ class FaceLoginTest extends TestCase
         $user->refresh();
         $this->assertEquals('existing_canonical_face_image_base64', $user->face_reference_image);
     }
+
+    public function test_face_login_retries_on_concurrency_limit_and_succeeds(): void
+    {
+        Config::set('services.facepp.key', 'mock_valid_key');
+        Config::set('services.facepp.secret', 'mock_valid_secret');
+
+        Http::fake([
+            'https://api-us.faceplusplus.com/facepp/v3/detect' => Http::response([
+                'faces' => [['face_token' => 'mock_token']],
+            ], 200),
+            'https://api-us.faceplusplus.com/facepp/v3/compare' => Http::sequence()
+                ->push(['error_message' => 'CONCURRENCY_LIMIT_EXCEEDED'], 403)
+                ->push([
+                    'confidence' => 92.5,
+                    'thresholds' => ['1e-5' => 75.0],
+                ], 200),
+        ]);
+
+        $user = User::create([
+            'username' => 'retry_user',
+            'email' => 'retry@example.com',
+            'display_name' => 'Retry User',
+            'role' => RoleEnum::PARISHIONER,
+            'home_parish_id' => $this->parish->id,
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+            'face_reference_image' => base64_encode(str_repeat('A', 600)),
+        ]);
+
+        $response = $this->post('/login/face', [
+            'email' => $user->email,
+            'captured_image' => base64_encode(str_repeat('B', 600)),
+        ]);
+
+        $response->assertRedirect('/portal/dashboard');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_face_login_returns_friendly_error_when_concurrency_limit_persists(): void
+    {
+        Config::set('services.facepp.key', 'mock_valid_key');
+        Config::set('services.facepp.secret', 'mock_valid_secret');
+
+        Http::fake([
+            'https://api-us.faceplusplus.com/facepp/v3/detect' => Http::response([
+                'faces' => [['face_token' => 'mock_token']],
+            ], 200),
+            'https://api-us.faceplusplus.com/facepp/v3/compare' => Http::response([
+                'error_message' => 'CONCURRENCY_LIMIT_EXCEEDED',
+            ], 403),
+        ]);
+
+        $user = User::create([
+            'username' => 'busy_user',
+            'email' => 'busy@example.com',
+            'display_name' => 'Busy User',
+            'role' => RoleEnum::PARISHIONER,
+            'home_parish_id' => $this->parish->id,
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+            'face_reference_image' => base64_encode(str_repeat('A', 600)),
+        ]);
+
+        $response = $this->post('/login/face', [
+            'email' => $user->email,
+            'captured_image' => base64_encode(str_repeat('B', 600)),
+        ]);
+
+        $response->assertSessionHasErrors('captured_image');
+        $this->assertStringContainsString(
+            'temporarily busy',
+            session('errors')->first('captured_image')
+        );
+        $this->assertGuest();
+    }
 }

@@ -8,16 +8,18 @@ use Illuminate\Support\Facades\Log;
 
 class IdentityVerificationService
 {
+    private static ?float $lastFacePlusPlusCallAt = null;
+
     /**
-     * Execute a Face++ API request serialized with a short cache lock and automatic
-     * retry/backoff when CONCURRENCY_LIMIT_EXCEEDED is returned.
+     * Execute a Face++ API request serialized with a short cache lock, QPS pacing,
+     * and automatic retry/backoff when CONCURRENCY_LIMIT_EXCEEDED is returned.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private static function callFacePlusPlus(string $endpoint, array $payload, bool $verifySsl = true): array
+    public static function callFacePlusPlus(string $endpoint, array $payload, bool $verifySsl = true): array
     {
-        $maxAttempts = 3;
+        $maxAttempts = 4;
         $attempt = 0;
         $lastResult = [];
 
@@ -25,12 +27,22 @@ class IdentityVerificationService
             $attempt++;
 
             $executeCall = function () use ($endpoint, $payload, $verifySsl): array {
+                // Pace sequential Face++ calls (>= 1.05s apart in non-test environments) to respect 1-QPS limits
+                if (! app()->runningUnitTests() && self::$lastFacePlusPlusCallAt !== null) {
+                    $elapsedUs = (int) ((microtime(true) - self::$lastFacePlusPlusCallAt) * 1_000_000);
+                    $minGapUs = 1_050_000;
+                    if ($elapsedUs < $minGapUs) {
+                        usleep($minGapUs - $elapsedUs);
+                    }
+                }
+
                 $client = Http::asForm()->timeout(15);
                 if (! $verifySsl) {
                     $client = $client->withoutVerifying();
                 }
 
                 $response = $client->post($endpoint, $payload);
+                self::$lastFacePlusPlusCallAt = microtime(true);
 
                 return is_array($response->json()) ? $response->json() : [];
             };
@@ -45,7 +57,8 @@ class IdentityVerificationService
 
             $errorMessage = (string) ($lastResult['error_message'] ?? '');
             if ($errorMessage !== '' && str_contains($errorMessage, 'CONCURRENCY_LIMIT_EXCEEDED') && $attempt < $maxAttempts) {
-                usleep(750_000 * $attempt);
+                $delayUs = app()->runningUnitTests() ? 10_000 : 1_000_000 * $attempt;
+                usleep($delayUs);
 
                 continue;
             }
