@@ -19,7 +19,11 @@ class IdentityVerificationService
      */
     public static function callFacePlusPlus(string $endpoint, array $payload, bool $verifySsl = true): array
     {
-        $maxAttempts = 4;
+        if (! app()->runningUnitTests()) {
+            @set_time_limit(90);
+        }
+
+        $maxAttempts = 6;
         $attempt = 0;
         $lastResult = [];
 
@@ -27,29 +31,50 @@ class IdentityVerificationService
             $attempt++;
 
             $executeCall = function () use ($endpoint, $payload, $verifySsl): array {
-                // Pace sequential Face++ calls (>= 1.05s apart in non-test environments) to respect 1-QPS limits
-                if (! app()->runningUnitTests() && self::$lastFacePlusPlusCallAt !== null) {
-                    $elapsedUs = (int) ((microtime(true) - self::$lastFacePlusPlusCallAt) * 1_000_000);
-                    $minGapUs = 1_050_000;
-                    if ($elapsedUs < $minGapUs) {
-                        usleep($minGapUs - $elapsedUs);
+                // Pace sequential Face++ calls across all workers (>= 1.8s apart in non-test environments)
+                if (! app()->runningUnitTests()) {
+                    $lastCall = self::$lastFacePlusPlusCallAt;
+                    try {
+                        $cachedLastCall = Cache::get('facepp_last_call_at');
+                        if (is_numeric($cachedLastCall)) {
+                            $lastCall = max((float) ($lastCall ?? 0), (float) $cachedLastCall);
+                        }
+                    } catch (\Throwable) {
+                        // Ignore cache read failure and rely on in-process timestamp
+                    }
+
+                    if ($lastCall !== null) {
+                        $elapsedUs = (int) ((microtime(true) - $lastCall) * 1_000_000);
+                        $minGapUs = 1_800_000;
+                        if ($elapsedUs < $minGapUs) {
+                            usleep($minGapUs - $elapsedUs);
+                        }
                     }
                 }
 
-                $client = Http::asForm()->timeout(15);
+                $client = Http::asForm()->timeout(25);
                 if (! $verifySsl) {
                     $client = $client->withoutVerifying();
                 }
 
                 $response = $client->post($endpoint, $payload);
-                self::$lastFacePlusPlusCallAt = microtime(true);
+                $now = microtime(true);
+                self::$lastFacePlusPlusCallAt = $now;
+
+                if (! app()->runningUnitTests()) {
+                    try {
+                        Cache::put('facepp_last_call_at', $now, 60);
+                    } catch (\Throwable) {
+                        // Ignore cache write failure
+                    }
+                }
 
                 return is_array($response->json()) ? $response->json() : [];
             };
 
             try {
-                $lock = Cache::lock('facepp_api_concurrency_lock', 15);
-                $lastResult = $lock->block(12, $executeCall);
+                $lock = Cache::lock('facepp_api_concurrency_lock', 35);
+                $lastResult = $lock->block(30, $executeCall);
             } catch (\Throwable $e) {
                 Log::warning('Face++ lock/network fallback triggered: '.$e->getMessage());
                 $lastResult = $executeCall();
@@ -57,7 +82,9 @@ class IdentityVerificationService
 
             $errorMessage = (string) ($lastResult['error_message'] ?? '');
             if ($errorMessage !== '' && str_contains($errorMessage, 'CONCURRENCY_LIMIT_EXCEEDED') && $attempt < $maxAttempts) {
-                $delayUs = app()->runningUnitTests() ? 10_000 : 1_000_000 * $attempt;
+                $delayUs = app()->runningUnitTests()
+                    ? 10_000
+                    : (1_500_000 + (($attempt - 1) * 1_000_000) + random_int(100_000, 400_000));
                 usleep($delayUs);
 
                 continue;
