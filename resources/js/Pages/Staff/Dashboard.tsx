@@ -144,15 +144,15 @@ export default function Dashboard({
                 {/* Jurisdiction Scope Welcome Banner */}
                 <div className="bg-[#0b1727] rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl text-white flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
                     <div className="hidden md:block absolute -top-20 -right-20 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-                    <div className="relative z-10 flex items-start sm:items-center gap-4">
+                    <div className="relative z-10 flex items-start sm:items-center gap-4 min-w-0 flex-1">
                         <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-400 p-0.5 shrink-0 shadow-md">
                             <div className="w-full h-full bg-[#0b1727] rounded-[14px] flex items-center justify-center">
                                 <Church className="w-7 h-7 text-amber-400" />
                             </div>
                         </div>
-                        <div>
-                            <div className="flex items-center gap-2 mb-1.5">
-                                <span className="px-3 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                                <span className="px-3 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase bg-amber-400/15 text-amber-300 border border-amber-400/30 whitespace-nowrap">
                                     {user?.is_archdiocese_wide ? 'Archdiocesan Curia Chancery' : 'Parish Level Scope'}
                                 </span>
                                 <span className="text-sm text-slate-300 font-medium">
@@ -171,62 +171,6 @@ export default function Dashboard({
                     </div>
 
                     <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
-                        {isAdmin ? (
-                            <>
-                                <Link
-                                    href="/records"
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-full text-sm shadow-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
-                                >
-                                    <BookOpen className="w-4 h-4" />
-                                    <span>Canonical Records</span>
-                                </Link>
-                                <Link
-                                    href="/schedules"
-                                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
-                                >
-                                    <Calendar className="w-4 h-4 text-amber-400" />
-                                    <span>Sacrament Schedules</span>
-                                </Link>
-                                <Link
-                                    href="/ledger"
-                                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
-                                >
-                                    <Activity className="w-4 h-4 text-amber-400" />
-                                    <span>Parish Ledger</span>
-                                </Link>
-                                <Link
-                                    href="/certificates"
-                                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
-                                >
-                                    <FileCheck className="w-4 h-4 text-amber-400" />
-                                    <span>Certificate Service</span>
-                                </Link>
-                                <Link
-                                    href="/users"
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
-                                >
-                                    <UserCheck className="w-4 h-4 text-amber-400" />
-                                    <span>Accounts Management</span>
-                                </Link>
-                            </>
-                        ) : (
-                            <>
-                                <Link
-                                    href="/records/create"
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-full text-sm shadow-md transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
-                                >
-                                    <PlusCircle className="w-4 h-4" />
-                                    <span>Inscribe Record</span>
-                                </Link>
-                                <Link
-                                    href="/certificates"
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-slate-100 font-semibold rounded-full text-sm border border-white/15 transition-all duration-150 shadow-xs"
-                                >
-                                    <FileCheck className="w-4 h-4 text-amber-400" />
-                                    <span>Certificate Orders</span>
-                                </Link>
-                            </>
-                        )}
                         <button
                             type="button"
                             onClick={() => setFaceModalOpen(true)}
@@ -503,136 +447,6 @@ export default function Dashboard({
                                             </div>
                                         );
                                     })
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Quick Command Shortcuts */}
-                        <div className="bg-[#0b1727] text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800 space-y-3 relative overflow-hidden">
-                            <div className="flex items-center gap-2 pb-2.5 border-b border-white/10 text-amber-400">
-                                <Activity className="w-4 h-4" />
-                                <h3 className="font-serif font-bold text-xs uppercase tracking-wider">
-                                    Administrative Shortcuts
-                                </h3>
-                            </div>
-
-                            <div className="space-y-2">
-                                {!isAdmin ? (
-                                    <>
-                                        <Link
-                                            href="/records/create"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <BookOpen className="w-4 h-4 text-amber-400" />
-                                                <span>Transcribe New Folio</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-
-                                        <Link
-                                            href="/schedules/create"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <Calendar className="w-4 h-4 text-amber-400" />
-                                                <span>Book Sacrament Ceremony</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-
-                                        <Link
-                                            href="/schedules/settings"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <Activity className="w-4 h-4 text-amber-400" />
-                                                <span>Configure Sacrament Fees</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Link
-                                            href="/records"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <BookOpen className="w-4 h-4 text-amber-400" />
-                                                <span>View Canonical Records</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-
-                                        <Link
-                                            href="/users"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <UserCheck className="w-4 h-4 text-amber-400" />
-                                                <span>Accounts Management</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-
-                                        <Link
-                                            href="/schedules"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <Calendar className="w-4 h-4 text-amber-400" />
-                                                <span>Sacrament Schedules</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-
-                                        <Link
-                                            href="/ledger"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <Activity className="w-4 h-4 text-amber-400" />
-                                                <span>Parish Ledger</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-
-                                        <Link
-                                            href="/certificates"
-                                            className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <FileCheck className="w-4 h-4 text-amber-400" />
-                                                <span>Certificate Service</span>
-                                            </div>
-                                            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                        </Link>
-                                    </>
-                                )}
-
-                                <Link
-                                    href="/clergy"
-                                    className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <Users className="w-4 h-4 text-amber-400" />
-                                        <span>Clergy Directory</span>
-                                    </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                </Link>
-
-                                {user?.is_archdiocese_wide && (
-                                    <Link
-                                        href="/audit"
-                                        className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white transition text-sm group"
-                                    >
-                                        <div className="flex items-center gap-2.5">
-                                            <Shield className="w-4 h-4 text-amber-400" />
-                                            <span>Curia Audit Logs (RA 10173)</span>
-                                        </div>
-                                        <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
-                                    </Link>
                                 )}
                             </div>
                         </div>

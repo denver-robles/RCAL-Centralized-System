@@ -1964,7 +1964,7 @@ export default function AnalyticsWorkspace({
 
                         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                             <h3 className="text-base font-bold text-slate-900">
-                                Historical Volume &amp; 3-Month Forecast
+                                Historical Volume &amp; 6-Month Forecast
                             </h3>
                             <p className="text-xs text-slate-500 mb-4">
                                 Solid navy line shows actual historical records grouped by sacrament date; dashed gold line shows linear regression projections when at least 6 months of data exist.

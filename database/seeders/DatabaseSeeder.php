@@ -150,6 +150,7 @@ class DatabaseSeeder extends Seeder
                 $this->call([
                     ChartOfAccountSeeder::class,
                     AnalyticsDemoSeeder::class,
+                    Parish2DemoSeeder::class,
                 ]);
             }
         }

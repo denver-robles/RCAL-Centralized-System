@@ -252,9 +252,20 @@ class AuthController extends Controller
             ]);
         }
 
-        // Clean base64 strings (strip data scheme prefix if present)
-        $capturedImage = preg_replace('#^data:image/\w+;base64,#i', '', $validated['captured_image']);
-        $referenceImage = preg_replace('#^data:image/\w+;base64,#i', '', $user->face_reference_image);
+        // Normalize both images into Face++-compatible JPEG base64 (handles WebP, data URLs, whitespace, or oversized images)
+        $capturedImage = IdentityVerificationService::normalizeImageForFacePlusPlus((string) $validated['captured_image']);
+        if ($capturedImage === null) {
+            return back()->withErrors([
+                'captured_image' => 'Captured biometric image is invalid or in an unsupported format. Please try scanning again.',
+            ]);
+        }
+
+        $referenceImage = IdentityVerificationService::normalizeImageForFacePlusPlus((string) $user->face_reference_image);
+        if ($referenceImage === null) {
+            return back()->withErrors([
+                'captured_image' => 'Your enrolled biometric reference photo is invalid or unreadable. Please sign in with your password and re-enroll your face photo.',
+            ]);
+        }
 
         // Server-Side Presentation Attack Detection (PAD): Reject screens, mobile phones, and printed photos
         $padCheck = IdentityVerificationService::verifyLivenessAndQuality($capturedImage);

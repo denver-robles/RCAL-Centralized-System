@@ -97,11 +97,66 @@ class IdentityVerificationService
     }
 
     /**
-     * Clean base64 image data (strip data URL prefix if present).
+     * Clean base64 image data (strip data URL prefix and whitespace if present).
      */
     public static function sanitizeBase64(string $data): string
     {
-        return preg_replace('#^data:image/\w+;base64,#i', '', trim($data));
+        $stripped = preg_replace('#^data:[^;]+;base64,#i', '', trim($data)) ?? trim($data);
+
+        return preg_replace('/\s+/', '', $stripped) ?? $stripped;
+    }
+
+    /**
+     * Normalize an image (JPEG, PNG, WebP, GIF, oversized photo) into a compact JPEG base64 string
+     * compatible with Face++ API requirements. Returns null if the payload is not a valid image.
+     */
+    public static function normalizeImageForFacePlusPlus(string $data): ?string
+    {
+        $clean = self::sanitizeBase64($data);
+        if ($clean === '') {
+            return null;
+        }
+
+        $binary = base64_decode($clean, true);
+        if ($binary === false || $binary === '') {
+            return null;
+        }
+
+        if (! function_exists('imagecreatefromstring')) {
+            return $clean;
+        }
+
+        $image = @imagecreatefromstring($binary);
+        if ($image === false) {
+            return null;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $maxDim = 1600;
+
+        if ($width > $maxDim || $height > $maxDim) {
+            $scale = min($maxDim / max(1, $width), $maxDim / max(1, $height));
+            $targetW = max(48, (int) round($width * $scale));
+            $targetH = max(48, (int) round($height * $scale));
+            $resized = imagecreatetruecolor($targetW, $targetH);
+            if ($resized !== false) {
+                imagecopyresampled($resized, $image, 0, 0, 0, 0, $targetW, $targetH, $width, $height);
+                imagedestroy($image);
+                $image = $resized;
+            }
+        }
+
+        ob_start();
+        $encoded = imagejpeg($image, null, 90);
+        $jpegBinary = ob_get_clean();
+        imagedestroy($image);
+
+        if (! $encoded || ! is_string($jpegBinary) || $jpegBinary === '') {
+            return null;
+        }
+
+        return base64_encode($jpegBinary);
     }
 
     /**
@@ -640,8 +695,8 @@ class IdentityVerificationService
      */
     public static function compareIdWithLiveFace(string $idImageBase64, string $liveSelfieBase64): array
     {
-        $cleanId = self::sanitizeBase64($idImageBase64);
-        $cleanSelfie = self::sanitizeBase64($liveSelfieBase64);
+        $cleanId = self::normalizeImageForFacePlusPlus($idImageBase64) ?? self::sanitizeBase64($idImageBase64);
+        $cleanSelfie = self::normalizeImageForFacePlusPlus($liveSelfieBase64) ?? self::sanitizeBase64($liveSelfieBase64);
 
         if (empty($cleanId) || empty($cleanSelfie)) {
             return [
