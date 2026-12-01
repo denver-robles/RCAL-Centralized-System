@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import StatusBadge from '@/Components/StatusBadge';
@@ -142,6 +142,12 @@ export default function Index({
 
     // Processing modal state
     const [processingSchedule, setProcessingSchedule] = useState<SacramentSchedule | null>(null);
+    const [processConflict, setProcessConflict] = useState<{
+        has_conflict: boolean;
+        message?: string;
+        unavailable_clergy_ids?: number[];
+        taken_venue_ids?: number[];
+    } | null>(null);
     const [processForm, setProcessForm] = useState({
         status: 'processing' as ScheduleStatus,
         starts_at: '',
@@ -257,8 +263,50 @@ export default function Index({
         }));
     };
 
+    useEffect(() => {
+        if (!processingSchedule || !processForm.starts_at) {
+            setProcessConflict(null);
+            return;
+        }
+        const effectiveEnd = processForm.ends_at || addHoursToDateTimeLocal(processForm.starts_at, 1);
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            try {
+                const params = new URLSearchParams({
+                    parish_id: String(processingSchedule.parish_id),
+                    starts_at: processForm.starts_at,
+                    ends_at: effectiveEnd,
+                    exclude_id: String(processingSchedule.id),
+                    ...(processingSchedule.venue_id ? { venue_id: String(processingSchedule.venue_id) } : {}),
+                    ...(processForm.presiding_clergy_id && processForm.presiding_clergy_id !== 'guest'
+                        ? { clergy_id: String(processForm.presiding_clergy_id) }
+                        : {}),
+                });
+                const res = await fetch(`/schedules/check-conflict?${params.toString()}`, {
+                    signal: controller.signal,
+                });
+                if (res.ok) {
+                    setProcessConflict(await res.json());
+                }
+            } catch (err) {
+                if ((err as Error).name !== 'AbortError') {
+                    console.error('Error checking conflict:', err);
+                }
+            }
+        }, 300);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [processingSchedule, processForm.starts_at, processForm.ends_at, processForm.presiding_clergy_id]);
+
     const handleProcessSubmit = () => {
         if (!processingSchedule) return;
+        const isConfirming = processForm.status === 'scheduled' || processForm.status === 'confirmed';
+        if (isConfirming && processConflict?.has_conflict) {
+            return;
+        }
         router.post(`/schedules/${processingSchedule.id}/status`, {
             status: processForm.status,
             starts_at: processForm.starts_at || null,
@@ -270,8 +318,9 @@ export default function Index({
             document_checklist: processForm.document_checklist,
             baptism_type: processingSchedule.sacrament_type === 'baptism' ? processForm.baptism_type : null,
             amount: processingSchedule.sacrament_type === 'baptism' ? (processForm.amount !== '' && processForm.amount !== null ? parseFloat(processForm.amount.toString()) : null) : null,
+        }, {
+            onSuccess: () => setProcessingSchedule(null),
         });
-        setProcessingSchedule(null);
     };
 
     const openCompleteModal = (schedule: SacramentSchedule) => {
@@ -2072,12 +2121,20 @@ export default function Index({
                                     >
                                         <option value="">-- Assign Later --</option>
                                         <option value="guest">Guest / Manual Entry</option>
-                                        {clergy.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.titled_name} {c.id === processingSchedule.requested_clergy_id ? '★ (Requested by Parishioner)' : ''}
-                                            </option>
-                                        ))}
+                                        {clergy.map((c) => {
+                                            const isUnavailable = processConflict?.unavailable_clergy_ids?.includes(c.id);
+                                            return (
+                                                <option key={c.id} value={c.id} disabled={Boolean(isUnavailable)}>
+                                                    {c.titled_name} {c.id === processingSchedule.requested_clergy_id ? '★ (Requested by Parishioner)' : ''}{isUnavailable ? ' — (Unavailable / Booked for this hour)' : ''}
+                                                </option>
+                                            );
+                                        })}
                                     </select>
+                                    {processConflict?.has_conflict && (
+                                        <div className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+                                            <strong>Schedule Conflict Detected:</strong> {processConflict.message}
+                                        </div>
+                                    )}
                                     {processingSchedule.requested_clergy && (
                                         <p className="text-[10px] text-amber-800 mt-1">
                                             Parishioner requested: <strong>{processingSchedule.requested_clergy.titled_name}</strong>

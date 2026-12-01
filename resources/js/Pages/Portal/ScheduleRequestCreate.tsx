@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 import FormActions from '@/Components/FormActions';
 import ClergySelector from '@/Components/ClergySelector';
-import { Clergy, PageProps, Parish, SacramentSetting } from '@/types';
+import { Clergy, PageProps, Parish, SacramentSetting, Venue } from '@/types';
 import { parseSacramentDate } from '@/utils/date';
 import { containsLetter, getLocalDateString, isValidContactNumber, isValidPersonName } from '@/utils/portalValidation';
 import { Calendar, User, FileText, Upload, AlertTriangle, ShieldCheck, CheckCircle2, Info, Heart, Users, CheckSquare, AlertCircle, Sparkles } from 'lucide-react';
@@ -72,13 +72,33 @@ const NUPTIAL_ADD_ONS = [
     { key: 'candle_pair', label: '1 pair of Candle', price: 100, description: 'Liturgical wedding candles with holders' },
 ];
 
+interface ConfirmedSlotNotice {
+    id: number;
+    starts_at: string;
+    ends_at: string;
+    venue_id: number | null;
+    venue_name: string;
+    status: string;
+}
+
+interface AvailabilityResult {
+    available: boolean;
+    has_conflict: boolean;
+    message?: string | null;
+    taken_venue_ids: number[];
+    parish_wide_taken: boolean;
+    unavailable_clergy_ids: number[];
+    confirmed_slots_on_date: ConfirmedSlotNotice[];
+}
+
 interface Props extends PageProps {
     parishes: Parish[];
     clergy?: Clergy[];
     settings?: SacramentSetting[];
+    venues?: Venue[];
 }
 
-export default function ScheduleRequestCreate({ auth, parishes, clergy = [], settings = [] }: Props) {
+export default function ScheduleRequestCreate({ auth, parishes, clergy = [], settings = [], venues = [] }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         // Requestor Details
         requester_name: auth.user?.display_name || '',
@@ -89,6 +109,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
         
         // Scheduling Details
         parish_id: parishes.length === 1 ? parishes[0].id.toString() : '',
+        venue_id: '',
         sacrament_type: 'baptism',
         starts_at: '',
         alternative_starts_at: '',
@@ -310,6 +331,125 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
     const isStartInvalid = data.starts_at ? !isDateAllowed(data.starts_at) : false;
     const isAltInvalid = data.alternative_starts_at ? !isDateAllowed(data.alternative_starts_at) : false;
 
+    const parishVenues = useMemo(
+        () => venues.filter(v => v.parish_id?.toString() === data.parish_id.toString()),
+        [venues, data.parish_id]
+    );
+
+    const [availability, setAvailability] = useState<AvailabilityResult | null>(null);
+    const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+
+    useEffect(() => {
+        if (data.venue_id && !parishVenues.some(v => v.id.toString() === data.venue_id.toString())) {
+            setData('venue_id', '');
+        }
+    }, [data.parish_id, parishVenues]);
+
+    useEffect(() => {
+        if (!data.parish_id || !data.starts_at) {
+            setAvailability(null);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            setIsCheckingAvailability(true);
+            try {
+                const params = new URLSearchParams({
+                    parish_id: String(data.parish_id),
+                    starts_at: data.starts_at,
+                    ...(data.venue_id ? { venue_id: String(data.venue_id) } : {}),
+                    ...(data.requested_clergy_id && data.requested_clergy_id !== 'other'
+                        ? { clergy_id: String(data.requested_clergy_id) }
+                        : {}),
+                });
+                const res = await fetch(`/portal/schedule-requests/check-availability?${params.toString()}`, {
+                    signal: controller.signal,
+                });
+                if (res.ok) {
+                    const result: AvailabilityResult = await res.json();
+                    setAvailability(result);
+                }
+            } catch (err) {
+                if ((err as Error).name !== 'AbortError') {
+                    console.error('Failed to check schedule availability:', err);
+                }
+            } finally {
+                setIsCheckingAvailability(false);
+            }
+        }, 300);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [data.parish_id, data.starts_at, data.venue_id, data.requested_clergy_id]);
+
+    const renderVenueAndAvailabilityNotice = () => (
+        <div className="sm:col-span-2 space-y-3">
+            {parishVenues.length > 0 && (
+                <div>
+                    <label className="block text-xs font-semibold mb-1 text-slate-700">
+                        Venue / Church Area
+                    </label>
+                    <select
+                        value={data.venue_id}
+                        onChange={e => setData('venue_id', e.target.value)}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white focus:ring-1 focus:ring-amber-500"
+                    >
+                        <option value="">-- Any Available Parish Venue --</option>
+                        {parishVenues.map(v => {
+                            const isTaken = availability?.taken_venue_ids?.includes(v.id);
+                            return (
+                                <option key={v.id} value={v.id.toString()} disabled={Boolean(isTaken)}>
+                                    {v.name}{isTaken ? ' — (Already Confirmed / Unavailable)' : ''}
+                                </option>
+                            );
+                        })}
+                    </select>
+                    {errors.venue_id && <p className="text-xs text-rose-500 mt-1">{errors.venue_id}</p>}
+                </div>
+            )}
+
+            {isCheckingAvailability && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                    Checking confirmed parish schedules and venue availability...
+                </div>
+            )}
+
+            {availability?.has_conflict && (
+                <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                        <p className="font-bold text-rose-800">
+                            Date / Venue Unavailable (Already Confirmed)
+                        </p>
+                        <p>{availability.message}</p>
+                        <p className="text-[11px] text-rose-700">
+                            You will not be able to book this date, time, or venue. Please select a different schedule or venue.
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {!availability?.has_conflict && availability && availability.confirmed_slots_on_date.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 space-y-1">
+                    <p className="font-semibold flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        Confirmed schedules already taken on this date:
+                    </p>
+                    <ul className="list-disc list-inside text-[11px] text-amber-800 space-y-0.5">
+                        {availability.confirmed_slots_on_date.map(slot => (
+                            <li key={slot.id}>
+                                {slot.starts_at} – {slot.ends_at} ({slot.venue_name})
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+
     const validateParishionerInputs = (): string | null => {
         if (!isValidContactNumber(data.requester_contact)) {
             return 'Please enter a valid Philippine mobile number.';
@@ -370,6 +510,12 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
         const inputError = validateParishionerInputs();
         if (inputError) {
             setClientValidationError(inputError);
+            return;
+        }
+        if (availability?.has_conflict) {
+            setClientValidationError(
+                availability.message || 'The selected date, time, or venue is already confirmed and cannot be booked.'
+            );
             return;
         }
         setClientValidationError('');
@@ -841,6 +987,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
+
+                                    {renderVenueAndAvailabilityNotice()}
                                 </div>
                             </div>
 
@@ -1132,6 +1280,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                             {/* Preferred Officiating Clergy Selection */}
                             <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                 clergy={clergy}
                                 selectedClergyId={data.requested_clergy_id}
                                 onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -1241,6 +1390,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
+
+                                    {renderVenueAndAvailabilityNotice()}
 
                                     <div>
                                         <label className="block text-xs font-bold mb-1 text-slate-800">
@@ -1549,6 +1700,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                             {/* Preferred Officiating Minister Selection */}
                             <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                 clergy={clergy}
                                 selectedClergyId={data.requested_clergy_id}
                                 onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -1664,6 +1816,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
 
+                                    {renderVenueAndAvailabilityNotice()}
+
                                     <div className="sm:col-span-2">
                                         <label className="block text-xs font-semibold mb-1 text-slate-700">
                                             Email / Gmail <span className="text-slate-400 font-normal">(Optional)</span>
@@ -1681,6 +1835,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                     {/* Preferred Clergy with indexing & manual entry */}
                                     <div className="sm:col-span-2">
                                         <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                             clergy={clergy}
                                             selectedClergyId={data.requested_clergy_id}
                                             onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -2364,6 +2519,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         />
                                     </div>
 
+                                    {renderVenueAndAvailabilityNotice()}
+
                                     {/* Petsa ng Kamatayan */}
                                     <div>
                                         <label className="block text-xs font-bold mb-1 text-slate-800">
@@ -2457,6 +2614,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                             {/* Paring Magmimisa Selection */}
                             <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                 clergy={clergy}
                                 selectedClergyId={data.requested_clergy_id}
                                 onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -2948,6 +3106,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
 
+                                    {renderVenueAndAvailabilityNotice()}
+
                                     <div className="sm:col-span-2">
                                         <label className="block text-xs font-bold mb-1 text-slate-800">
                                             Address (Tirahan ng Kinatawan) <span className="text-rose-500">*</span>
@@ -2966,6 +3126,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                             {/* 4. Preferred Clergy Selection */}
                             <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                 clergy={clergy}
                                 selectedClergyId={data.requested_clergy_id}
                                 onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -3175,6 +3336,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
 
+                                    {renderVenueAndAvailabilityNotice()}
+
                                     <div className="sm:col-span-2">
                                         <label className="block text-xs font-bold mb-1 text-slate-800">
                                             Address of Representative (Tirahan ng Kinatawan) <span className="text-rose-500">*</span>
@@ -3269,6 +3432,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                             {/* 4. Preferred Clergy Selection */}
                             <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                 clergy={clergy}
                                 selectedClergyId={data.requested_clergy_id}
                                 onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -3424,6 +3588,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
 
+                                    {renderVenueAndAvailabilityNotice()}
+
                                     <div className="sm:col-span-2">
                                         <label className="block text-xs font-semibold mb-1 text-slate-700">Current Residential Address</label>
                                         <input
@@ -3522,6 +3688,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                             {/* 4. Preferred Clergy Selection */}
                             <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                 clergy={clergy}
                                 selectedClergyId={data.requested_clergy_id}
                                 onSelectClergyId={id => setData('requested_clergy_id', id)}
@@ -3580,6 +3747,8 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
                                         />
                                         {errors.requester_contact && <p className="text-xs text-rose-500 mt-1">{errors.requester_contact}</p>}
                                     </div>
+
+                                    {renderVenueAndAvailabilityNotice()}
                                     <div>
                                         <label className="block text-xs font-semibold mb-1 text-slate-700">Email Address</label>
                                         <input
@@ -3708,6 +3877,7 @@ export default function ScheduleRequestCreate({ auth, parishes, clergy = [], set
 
                                     <div className="sm:col-span-2">
                                         <ClergySelector
+                                unavailableClergyIds={availability?.unavailable_clergy_ids || []}
                                             clergy={clergy}
                                             selectedClergyId={data.requested_clergy_id}
                                             onSelectClergyId={id => setData('requested_clergy_id', id)}

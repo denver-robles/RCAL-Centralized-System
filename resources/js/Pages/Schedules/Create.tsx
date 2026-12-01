@@ -38,7 +38,12 @@ export default function Create({ auth, parishes, venues, clergy }: Props) {
         batch_candidates: [] as BatchCandidateInput[],
     });
 
-    const [conflict, setConflict] = useState<{ has_conflict: boolean; message?: string } | null>(null);
+    const [conflict, setConflict] = useState<{
+        has_conflict: boolean;
+        message?: string;
+        taken_venue_ids?: number[];
+        unavailable_clergy_ids?: number[];
+    } | null>(null);
     const [isCheckingConflict, setIsCheckingConflict] = useState(false);
 
     // Real-time conflict inspection trigger
@@ -222,11 +227,14 @@ export default function Create({ auth, parishes, venues, clergy }: Props) {
                                     className="w-full bg-white border border-slate-300 text-slate-900 rounded-lg px-3.5 py-2.5 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none shadow-2xs transition-colors"
                                 >
                                     <option value="">-- Main Parish Church --</option>
-                                    {venues.map((v) => (
-                                        <option key={v.id} value={v.id}>
-                                            {v.name} {v.capacity ? `(Cap: ${v.capacity})` : ''}
-                                        </option>
-                                    ))}
+                                    {venues.map((v) => {
+                                        const isTaken = conflict?.taken_venue_ids?.includes(v.id);
+                                        return (
+                                            <option key={v.id} value={v.id} disabled={Boolean(isTaken)}>
+                                                {v.name} {v.capacity ? `(Cap: ${v.capacity})` : ''}{isTaken ? ' — (Booked / Unavailable)' : ''}
+                                            </option>
+                                        );
+                                    })}
                                 </select>
                             </div>
 
@@ -240,11 +248,14 @@ export default function Create({ auth, parishes, venues, clergy }: Props) {
                                     className="w-full bg-white border border-slate-300 text-slate-900 rounded-lg px-3.5 py-2.5 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none shadow-2xs transition-colors"
                                 >
                                     <option value="">-- To Be Assigned --</option>
-                                    {clergy.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.title} {c.first_name} {c.last_name}
-                                        </option>
-                                    ))}
+                                    {clergy.map((c) => {
+                                        const isUnavailable = conflict?.unavailable_clergy_ids?.includes(c.id);
+                                        return (
+                                            <option key={c.id} value={c.id} disabled={Boolean(isUnavailable)}>
+                                                {c.title} {c.first_name} {c.last_name}{isUnavailable ? ' — (Unavailable / Booked for this hour)' : ''}
+                                            </option>
+                                        );
+                                    })}
                                 </select>
                             </div>
                         </div>

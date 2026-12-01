@@ -13,6 +13,7 @@ interface ClergySelectorProps {
     showManualEntry?: boolean;
     error?: string;
     guestError?: string;
+    unavailableClergyIds?: number[];
 }
 
 export default function ClergySelector({
@@ -26,6 +27,7 @@ export default function ClergySelector({
     showManualEntry = true,
     error,
     guestError,
+    unavailableClergyIds = [],
 }: ClergySelectorProps) {
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -79,6 +81,11 @@ export default function ClergySelector({
         return clergy.find(c => c.id.toString() === selectedClergyId.toString()) || null;
     }, [clergy, selectedClergyId]);
 
+    const isSelectedClergyUnavailable = useMemo(() => {
+        if (!selectedClergyObj) return false;
+        return unavailableClergyIds.includes(selectedClergyObj.id);
+    }, [selectedClergyObj, unavailableClergyIds]);
+
     return (
         <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
@@ -105,13 +112,32 @@ export default function ClergySelector({
 
             {/* Currently Selected Indicator Badge */}
             {selectedClergyObj && (
-                <div className="bg-amber-50/90 border border-amber-300 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-amber-950">
+                <div className={`border rounded-xl p-3 flex items-center justify-between gap-3 text-xs ${
+                    isSelectedClergyUnavailable
+                        ? 'bg-rose-50 border-rose-300 text-rose-950'
+                        : 'bg-amber-50/90 border-amber-300 text-amber-950'
+                }`}>
                     <div className="flex items-center gap-2.5">
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                        {isSelectedClergyUnavailable ? (
+                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                        ) : (
+                            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
                         <div>
-                            <span className="text-[10px] uppercase font-bold text-amber-800 tracking-wider block">Napiling Pari / Officiating Clergy:</span>
+                            <span className={`text-[10px] uppercase font-bold tracking-wider block ${
+                                isSelectedClergyUnavailable ? 'text-rose-700' : 'text-amber-800'
+                            }`}>
+                                {isSelectedClergyUnavailable
+                                    ? 'Hindi Available sa Napiling Oras / Unavailable for Selected Time:'
+                                    : 'Napiling Pari / Officiating Clergy:'}
+                            </span>
                             <span className="font-bold text-slate-900">{selectedClergyObj.titled_name}</span>
                             <span className="text-slate-500 text-[11px] ml-1.5">({selectedClergyObj.category || 'Clergy'})</span>
+                            {isSelectedClergyUnavailable && (
+                                <span className="block text-[11px] text-rose-700 mt-0.5">
+                                    This priest already has a confirmed schedule during this hour/time span. Please choose another priest or time.
+                                </span>
+                            )}
                         </div>
                     </div>
                     <button
@@ -166,33 +192,38 @@ export default function ClergySelector({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
                             {filteredClergy.map(c => {
                                 const isSelected = selectedClergyId?.toString() === c.id.toString();
+                                const isUnavailable = unavailableClergyIds.includes(c.id);
                                 return (
                                     <button
                                         key={c.id}
                                         type="button"
+                                        disabled={isUnavailable}
                                         onClick={() => {
+                                            if (isUnavailable) return;
                                             onSelectClergyId(c.id.toString());
                                             setSearchQuery('');
                                         }}
-                                        className={`text-left p-2.5 rounded-lg border text-xs flex items-center justify-between transition-all cursor-pointer ${
-                                            isSelected
-                                                ? 'bg-amber-600 text-white font-bold border-amber-600 shadow-2xs'
-                                                : 'bg-white text-slate-800 border-slate-200 hover:border-amber-400 hover:bg-amber-100/50'
+                                        className={`text-left p-2.5 rounded-lg border text-xs flex items-center justify-between transition-all ${
+                                            isUnavailable
+                                                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
+                                                : isSelected
+                                                    ? 'bg-amber-600 text-white font-bold border-amber-600 shadow-2xs cursor-pointer'
+                                                    : 'bg-white text-slate-800 border-slate-200 hover:border-amber-400 hover:bg-amber-100/50 cursor-pointer'
                                         }`}
                                     >
                                         <div className="truncate pr-2">
-                                            <span className="block truncate font-bold text-slate-900">{c.titled_name}</span>
-                                            <span className={`text-[10px] block truncate ${isSelected ? 'text-amber-100' : 'text-slate-500'}`}>
-                                                {c.category || 'Clergy'}
+                                            <span className={`block truncate font-bold ${isUnavailable ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{c.titled_name}</span>
+                                            <span className={`text-[10px] block truncate ${isUnavailable ? 'text-rose-600 font-semibold' : isSelected ? 'text-amber-100' : 'text-slate-500'}`}>
+                                                {isUnavailable ? 'Booked / Unavailable for this hour' : (c.category || 'Clergy')}
                                             </span>
                                         </div>
                                         {isSelected ? (
                                             <Check className="w-4 h-4 shrink-0 text-white" />
-                                        ) : (
+                                        ) : !isUnavailable ? (
                                             <span className="text-[10px] font-semibold text-amber-700 shrink-0 opacity-0 group-hover:opacity-100">
                                                 Piliin
                                             </span>
-                                        )}
+                                        ) : null}
                                     </button>
                                 );
                             })}
@@ -240,11 +271,14 @@ export default function ClergySelector({
                         if (list.length === 0) return null;
                         return (
                             <optgroup key={groupTitle} label={groupTitle}>
-                                {list.map(c => (
-                                    <option key={c.id} value={c.id.toString()}>
-                                        {c.titled_name}
-                                    </option>
-                                ))}
+                                {list.map(c => {
+                                    const isUnavailable = unavailableClergyIds.includes(c.id);
+                                    return (
+                                        <option key={c.id} value={c.id.toString()} disabled={isUnavailable}>
+                                            {c.titled_name}{isUnavailable ? ' — (Unavailable / Booked for this hour)' : ''}
+                                        </option>
+                                    );
+                                })}
                             </optgroup>
                         );
                     })}

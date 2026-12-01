@@ -386,12 +386,22 @@ class SchedulesController extends Controller
         }
 
         try {
+            $parsedStart = Carbon::parse($startsAt);
+            $parsedEnd = Carbon::parse($endsAt);
+
             $conflicts = $this->scheduleService->detectConflicts(
-                Carbon::parse($startsAt),
-                Carbon::parse($endsAt),
+                $parsedStart,
+                $parsedEnd,
                 $parishId,
                 $venueId,
                 $clergyId,
+                $excludeId
+            );
+
+            $snapshot = $this->scheduleService->getAvailabilitySnapshot(
+                $parsedStart,
+                $parsedEnd,
+                $parishId,
                 $excludeId
             );
 
@@ -409,12 +419,16 @@ class SchedulesController extends Controller
                         'id' => $c->id,
                         'title' => $c->title,
                         'starts_at' => $c->starts_at->toIso8601String(),
-                        'ends_at' => $c->ends_at->toIso8601String(),
+                        'ends_at' => ($c->ends_at ?? $c->starts_at->copy()->addHour())->toIso8601String(),
                     ]),
+                    ...$snapshot,
                 ]);
             }
 
-            return response()->json(['has_conflict' => false]);
+            return response()->json([
+                'has_conflict' => false,
+                ...$snapshot,
+            ]);
         } catch (\Throwable $e) {
             return response()->json(['has_conflict' => false, 'error' => $e->getMessage()]);
         }
@@ -497,6 +511,7 @@ class SchedulesController extends Controller
             'document_checklist' => ['nullable', 'array'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
+            'venue_id' => ['nullable', 'integer', 'exists:venues,id'],
             'presiding_clergy_id' => ['nullable', 'integer', 'exists:clergy,id'],
             'guest_priest_name' => ['nullable', 'string', 'max:255'],
             'add_to_clergy_directory' => ['nullable', 'boolean'],
@@ -535,6 +550,9 @@ class SchedulesController extends Controller
         if ($request->filled('ends_at')) {
             $updateData['ends_at'] = $validated['ends_at'];
         }
+        if ($request->has('venue_id')) {
+            $updateData['venue_id'] = $validated['venue_id'] ?? null;
+        }
         if ($request->filled('presiding_clergy_id')) {
             $updateData['presiding_clergy_id'] = $validated['presiding_clergy_id'];
         }
@@ -570,6 +588,48 @@ class SchedulesController extends Controller
 
         if ($hasSpecificDataUpdates) {
             $updateData['specific_data'] = $specificData;
+        }
+
+        // Enforce venue, date/time, and clergy conflict rules before confirming/scheduling
+        if (in_array($newStatus, [ScheduleStatusEnum::SCHEDULED, ScheduleStatusEnum::CONFIRMED], true)) {
+            $effectiveStartsAt = isset($updateData['starts_at'])
+                ? Carbon::parse($updateData['starts_at'])
+                : ($schedule->starts_at ? $schedule->starts_at->copy() : null);
+
+            if ($effectiveStartsAt !== null) {
+                $effectiveEndsAt = isset($updateData['ends_at'])
+                    ? Carbon::parse($updateData['ends_at'])
+                    : ($schedule->ends_at ? $schedule->ends_at->copy() : $effectiveStartsAt->copy()->addHour());
+
+                $effectiveVenueId = array_key_exists('venue_id', $updateData)
+                    ? ($updateData['venue_id'] !== null ? (int) $updateData['venue_id'] : null)
+                    : ($schedule->venue_id !== null ? (int) $schedule->venue_id : null);
+
+                $effectiveClergyId = array_key_exists('presiding_clergy_id', $updateData)
+                    ? ($updateData['presiding_clergy_id'] !== null ? (int) $updateData['presiding_clergy_id'] : null)
+                    : ($schedule->presiding_clergy_id !== null ? (int) $schedule->presiding_clergy_id : null);
+
+                $conflicts = $this->scheduleService->detectConflicts(
+                    $effectiveStartsAt,
+                    $effectiveEndsAt,
+                    (int) $schedule->parish_id,
+                    $effectiveVenueId,
+                    $effectiveClergyId,
+                    (int) $schedule->id
+                );
+
+                if ($conflicts->isNotEmpty()) {
+                    $desc = $this->scheduleService->describeConflict(
+                        $conflicts->first(),
+                        $effectiveVenueId,
+                        $effectiveClergyId
+                    );
+
+                    throw ValidationException::withMessages([
+                        'starts_at' => "Schedule conflict detected: {$desc}",
+                    ]);
+                }
+            }
         }
 
         $schedule->update($updateData);

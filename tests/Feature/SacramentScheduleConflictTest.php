@@ -8,6 +8,7 @@ use App\Enums\ScheduleStatusEnum;
 use App\Enums\ScheduleTypeEnum;
 use App\Models\Clergy;
 use App\Models\Parish;
+use App\Models\SacramentSchedule;
 use App\Models\User;
 use App\Models\Venue;
 use App\Models\Vicariate;
@@ -164,5 +165,169 @@ class SacramentScheduleConflictTest extends TestCase
             'starts_at' => '2026-11-20 06:00:00',
             'ends_at' => '2026-11-20 07:00:00',
         ], $this->staff);
+    }
+
+    public function test_parishioner_cannot_submit_request_for_already_confirmed_date_time_and_venue(): void
+    {
+        $parishioner = User::create([
+            'username' => 'parishioner_req',
+            'email' => 'parishioner_req@rcal.ph',
+            'role' => RoleEnum::PARISHIONER,
+            'home_parish_id' => $this->parish->id,
+            'password' => Hash::make('password'),
+            'is_active' => true,
+        ]);
+
+        // Existing confirmed booking at Main Sanctuary: 2026-12-12 09:00 - 10:00
+        $this->scheduleService->bookSacrament([
+            'parish_id' => $this->parish->id,
+            'venue_id' => $this->venueMain->id,
+            'presiding_clergy_id' => $this->priest->id,
+            'sacrament_type' => ScheduleTypeEnum::BAPTISM->value,
+            'title' => 'Confirmed Baptism',
+            'starts_at' => '2026-12-12 09:00:00',
+            'ends_at' => '2026-12-12 10:00:00',
+            'status' => ScheduleStatusEnum::CONFIRMED,
+        ], $this->staff);
+
+        // Parishioner tries to submit request for same date, time, and venue
+        $response = $this->actingAs($parishioner)->post('/portal/schedule-requests', [
+            'parish_id' => $this->parish->id,
+            'venue_id' => $this->venueMain->id,
+            'sacrament_type' => 'baptism',
+            'starts_at' => '2026-12-12 09:00:00',
+            'requester_contact' => '09171234567',
+            'specific_data' => [
+                'child_name' => 'Juan Dela Cruz',
+            ],
+        ]);
+
+        $response->assertSessionHasErrors('starts_at');
+        $this->assertEquals(
+            1,
+            SacramentSchedule::where('parish_id', $this->parish->id)->count(),
+            'Staff must not receive a conflicting request.'
+        );
+    }
+
+    public function test_parishioner_availability_endpoint_notifies_when_date_and_venue_are_confirmed(): void
+    {
+        $parishioner = User::create([
+            'username' => 'parishioner_avail',
+            'email' => 'parishioner_avail@rcal.ph',
+            'role' => RoleEnum::PARISHIONER,
+            'home_parish_id' => $this->parish->id,
+            'password' => Hash::make('password'),
+            'is_active' => true,
+        ]);
+
+        $this->scheduleService->bookSacrament([
+            'parish_id' => $this->parish->id,
+            'venue_id' => $this->venueMain->id,
+            'presiding_clergy_id' => $this->priest->id,
+            'sacrament_type' => ScheduleTypeEnum::BAPTISM->value,
+            'title' => 'Confirmed Morning Baptism',
+            'starts_at' => '2026-12-13 10:00:00',
+            'ends_at' => '2026-12-13 11:00:00',
+            'status' => ScheduleStatusEnum::CONFIRMED,
+        ], $this->staff);
+
+        $resTaken = $this->actingAs($parishioner)->getJson(
+            '/portal/schedule-requests/check-availability?parish_id='.$this->parish->id
+            .'&venue_id='.$this->venueMain->id
+            .'&starts_at=2026-12-13T10:00'
+        );
+
+        $resTaken->assertOk()
+            ->assertJson([
+                'available' => false,
+                'has_conflict' => true,
+            ])
+            ->assertJsonPath('taken_venue_ids.0', $this->venueMain->id)
+            ->assertJsonPath('unavailable_clergy_ids.0', $this->priest->id);
+
+        // Different venue at the same time is available
+        $resOtherVenue = $this->actingAs($parishioner)->getJson(
+            '/portal/schedule-requests/check-availability?parish_id='.$this->parish->id
+            .'&venue_id='.$this->venueChapel->id
+            .'&starts_at=2026-12-13T10:00'
+        );
+
+        $resOtherVenue->assertOk()
+            ->assertJson([
+                'available' => true,
+                'has_conflict' => false,
+            ]);
+    }
+
+    public function test_clergy_can_only_take_one_schedule_per_hour_and_not_during_confirmed_time_span(): void
+    {
+        // Confirmed 30-minute schedule from 10:00 to 10:30 for $this->priest
+        $this->scheduleService->bookSacrament([
+            'parish_id' => $this->parish->id,
+            'venue_id' => $this->venueMain->id,
+            'presiding_clergy_id' => $this->priest->id,
+            'sacrament_type' => ScheduleTypeEnum::BAPTISM->value,
+            'title' => '10am Blessing',
+            'starts_at' => '2026-12-14 10:00:00',
+            'ends_at' => '2026-12-14 10:30:00',
+            'status' => ScheduleStatusEnum::CONFIRMED,
+        ], $this->staff);
+
+        // Same priest at 10:30 to 11:30 in a DIFFERENT venue must still conflict (1 schedule per hour)
+        $conflictsWithinHour = $this->scheduleService->detectConflicts(
+            '2026-12-14 10:30:00',
+            '2026-12-14 11:30:00',
+            $this->parish->id,
+            $this->venueChapel->id,
+            $this->priest->id
+        );
+        $this->assertTrue($conflictsWithinHour->isNotEmpty(), 'Priest should only take one schedule per hour.');
+
+        // Same priest at 11:00 to 12:00 (next hour) is allowed
+        $conflictsNextHour = $this->scheduleService->detectConflicts(
+            '2026-12-14 11:00:00',
+            '2026-12-14 12:00:00',
+            $this->parish->id,
+            $this->venueChapel->id,
+            $this->priest->id
+        );
+        $this->assertTrue($conflictsNextHour->isEmpty(), 'Priest should be available for the next hour.');
+    }
+
+    public function test_staff_cannot_confirm_request_that_conflicts_with_confirmed_priest_or_venue(): void
+    {
+        // Existing confirmed schedule: 14:00 to 16:00 with $this->priest
+        $this->scheduleService->bookSacrament([
+            'parish_id' => $this->parish->id,
+            'venue_id' => $this->venueMain->id,
+            'presiding_clergy_id' => $this->priest->id,
+            'sacrament_type' => ScheduleTypeEnum::WEDDING->value,
+            'title' => 'Confirmed Nuptials',
+            'starts_at' => '2026-12-15 14:00:00',
+            'ends_at' => '2026-12-15 16:00:00',
+            'status' => ScheduleStatusEnum::CONFIRMED,
+        ], $this->staff);
+
+        $pendingRequest = SacramentSchedule::create([
+            'parish_id' => $this->parish->id,
+            'venue_id' => $this->venueChapel->id,
+            'sacrament_type' => ScheduleTypeEnum::BAPTISM,
+            'title' => 'Pending Baptism',
+            'starts_at' => '2026-12-15 15:00:00',
+            'ends_at' => '2026-12-15 16:00:00',
+            'status' => ScheduleStatusEnum::REQUESTED,
+        ]);
+
+        // Staff tries to confirm with the same priest during the 14:00-16:00 span
+        $response = $this->actingAs($this->staff)->post("/schedules/{$pendingRequest->id}/status", [
+            'status' => ScheduleStatusEnum::CONFIRMED->value,
+            'presiding_clergy_id' => $this->priest->id,
+            'starts_at' => '2026-12-15 15:00:00',
+            'ends_at' => '2026-12-15 16:00:00',
+        ]);
+
+        $response->assertSessionHasErrors('starts_at');
+        $this->assertEquals(ScheduleStatusEnum::REQUESTED, $pendingRequest->fresh()->status);
     }
 }

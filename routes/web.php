@@ -99,6 +99,7 @@ Route::middleware(['auth'])->prefix('portal')->name('portal.')->group(function (
 
     // Sacrament Schedule Requests
     Route::get('/schedule-requests/create', [PortalController::class, 'createScheduleRequest'])->name('schedule-requests.create');
+    Route::get('/schedule-requests/check-availability', [PortalController::class, 'checkScheduleAvailability'])->name('schedule-requests.check-availability');
     Route::post('/schedule-requests', [PortalController::class, 'storeScheduleRequest'])->name('schedule-requests.store');
 
     // Sacrament Schedule Payment

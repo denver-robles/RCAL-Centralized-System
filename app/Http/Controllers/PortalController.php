@@ -13,9 +13,12 @@ use App\Models\Parish;
 use App\Models\SacramentSchedule;
 use App\Models\SacramentSetting;
 use App\Models\ScheduleAttachment;
+use App\Models\Venue;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\DocumentWorkflowService;
+use App\Services\SacramentScheduleService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -99,7 +102,8 @@ class PortalController extends Controller
     ];
 
     public function __construct(
-        protected DocumentWorkflowService $workflowService
+        protected DocumentWorkflowService $workflowService,
+        protected SacramentScheduleService $scheduleService
     ) {}
 
     /**
@@ -258,11 +262,102 @@ class PortalController extends Controller
             ->where('is_available', true)
             ->get(['id', 'parish_id', 'sacrament_type', 'is_available', 'allowed_days', 'time_slots']);
 
+        $venues = Venue::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'parish_id', 'name', 'capacity']);
+
         return Inertia::render('Portal/ScheduleRequestCreate', [
             'parishes' => $parishes,
             'clergy' => $clergy,
             'settings' => $settings,
+            'venues' => $venues,
         ]);
+    }
+
+    /**
+     * Real-time availability check for parishioner schedule requests.
+     * Notifies parishioners when a date/time/venue or clergy is already confirmed.
+     */
+    public function checkScheduleAvailability(Request $request): JsonResponse
+    {
+        $parishId = (int) $request->query('parish_id');
+        $startsAtRaw = $request->query('starts_at');
+        $endsAtRaw = $request->query('ends_at');
+        $venueId = $request->query('venue_id') ? (int) $request->query('venue_id') : null;
+        $clergyId = $request->query('clergy_id') ? (int) $request->query('clergy_id') : null;
+
+        if (! $parishId || ! $startsAtRaw) {
+            return response()->json([
+                'available' => true,
+                'has_conflict' => false,
+                'taken_venue_ids' => [],
+                'parish_wide_taken' => false,
+                'unavailable_clergy_ids' => [],
+                'confirmed_slots_on_date' => [],
+            ]);
+        }
+
+        try {
+            $startsAt = Carbon::parse($startsAtRaw);
+            $endsAt = $endsAtRaw ? Carbon::parse($endsAtRaw) : $startsAt->copy()->addHour();
+
+            $snapshot = $this->scheduleService->getAvailabilitySnapshot($startsAt, $endsAt, $parishId);
+
+            // Only evaluate venue/date conflict if the parish has no venues or a specific venue is chosen,
+            // or if a parish-wide slot (venue_id = null) is already confirmed.
+            $parishHasVenues = Venue::where('parish_id', $parishId)->where('is_active', true)->exists();
+            $conflicts = collect();
+
+            if ($venueId !== null || ! $parishHasVenues) {
+                $conflicts = $this->scheduleService->detectConflicts(
+                    $startsAt,
+                    $endsAt,
+                    $parishId,
+                    $venueId,
+                    $clergyId
+                );
+            } elseif ($clergyId !== null) {
+                $conflicts = $this->scheduleService->detectConflicts(
+                    $startsAt,
+                    $endsAt,
+                    $parishId,
+                    null,
+                    $clergyId
+                )->filter(fn ($c) => (int) $c->presiding_clergy_id === $clergyId);
+            }
+
+            if ($conflicts->isNotEmpty()) {
+                $description = $this->scheduleService->describeConflict(
+                    $conflicts->first(),
+                    $venueId,
+                    $clergyId
+                );
+
+                return response()->json([
+                    'available' => false,
+                    'has_conflict' => true,
+                    'message' => "This date, time, or venue is already confirmed and cannot be booked: {$description}",
+                    ...$snapshot,
+                ]);
+            }
+
+            return response()->json([
+                'available' => true,
+                'has_conflict' => false,
+                'message' => null,
+                ...$snapshot,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'available' => true,
+                'has_conflict' => false,
+                'taken_venue_ids' => [],
+                'parish_wide_taken' => false,
+                'unavailable_clergy_ids' => [],
+                'confirmed_slots_on_date' => [],
+            ]);
+        }
     }
 
     /**
@@ -291,6 +386,7 @@ class PortalController extends Controller
             'requester_relationship' => [$isCustomSacrament ? 'nullable' : 'required', 'string', 'max:100'],
             'requester_address' => [$isCustomSacrament ? 'nullable' : 'required', 'string', 'regex:'.self::LETTER_PATTERN],
             'parish_id' => ['required', 'integer', 'exists:parishes,id'],
+            'venue_id' => ['nullable', 'integer', 'exists:venues,id'],
             'sacrament_type' => ['required', 'string'],
             'starts_at' => [$isConfirmation ? 'nullable' : 'required', 'date'],
             'alternative_starts_at' => ['nullable', 'date'],
@@ -329,9 +425,25 @@ class PortalController extends Controller
         }
         $validated['specific_data'] = $specificData;
 
-        // Validate allowed days for the selected parish and sacrament (if date is supplied)
+        // Validate venue belongs to selected parish if supplied
+        $venueId = ! empty($validated['venue_id']) ? (int) $validated['venue_id'] : null;
+        if ($venueId !== null) {
+            $venueValid = Venue::where('id', $venueId)
+                ->where('parish_id', $validated['parish_id'])
+                ->where('is_active', true)
+                ->exists();
+
+            if (! $venueValid) {
+                throw ValidationException::withMessages([
+                    'venue_id' => 'The selected venue does not belong to the chosen parish.',
+                ]);
+            }
+        }
+
+        // Validate allowed days and confirmed schedule conflicts for the selected parish, venue, date, and clergy
         if (! empty($validated['starts_at'])) {
             $startsAt = Carbon::parse($validated['starts_at']);
+            $endsAt = $startsAt->copy()->addHour();
             $dayOfWeek = strtolower($startsAt->englishDayOfWeek);
             $setting = SacramentSetting::where('parish_id', $validated['parish_id'])
                 ->where('sacrament_type', $validated['sacrament_type'])
@@ -346,11 +458,33 @@ class PortalController extends Controller
                     ]);
                 }
             }
+
+            $requestedClergyId = ! empty($validated['requested_clergy_id']) ? (int) $validated['requested_clergy_id'] : null;
+            $conflicts = $this->scheduleService->detectConflicts(
+                $startsAt,
+                $endsAt,
+                (int) $validated['parish_id'],
+                $venueId,
+                $requestedClergyId
+            );
+
+            if ($conflicts->isNotEmpty()) {
+                $desc = $this->scheduleService->describeConflict(
+                    $conflicts->first(),
+                    $venueId,
+                    $requestedClergyId
+                );
+
+                throw ValidationException::withMessages([
+                    'starts_at' => "This schedule slot is already taken/confirmed and cannot be requested: {$desc}",
+                ]);
+            }
         }
 
         $schedule = new SacramentSchedule;
         $schedule->requester_user_id = $request->user()->id;
         $schedule->parish_id = $validated['parish_id'];
+        $schedule->venue_id = $venueId;
         $schedule->sacrament_type = $validated['sacrament_type'];
 
         $specificData = $validated['specific_data'] ?? [];
